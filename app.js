@@ -125,7 +125,7 @@ function buildMessage(message,chat) {
   const row=document.createElement('article');row.className='message '+message.role;
   const head=document.createElement('div');head.className='message-head';
   const role=document.createElement('span');role.className='role-label';
-  role.textContent=message.role==='user'?'YOU':(message.role==='tool'?'TOOL RESULT':'NIM ASSISTANT');head.append(role);
+  role.textContent=message.role==='user'?'あなた':(message.role==='tool'?'ツール結果':'AIアシスタント');head.append(role);
   if(message.model){const name=document.createElement('span');name.className='model-label';name.textContent=message.model;head.append(name);}
   else if(message.name){const name=document.createElement('span');name.className='model-label';name.textContent=message.name;head.append(name);}
   row.append(head);
