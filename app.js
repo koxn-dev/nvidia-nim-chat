@@ -112,39 +112,29 @@ function recordModelCheck(id,status) {
   enableComposer(!!state.config.key&&!!el.model.value);
   updateCaps();
 }
+function availableModels() {
+  return state.models.filter((model)=>modelCheck(model.id)==='available');
+}
 function renderModelOptions(preferredSelection) {
   const previous=preferredSelection||el.model.value;
-  const groups=[
-    {status:'available',label:'使用可能 · 動作確認済み'},
-    {status:'unknown',label:'未確認'},
-    {status:'unavailable',label:'使用不可 · この接続で失敗'}
-  ];
+  const selectable=availableModels();
   el.model.replaceChildren();
-  groups.forEach((group)=>{
-    if(group.status==='unknown'&&state.ui.hideUnknownModels)return;
-    const models=state.models.filter((model)=>modelCheck(model.id)===group.status);
-    if(!models.length)return;
-    const optgroup=document.createElement('optgroup');optgroup.label=group.label;
-    models.forEach((model)=>{
-      const option=document.createElement('option');option.value=model.id;option.textContent=model.id;
-      if(group.status==='unavailable')option.disabled=true;
-      optgroup.append(option);
+  if(selectable.length){
+    const group=document.createElement('optgroup');
+    group.label='使用可能 · 動作確認済み';
+    selectable.forEach((model)=>{
+      const option=document.createElement('option');
+      option.value=model.id;option.textContent=model.id;
+      group.append(option);
     });
-    el.model.append(optgroup);
-  });
-  const selectable=state.models.filter((model)=>{
-    const status=modelCheck(model.id);
-    return status!=='unavailable'&&!(state.ui.hideUnknownModels&&status==='unknown');
-  });
-  const selected=selectable.some((model)=>model.id===previous)?previous:(selectable[0]&&selectable[0].id)||'';
-  if(!selectable.length){
+    el.model.append(group);
+  }else{
     const option=document.createElement('option');
     option.value='';
-    option.textContent=state.ui.hideUnknownModels
-      ?'確認済みモデルがありません'
-      :'選択できるモデルがありません';
+    option.textContent='使用可能なモデルがありません';
     el.model.append(option);
   }
+  const selected=selectable.some((model)=>model.id===previous)?previous:(selectable[0]&&selectable[0].id)||'';
   el.model.value=selected;
   el.model.disabled=!selectable.length;
   return selected;
@@ -175,7 +165,7 @@ function renderHistory() {
     open.textContent=chat.title||'新しいチャット';open.title=open.textContent;
     open.addEventListener('click',()=>{
       if(state.busy)return;state.active=index;
-      if(chat.model&&state.models.some((m)=>m.id===chat.model))el.model.value=chat.model;
+      if(chat.model&&modelCheck(chat.model)==='available')el.model.value=chat.model;
       updateCaps();renderHistory();renderChat();el.shell.classList.remove('sidebar-open');
     });
     const del=document.createElement('button');del.type='button';del.className='history-delete';del.textContent='×';del.title='削除';
@@ -276,7 +266,7 @@ function updateMessage(message) {
 }
 function openSettings() {
   $('#base').value=state.config.base;$('#key').value=state.config.key;$('#systemPrompt').value=state.prefs.systemPrompt;
-  $('#themeColor').value=state.ui.theme;$('#hideUnknownModels').checked=!!state.ui.hideUnknownModels;$('#autoTune').checked=state.ui.autoTune!==false;
+  $('#themeColor').value=state.ui.theme;$('#autoTune').checked=state.ui.autoTune!==false;
   $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
   $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
   $('#seed').value=state.prefs.seed;$('#reasoningEffort').value=state.prefs.reasoningEffort;$('#stop').value=state.prefs.stop;
@@ -460,6 +450,14 @@ function addAssistant(chat) {
   return message;
 }
 async function runAssistant(chat,message) {
+  const selected=availableModels().find((model)=>model.id===el.model.value);
+  if(!selected){
+    message.done=true;
+    message.error='動作確認済みの使用可能モデルがありません。モデル一覧を更新するか、利用可能なモデルを確認してください。';
+    updateMessage(message);
+    return;
+  }
+  chat.model=selected.id;
   state.busy=true;state.controller=new AbortController();el.send.textContent='■';el.send.title='生成を停止';
   const start=performance.now();
   try{
@@ -482,7 +480,8 @@ async function runAssistant(chat,message) {
 async function send() {
   if(state.busy){if(state.controller)state.controller.abort();return;}
   const text=el.prompt.value.trim();if(!text&&!state.draftAttachments.length)return;
-  if(!state.config.key||!el.model.value){openSettings();return;}
+  if(!state.config.key){openSettings();return;}
+  if(modelCheck(el.model.value)!=='available'){setStatus('動作確認済みの使用可能モデルを選択してください。');return;}
   let chat=activeChat();
   if(!chat){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[]});state.active=0;chat=activeChat();}
   chat.model=el.model.value;
@@ -563,11 +562,11 @@ async function loadModels() {
       'nvidia/nemotron-3-ultra-550b-a55b',
       'nvidia/nemotron-3.5-super-vl-120b-a12b'
     ];
-    const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)!=='unavailable'));
-    const selected=renderModelOptions(previous&&modelCheck(previous)!=='unavailable'?previous:(preferred||''));
+    const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
+    const selected=renderModelOptions(previous&&modelCheck(previous)==='available'?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
     updateModelSummary();el.connection.classList.add('ok');
-    enableComposer(!!selected);updateCaps();setStatus(state.models.length+'件のモデルを取得しました。未確認モデルはチャット送信後に判定します。',true);
+    enableComposer(!!selected);updateCaps();setStatus(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。',!!selected);
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
 }
@@ -622,14 +621,6 @@ function wire() {
   $('#themeColor').addEventListener('change',()=>{
     state.ui.theme=$('#themeColor').value;
     applyTheme();persist();
-  });
-  $('#hideUnknownModels').addEventListener('change',()=>{
-    const previous=el.model.value||activeChat()?.model||'';
-    state.ui.hideUnknownModels=$('#hideUnknownModels').checked;
-    const selected=renderModelOptions(previous);
-    if(activeChat()&&selected)activeChat().model=selected;
-    persist();updateModelSummary();updateCaps();
-    enableComposer(!!state.config.key&&!!selected);
   });
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';persist();$('#key').value='';el.model.disabled=true;

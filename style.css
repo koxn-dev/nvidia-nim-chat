@@ -544,3 +544,16 @@ button,.icon-button,select { touch-action:manipulation; }
 #compat { line-height:1.65; }
 .settings-disclosure summary:focus-visible,
 .preference-toggle:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* v1.1.0: only verified chat models are selectable */
+.model-filter-note {
+  grid-column:1 / -1;
+  margin:4px 0 8px;
+  padding:10px 12px;
+  border:1px solid var(--accent-border);
+  border-radius:8px;
+  background:var(--accent-soft);
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.6;
+}
