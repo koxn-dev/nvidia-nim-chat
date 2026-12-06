@@ -565,9 +565,13 @@ const TEXT_FILE_EXTENSIONS=new Set([
 ]);
 const MAX_FILE_COUNT=8,MAX_TEXT_FILE_BYTES=300*1024,MAX_TEXT_TOTAL_BYTES=900*1024;
 async function extractPdfText(file) {
-  if(!globalThis.pdfjsLib)throw new Error('PDF読み込みライブラリを取得できませんでした。テキスト形式に変換してお試しください');
   if(file.size>12*1024*1024)throw new Error('PDFは12MB以下にしてください');
-  globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  if(!globalThis.pdfjsLib){
+    try{
+      globalThis.pdfjsLib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs');
+    }catch(_){throw new Error('PDF読み込みライブラリを取得できませんでした。テキスト形式に変換してお試しください');}
+  }
+  globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';
   const pdf=await globalThis.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
   if(pdf.numPages>40)throw new Error('PDFは40ページ以下にしてください');
   const pages=[];
