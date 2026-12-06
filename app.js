@@ -379,12 +379,13 @@ function readSettings() {
   if(!state.config.key)throw new Error('NVIDIA API Keyを入力してください');
 }
 function createChat() {
-  if(state.active===null){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[]});state.active=0;}
+  if(state.active===null){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[],reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',explainSummary:state.ui.defaultExplainSummary!==false});state.active=0;}
   const chat=activeChat();chat.model=el.model.value||chat.model;return chat;
 }
 function buildMessages(chat) {
   const messages=[];
-  const summaryInstruction=(chat.explainSummary!==false&&state.ui.defaultExplainSummary!==false)?'回答には必要に応じて「考え方の要点」を3項目以内で簡潔に添えてください。前提・重要な判断基準・確認した事実を利用者向けに要約し、逐語的な内部思考や隠れた推論ログは出力しないでください。':'';
+  const shouldExplain=typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
+  const summaryInstruction=shouldExplain?'回答には必要に応じて「考え方の要点」を3項目以内で簡潔に添えてください。前提・重要な判断基準・確認した事実を利用者向けに要約し、逐語的な内部思考や隠れた推論ログは出力しないでください。':'';
   const systemPrompt=[state.prefs.systemPrompt.trim(),summaryInstruction,'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。'].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   chat.messages.slice(0,-1).forEach((m)=>{

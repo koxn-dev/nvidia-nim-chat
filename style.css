@@ -1051,7 +1051,7 @@ body { overscroll-behavior:none; }
 .draft-attachment span{overflow-wrap:anywhere}
 @media(max-width:760px){.chat-controls{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 4px 5px}.chat-controls select{min-width:100px}.chat-controls span{display:none}.composer textarea{grid-row:2}.composer-tools #attachFile,.composer-tools #toggleMediaUrl{grid-row:2}.composer .send-button{grid-row:2}}
 
-/* v1.3.2 — chat reasoning controls */
+/* v1.3.3 — chat reasoning controls */
 .chat-controls{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:2px 4px 9px;color:#aaa;font-size:11px}
 .chat-controls>label:first-child{font-weight:650;color:#e3e3e3}
 .chat-controls select{width:auto;min-width:124px;max-width:190px;padding:7px 29px 7px 12px;border:1px solid #515151;border-radius:999px;background:#202020;color:#f3f3f3;font-size:12px}
