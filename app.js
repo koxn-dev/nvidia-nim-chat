@@ -124,7 +124,10 @@ function renderModelOptions(preferredSelection) {
     group.label='使用可能 · 動作確認済み';
     selectable.forEach((model)=>{
       const option=document.createElement('option');
-      option.value=model.id;option.textContent=model.id;
+      const info=globalThis.NimModelCatalog?.get(model.id);
+      option.value=model.id;
+      option.textContent=info?info.selectLabel:model.id;
+      option.title=info?info.description+'\\nAPI ID: '+model.id:model.id;
       group.append(option);
     });
     el.model.append(group);
@@ -140,7 +143,13 @@ function renderModelOptions(preferredSelection) {
   return selected;
 }
 function selectedModel() { return state.models.find((m)=>m.id===el.model.value)||null; }
+function updateModelTooltip() {
+  const model=selectedModel();
+  const info=model&&globalThis.NimModelCatalog?.get(model.id);
+  el.model.title=model?(info?info.displayName+'\\n'+info.description+'\\nAPI ID: '+model.id:model.id):'';
+}
 function updateCaps() {
+  updateModelTooltip();
   const model=selectedModel(),caps=capsFor(model),details=model?NimModelAdapter.describe(modelProfile(model.id)):[];
   const base=caps?'モデル一覧の対応情報を反映済み。':'初回のAPI応答からモデル固有の制約を学習します。';
   const learned=details.length?' 学習済み制約: '+details.join(' / ')+'.':'';
@@ -556,11 +565,19 @@ async function loadModels() {
     state.models=list.filter((model)=>model&&typeof model.id==='string'&&!deprecatedModels.has(model.id));
     state.models.forEach(rememberModelMetadata);
     if(!state.models.length)throw new Error('利用可能なモデルが見つかりません');
-    state.models.sort((a,b)=>a.id.localeCompare(b.id));const previous=activeChat()?.model||el.model.value;
+    state.models.sort((a,b)=>{
+      const aOrder=globalThis.NimModelCatalog?.get(a.id)?.order??999;
+      const bOrder=globalThis.NimModelCatalog?.get(b.id)?.order??999;
+      return aOrder-bOrder||a.id.localeCompare(b.id);
+    });
+    const previous=activeChat()?.model||el.model.value;
     const preferredModels=[
-      'nvidia/nemotron-3.5-lightning-30b-a3b',
       'nvidia/nemotron-3-ultra-550b-a55b',
-      'nvidia/nemotron-3.5-super-vl-120b-a12b'
+      'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+      'nvidia/nemotron-3.5-bolt-e4b',
+      'minimaxai/minimax-m3.1-flash'
     ];
     const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
     const selected=renderModelOptions(previous&&modelCheck(previous)==='available'?previous:(preferred||''));

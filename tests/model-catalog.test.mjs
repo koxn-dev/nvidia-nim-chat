@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../model-catalog.js';
+
+const catalog = globalThis.NimModelCatalog;
+
+test('curated catalog contains the six requested model families', () => {
+  assert.equal(catalog.list().length, 6);
+});
+
+test('Ultra model uses NVIDIA\'s full public model ID including active-parameter suffix', () => {
+  const ultra = catalog.get('nvidia/nemotron-3-ultra-550b-a55b');
+  assert.ok(ultra);
+  assert.match(ultra.displayName, /550B/);
+  assert.match(ultra.description, /55B active/);
+  assert.equal(catalog.get('nvidia/nemotron-3-ultra-550b'), null);
+});
+
+test('every entry has a stable ID, order, visible label and description', () => {
+  const entries = catalog.list();
+  const ids = new Set();
+  for (const entry of entries) {
+    assert.ok(entry.id);
+    assert.ok(!ids.has(entry.id), 'duplicate model ID: ' + entry.id);
+    ids.add(entry.id);
+    assert.ok(Number.isInteger(entry.order));
+    assert.ok(entry.selectLabel.length > 0);
+    assert.ok(entry.description.length > entry.selectLabel.length);
+    assert.equal(catalog.get(entry.id), entry);
+  }
+});
+
+test('MiniMax is identified as a third-party model with image input', () => {
+  const model = catalog.get('minimaxai/minimax-m3.1-flash');
+  assert.ok(model);
+  assert.match(model.description, /MiniMax製/);
+  assert.match(model.description, /画像入力/);
+});
