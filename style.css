@@ -234,3 +234,8 @@ button, .history-open, .history-delete, .icon-button, .send-button {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* App version label */
+.app-version{font-size:10px;letter-spacing:.06em;color:#78867a;white-space:nowrap;border:1px solid #303b32;border-radius:5px;padding:3px 6px}
+@media(max-width:520px){.app-version{font-size:9px;padding:2px 4px}}
