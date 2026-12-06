@@ -16,7 +16,7 @@ if(r.max===undefined){m=c.match(/(?:less than or equal to|less than|at most|no m
 m=c.match(/between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)/i);if(m){if(r.min===undefined)r.min=Number(m[1]);if(r.max===undefined)r.max=Number(m[2]);}
 if(r.min!==undefined&&!Number.isFinite(r.min))delete r.min;if(r.max!==undefined&&!Number.isFinite(r.max))delete r.max;if(r.min!==undefined&&r.max!==undefined&&r.min>r.max)return {};return r;}
 function find(raw,body){const s=raw.toLowerCase(),keys=Object.keys(FIELDS).sort((a,b)=>Math.max(...aliases(b).map(x=>x.length))-Math.max(...aliases(a).map(x=>x.length)));
-for(const k of keys)for(const a of aliases(k)){const i=s.indexOf(a.toLowerCase());if(i>=0)return {key:k,alias:a,index:i};}
+for(const k of keys)for(const a of aliases(k).slice().sort((x,y)=>y.length-x.length)){const i=s.indexOf(a.toLowerCase());if(i>=0)return {key:k,alias:a,index:i};}
 if(Object.hasOwn(body,'max_tokens')&&s.includes('max_completion_tokens')&&/(required|missing|must provide|instead|use )/i.test(raw))return {key:'max_tokens',alias:'max_completion_tokens',index:s.indexOf('max_completion_tokens'),switchAlias:true};
 return null;}
 function learnFromError(body,source,rawError){const p=ensure(source),raw=String(rawError||''),m=find(raw,body);if(!m)return {changed:false,reason:''};
