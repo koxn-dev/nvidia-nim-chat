@@ -11,7 +11,8 @@ const oldConfig = readJSON(OLD + '.config', null);
 const DEFAULT_API_BASE = 'https://nim-studio-proxy.study-eval-demo.workers.dev/v1';
 function normalizeConfig(config) {
   const value = config && typeof config === 'object' ? Object.assign({}, config) : {};
-  const configuredBase = String(value.base || '').trim().replace(/\\/+$/,'');
+  let configuredBase = String(value.base || '').trim();
+  while (configuredBase.endsWith('/')) configuredBase = configuredBase.slice(0, -1);
   if (!configuredBase || configuredBase === 'https://integrate.api.nvidia.com/v1') value.base = DEFAULT_API_BASE;
   else value.base = configuredBase;
   if (typeof value.key !== 'string') value.key = '';
