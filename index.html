@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101311">
   <meta name="description" content="NVIDIA NIM APIを使うブラウザベースのAIチャットスタジオ">
   <title>NIM Studio</title>
-  <link rel="stylesheet" href="style.css?v=1.0.7">
+  <link rel="stylesheet" href="style.css?v=1.0.8">
 </head>
 <body>
 <div class="app-shell" id="appShell">
@@ -34,7 +34,7 @@
       </div>
       <div class="topbar-right">
         <span class="connection" id="connection">未接続</span>
-        <span class="app-version" aria-label="アプリのバージョン">v1.0.7</span>
+        <span class="app-version" aria-label="アプリのバージョン">v1.0.8</span>
         <a class="docs-link" href="https://docs.api.nvidia.com/nim/reference/llm-apis" target="_blank" rel="noopener noreferrer">APIリファレンス ↗</a>
         <button class="icon-button" id="settingsTop" title="設定" aria-label="設定">⚙</button>
       </div>
@@ -81,6 +81,26 @@
       <button type="button" class="icon-button" id="closeSettings" aria-label="閉じる">×</button>
     </div>
     <div class="settings-scroll">
+      <section class="settings-section appearance-section">
+        <h3>表示・モデル</h3>
+        <div class="settings-grid">
+          <label>テーマカラー
+            <select id="themeColor">
+              <option value="sage">セージグリーン</option>
+              <option value="blue">ブルー</option>
+              <option value="violet">バイオレット</option>
+              <option value="amber">アンバー</option>
+              <option value="rose">ローズ</option>
+            </select>
+          </label>
+          <label class="check-label preference-toggle">
+            <input id="hideUnknownModels" type="checkbox">
+            <span><strong>未確認モデルを非表示</strong><small>動作確認済みモデルを中心に選択できます</small></span>
+          </label>
+        </div>
+        <p class="help">未確認モデルは、まだチャット生成を試していないモデルです。最初にモデルを試すときは、この設定をオフにしてください。</p>
+      </section>
+
       <section class="settings-section">
         <h3>接続</h3>
         <label>API Base URL<input id="base" type="url" value="https://nim-studio-proxy.study-eval-demo.workers.dev/v1" required></label>
@@ -88,42 +108,47 @@
         <p class="help">通常は変更不要です。NVIDIA APIへの通信はCloudflare Worker経由で中継します。APIキーは<a href="https://build.nvidia.com/" target="_blank" rel="noopener noreferrer">NVIDIA API Catalog</a>で発行します。</p>
       </section>
 
-      <section class="settings-section">
-        <h3>システム指示</h3>
-        <label>System Prompt<textarea id="systemPrompt" rows="3" placeholder="AIの役割や回答スタイルを指定…"></textarea></label>
-      </section>
+      <details class="settings-section settings-disclosure">
+        <summary><span>システム指示</span><small>AIの役割や回答スタイルを指定</small></summary>
+        <div class="settings-disclosure-body">
+          <label>System Prompt<textarea id="systemPrompt" rows="3" placeholder="AIの役割や回答スタイルを指定…"></textarea></label>
+        </div>
+      </details>
 
-      <section class="settings-section">
-        <h3>生成パラメータ</h3>
-        <div class="settings-grid">
-          <label>Temperature <input id="temperature" type="number" min="0" max="2" step="0.05"></label>
-          <label>Top P <input id="topP" type="number" min="0" max="1" step="0.01"></label>
-          <label>最大出力トークン <input id="maxTokens" type="number" min="1" max="131072" step="1"></label>
-          <label>生成候補数 (n) <input id="n" type="number" min="1" max="8" step="1"></label>
-          <label>Frequency penalty <input id="frequencyPenalty" type="number" min="-2" max="2" step="0.1"></label>
-          <label>Presence penalty <input id="presencePenalty" type="number" min="-2" max="2" step="0.1"></label>
-          <label>Seed <input id="seed" type="number" step="1" placeholder="未指定"></label>
-          <label>Reasoning effort
-            <select id="reasoningEffort">
-              <option value="">モデル既定</option><option value="none">none</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="max">max</option>
-            </select>
+      <details class="settings-section settings-disclosure">
+        <summary><span>生成パラメータ</span><small>Temperature・Top P・出力トークンなど</small></summary>
+        <div class="settings-disclosure-body">
+          <div class="settings-grid">
+            <label>Temperature <input id="temperature" type="number" min="0" max="2" step="0.05"></label>
+            <label>Top P <input id="topP" type="number" min="0" max="1" step="0.01"></label>
+            <label>最大出力トークン <input id="maxTokens" type="number" min="1" max="131072" step="1"></label>
+            <label>生成候補数 (n) <input id="n" type="number" min="1" max="8" step="1"></label>
+            <label>Frequency penalty <input id="frequencyPenalty" type="number" min="-2" max="2" step="0.1"></label>
+            <label>Presence penalty <input id="presencePenalty" type="number" min="-2" max="2" step="0.1"></label>
+            <label>Seed <input id="seed" type="number" step="1" placeholder="未指定"></label>
+            <label>Reasoning effort
+              <select id="reasoningEffort">
+                <option value="">モデル既定</option><option value="none">none</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="max">max</option>
+              </select>
+            </label>
+          </div>
+          <label>Stop sequences <textarea id="stop" rows="2" placeholder="停止文字列を1行に1つずつ入力"></textarea></label>
+          <div class="check-grid">
+            <label class="check-label"><input id="stream" type="checkbox"> ストリーミング出力</label>
+            <label class="check-label"><input id="includeUsage" type="checkbox"> トークン使用量を取得</label>
+            <label class="check-label"><input id="logprobs" type="checkbox"> Log probabilities</label>
+          </div>
+          <label>Top logprobs <input id="topLogprobs" type="number" min="0" max="20" step="1" value="3"></label>
+        </div>
+      </details>
+
+      <details class="settings-section settings-disclosure">
+        <summary><span>構造化出力</span><small>JSON・JSON Schema</small></summary>
+        <div class="settings-disclosure-body">
+          <label>Response format
+            <select id="responseFormat"><option value="text">通常のテキスト</option><option value="json_object">JSON object</option><option value="json_schema">JSON Schema</option></select>
           </label>
-        </div>
-        <label>Stop sequences <textarea id="stop" rows="2" placeholder="停止文字列を1行に1つずつ入力"></textarea></label>
-        <div class="check-grid">
-          <label class="check-label"><input id="stream" type="checkbox"> ストリーミング出力</label>
-          <label class="check-label"><input id="includeUsage" type="checkbox"> トークン使用量を取得</label>
-          <label class="check-label"><input id="logprobs" type="checkbox"> Log probabilities</label>
-        </div>
-        <label>Top logprobs <input id="topLogprobs" type="number" min="0" max="20" step="1" value="3"></label>
-      </section>
-
-      <section class="settings-section">
-        <h3>構造化出力</h3>
-        <label>Response format
-          <select id="responseFormat"><option value="text">通常のテキスト</option><option value="json_object">JSON object</option><option value="json_schema">JSON Schema</option></select>
-        </label>
-        <label id="schemaWrap" class="hidden">JSON Schema <textarea id="jsonSchema" rows="7" spellcheck="false">{
+          <label id="schemaWrap" class="hidden">JSON Schema <textarea id="jsonSchema" rows="7" spellcheck="false">{
   "name": "structured_answer",
   "strict": true,
   "schema": {
@@ -135,24 +160,29 @@
     "additionalProperties": false
   }
 }</textarea></label>
-      </section>
-
-      <section class="settings-section">
-        <h3>ツール呼び出し (Function Calling)</h3>
-        <label>Tool definitions (JSON) <textarea id="tools" rows="7" spellcheck="false">[]</textarea></label>
-        <div class="settings-grid">
-          <label>Tool choice <select id="toolChoice"><option value="auto">auto</option><option value="none">none</option><option value="required">required</option></select></label>
-          <label class="check-label inline-check"><input id="parallelTools" type="checkbox" checked> 並列ツール呼び出しを許可</label>
         </div>
-        <p class="help">ツールの実行コードはこのアプリでは実行しません。モデルが呼び出しを要求したら、結果を手動入力して安全に返します。</p>
-      </section>
+      </details>
 
-      <section class="settings-section">
-        <h3>モデル固有パラメータ</h3>
-        <label>追加JSON <textarea id="extraJson" rows="5" spellcheck="false" placeholder='{ "chat_template_kwargs": { "enable_thinking": true } }'></textarea></label>
-        <p class="help">例: <code>chat_template_kwargs</code>。モデルの公式APIリファレンスを確認して入力してください。標準項目と同じキーは上書きできません。</p>
-        <p class="compat-note" id="compat">モデル選択後、公開されている対応情報を確認します。</p>
-      </section>
+      <details class="settings-section settings-disclosure">
+        <summary><span>ツール呼び出し (Function Calling)</span><small>ツール定義と実行設定</small></summary>
+        <div class="settings-disclosure-body">
+          <label>Tool definitions (JSON) <textarea id="tools" rows="7" spellcheck="false">[]</textarea></label>
+          <div class="settings-grid">
+            <label>Tool choice <select id="toolChoice"><option value="auto">auto</option><option value="none">none</option><option value="required">required</option></select></label>
+            <label class="check-label inline-check"><input id="parallelTools" type="checkbox" checked> 並列ツール呼び出しを許可</label>
+          </div>
+          <p class="help">ツールの実行コードはこのアプリでは実行しません。モデルが呼び出しを要求したら、結果を手動入力して安全に返します。</p>
+        </div>
+      </details>
+
+      <details class="settings-section settings-disclosure">
+        <summary><span>モデル固有パラメータ</span><small>追加JSON・互換性情報</small></summary>
+        <div class="settings-disclosure-body">
+          <label>追加JSON <textarea id="extraJson" rows="5" spellcheck="false" placeholder='{ "chat_template_kwargs": { "enable_thinking": true } }'></textarea></label>
+          <p class="help">例: <code>chat_template_kwargs</code>。モデルの公式APIリファレンスを確認して入力してください。標準項目と同じキーは上書きできません。</p>
+          <p class="compat-note" id="compat">モデル選択後、公開されている対応情報を確認します。</p>
+        </div>
+      </details>
     </div>
     <div class="dialog-actions">
       <button type="button" class="danger-button" id="clearKey">APIキーを削除</button>
@@ -163,7 +193,7 @@
   </form>
 </div>
 
-<script src="markdown.js?v=1.0.7"></script>
-<script src="app.js?v=1.0.7"></script>
+<script src="markdown.js?v=1.0.8"></script>
+<script src="app.js?v=1.0.8"></script>
 </body>
 </html>

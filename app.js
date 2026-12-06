@@ -29,7 +29,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false},readJSON(STORE+'.ui',{})),active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -37,13 +37,34 @@ const el = {
   compat:$('#compat'),draft:$('#draftAttachments'),mediaRow:$('#mediaUrlRow'),mediaUrl:$('#mediaUrl'),
   mediaType:$('#mediaType'),imageInput:$('#imageInput')
 };
-function setStatus(message, good) { el.status.textContent=message||'';el.status.style.color=good?'#b8f36b':'#e6a39a'; }
+const THEME_PALETTE={
+  sage:{accent:'#b7d394',accent2:'#c8dfa9'},
+  blue:{accent:'#8ab4f8',accent2:'#b6d2ff'},
+  violet:{accent:'#c4a7ff',accent2:'#ddcdff'},
+  amber:{accent:'#e9b66f',accent2:'#ffdaa0'},
+  rose:{accent:'#e9a1b2',accent2:'#ffc3d0'}
+};
+function applyTheme() {
+  const theme=THEME_PALETTE[state.ui.theme]?state.ui.theme:'sage';
+  state.ui.theme=theme;
+  const palette=THEME_PALETTE[theme];
+  const root=document.documentElement;
+  root.dataset.theme=theme;
+  root.style.setProperty('--accent',palette.accent);
+  root.style.setProperty('--accent2',palette.accent2);
+  root.style.setProperty('--accent-soft','color-mix(in srgb, '+palette.accent+' 12%, transparent)');
+  root.style.setProperty('--accent-border','color-mix(in srgb, '+palette.accent+' 42%, var(--line))');
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content='#111411';
+}
+function setStatus(message, good) { el.status.textContent=message||'';el.status.style.color=good?'var(--accent)':'var(--danger)'; }
 function persist() {
   try {
     localStorage.setItem(STORE+'.config',JSON.stringify(state.config));
     localStorage.setItem(STORE+'.prefs',JSON.stringify(state.prefs));
     localStorage.setItem(STORE+'.history',JSON.stringify(state.history.slice(0,40)));
     localStorage.setItem(STORE+'.modelChecks',JSON.stringify(state.modelChecks));
+    localStorage.setItem(STORE+'.ui',JSON.stringify(state.ui));
     return true;
   } catch (_) {
     setStatus('保存容量が足りません。会話をエクスポートしてから古い会話を削除してください。');
@@ -63,12 +84,22 @@ function capsFor(model) {
 }
 function modelCheckKey(id) { return String(state.config.base||'')+'::'+String(id||''); }
 function modelCheck(id) { return state.modelChecks[modelCheckKey(id)]||'unknown'; }
+function updateModelSummary() {
+  const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
+  const unknown=state.models.filter((model)=>modelCheck(model.id)==='unknown').length;
+  const unavailable=state.models.filter((model)=>modelCheck(model.id)==='unavailable').length;
+  el.connection.textContent=state.models.length
+    ?'確認済み '+available+' · 未確認 '+unknown+' · 使用不可 '+unavailable
+    :'未接続';
+  el.connection.title='モデル '+state.models.length+'件 / 動作確認済み '+available+'件 / 未確認 '+unknown+'件 / 使用不可 '+unavailable+'件';
+}
 function recordModelCheck(id,status) {
   if(!id)return;
   state.modelChecks[modelCheckKey(id)]=status;
-  persist();renderModelOptions(id);
-  const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
-  el.connection.textContent=available+' available / '+state.models.length+' models';
+  persist();
+  renderModelOptions(id);
+  updateModelSummary();
+  enableComposer(!!state.config.key&&!!el.model.value);
   updateCaps();
 }
 function renderModelOptions(preferredSelection) {
@@ -80,6 +111,7 @@ function renderModelOptions(preferredSelection) {
   ];
   el.model.replaceChildren();
   groups.forEach((group)=>{
+    if(group.status==='unknown'&&state.ui.hideUnknownModels)return;
     const models=state.models.filter((model)=>modelCheck(model.id)===group.status);
     if(!models.length)return;
     const optgroup=document.createElement('optgroup');optgroup.label=group.label;
@@ -90,9 +122,21 @@ function renderModelOptions(preferredSelection) {
     });
     el.model.append(optgroup);
   });
-  const selectable=state.models.filter((model)=>modelCheck(model.id)!=='unavailable');
+  const selectable=state.models.filter((model)=>{
+    const status=modelCheck(model.id);
+    return status!=='unavailable'&&!(state.ui.hideUnknownModels&&status==='unknown');
+  });
   const selected=selectable.some((model)=>model.id===previous)?previous:(selectable[0]&&selectable[0].id)||'';
-  el.model.value=selected;el.model.disabled=!selectable.length;
+  if(!selectable.length){
+    const option=document.createElement('option');
+    option.value='';
+    option.textContent=state.ui.hideUnknownModels
+      ?'確認済みモデルがありません'
+      :'選択できるモデルがありません';
+    el.model.append(option);
+  }
+  el.model.value=selected;
+  el.model.disabled=!selectable.length;
   return selected;
 }
 function selectedModel() { return state.models.find((m)=>m.id===el.model.value)||null; }
@@ -220,6 +264,7 @@ function updateMessage(message) {
 }
 function openSettings() {
   $('#base').value=state.config.base;$('#key').value=state.config.key;$('#systemPrompt').value=state.prefs.systemPrompt;
+  $('#themeColor').value=state.ui.theme;$('#hideUnknownModels').checked=!!state.ui.hideUnknownModels;
   $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
   $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
   $('#seed').value=state.prefs.seed;$('#reasoningEffort').value=state.prefs.reasoningEffort;$('#stop').value=state.prefs.stop;
@@ -494,8 +539,7 @@ async function loadModels() {
     const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)!=='unavailable'));
     const selected=renderModelOptions(previous&&modelCheck(previous)!=='unavailable'?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
-    const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
-    el.connection.textContent=available+' available / '+state.models.length+' models';el.connection.classList.add('ok');
+    updateModelSummary();el.connection.classList.add('ok');
     enableComposer(!!selected);updateCaps();setStatus(state.models.length+'件のモデルを取得しました。未確認モデルはチャット送信後に判定します。',true);
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
@@ -545,6 +589,18 @@ function wire() {
     persist();loadModels();
   });
   $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}updateCaps();});
+  $('#themeColor').addEventListener('change',()=>{
+    state.ui.theme=$('#themeColor').value;
+    applyTheme();persist();
+  });
+  $('#hideUnknownModels').addEventListener('change',()=>{
+    const previous=el.model.value||activeChat()?.model||'';
+    state.ui.hideUnknownModels=$('#hideUnknownModels').checked;
+    const selected=renderModelOptions(previous);
+    if(activeChat()&&selected)activeChat().model=selected;
+    persist();updateModelSummary();updateCaps();
+    enableComposer(!!state.config.key&&!!selected);
+  });
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';persist();$('#key').value='';el.model.disabled=true;
     el.model.replaceChildren(new Option('APIキーを設定してください',''));state.modelChecks={};persist();el.connection.textContent='未接続';
@@ -586,6 +642,6 @@ function wire() {
     if(innerWidth<=760&&el.shell.classList.contains('sidebar-open')&&!event.target.closest('.sidebar')&&!event.target.closest('#mobileMenu'))el.shell.classList.remove('sidebar-open');
   });
 }
-wire();renderHistory();renderChat();
+applyTheme();wire();renderHistory();renderChat();
 if(state.config.key){$('#key').value=state.config.key;loadModels();}
 else{enableComposer(false);openSettings();}
