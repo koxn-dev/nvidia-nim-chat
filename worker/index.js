@@ -66,6 +66,26 @@ export default {
       return new Response(null, { status: 405, headers });
     }
 
+    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const limiter = request.method === "POST" ? env.NIM_CHAT_LIMIT : env.NIM_MODELS_LIMIT;
+    if (!limiter || typeof limiter.limit !== "function") {
+      return jsonResponse({ error: { message: "Rate limiter is not configured." } }, 503, origin);
+    }
+
+    try {
+      const { success } = await limiter.limit({ key: clientIp });
+      if (!success) {
+        return jsonResponse(
+          { error: { message: "Rate limit exceeded. Please retry in about one minute." } },
+          429,
+          origin,
+          { "Retry-After": "60" }
+        );
+      }
+    } catch {
+      return jsonResponse({ error: { message: "Rate limiter is temporarily unavailable." } }, 503, origin);
+    }
+
     const authorization = request.headers.get("Authorization") || "";
     if (!/^Bearer\s+\S+$/i.test(authorization)) {
       return jsonResponse({ error: { message: "A Bearer NVIDIA API key is required." } }, 401, origin);
@@ -107,26 +127,6 @@ export default {
       } catch {
         return jsonResponse({ error: { message: "The request body could not be read." } }, 400, origin);
       }
-    }
-
-    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-    const limiter = request.method === "POST" ? env.NIM_CHAT_LIMIT : env.NIM_MODELS_LIMIT;
-    if (!limiter || typeof limiter.limit !== "function") {
-      return jsonResponse({ error: { message: "Rate limiter is not configured." } }, 503, origin);
-    }
-
-    try {
-      const { success } = await limiter.limit({ key: clientIp });
-      if (!success) {
-        return jsonResponse(
-          { error: { message: "Rate limit exceeded. Please retry in about one minute." } },
-          429,
-          origin,
-          { "Retry-After": "60" }
-        );
-      }
-    } catch {
-      return jsonResponse({ error: { message: "Rate limiter is temporarily unavailable." } }, 503, origin);
     }
 
     const upstreamHeaders = new Headers(request.headers);

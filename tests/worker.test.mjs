@@ -71,13 +71,14 @@ test("rejects disallowed Origin", async () => {
   assert.equal(response.status, 403);
 });
 
-test("rejects missing bearer token before rate limit or upstream", async () => {
+test("rejects missing bearer token after IP rate limit and before upstream", async () => {
   let called = false;
   globalThis.fetch = async () => { called = true; throw new Error("unexpected"); };
   const limits = env();
   const response = await worker.fetch(request("/v1/models"), limits);
   assert.equal(response.status, 401);
-  assert.equal(limits.NIM_MODELS_LIMIT.calls.length, 0);
+  assert.equal(limits.NIM_MODELS_LIMIT.calls.length, 1);
+  assert.deepEqual(limits.NIM_MODELS_LIMIT.calls[0], { key: IP });
   assert.equal(called, false);
 });
 
