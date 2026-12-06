@@ -1,21 +1,498 @@
 'use strict';
-const $=s=>document.querySelector(s), STORE='nim-studio.v2';
-const state={config:JSON.parse(localStorage.getItem(STORE+'.config')||'null')||{base:'https://integrate.api.nvidia.com/v1',key:''},prefs:JSON.parse(localStorage.getItem(STORE+'.prefs')||'null')||{temperature:.7,maxTokens:2048},history:JSON.parse(localStorage.getItem(STORE+'.history')||'[]'),models:[],active:null,busy:false,controller:null};
-const el={model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),hint:$('#hint'),connection:$('#connection'),modal:$('#modal'),base:$('#base'),key:$('#key'),temp:$('#temp'),tempValue:$('#tempValue'),max:$('#maxTokens'),compat:$('#compat'),status:$('#status'),history:$('#history')};
-const save=()=>{localStorage.setItem(STORE+'.config',JSON.stringify(state.config));localStorage.setItem(STORE+'.prefs',JSON.stringify(state.prefs));localStorage.setItem(STORE+'.history',JSON.stringify(state.history.slice(0,50)))};
-const url=p=>(state.config.base.replace(/\/+$/,'').replace(/\/v1$/,'')+'/v1/'+p);
-function toastStatus(t,ok=false){el.status.textContent=t;el.status.style.color=ok?'#b8f36b':'#e6a39a'}
-function selected(){return state.models.find(m=>m.id===el.model.value)}
-function caps(m=selected()){const a=m?.supported_parameters??m?.supportedParameters??m?.capabilities?.parameters;if(Array.isArray(a))return new Set(a.map(x=>String(x).toLowerCase()));if(a&&typeof a==='object')return new Set(Object.keys(a).filter(k=>a[k]===true).map(k=>k.toLowerCase()));return null}
-function updateCaps(){const c=caps();const known=!!c;const tempOK=!known||c.has('temperature'),maxOK=!known||c.has('max_tokens')||c.has('max_completion_tokens');el.temp.disabled=!tempOK;el.max.disabled=!maxOK;el.compat.textContent=known?'APIが公開するモデル情報から対応状況を判定しました。非対応項目は送信しません。':'対応情報が公開されていないため、標準パラメータを使用します。APIが明示的に拒否した項目は自動的に除外します。'}
-function renderHistory(){el.history.replaceChildren();state.history.forEach((h,i)=>{const b=document.createElement('button');b.textContent=h.title||'新しいチャット';b.onclick=()=>{state.active=i;renderChat()};el.history.append(b)})}
-function newChat(){state.active=null;renderChat();el.prompt.focus()}
-function renderChat(){el.messages.innerHTML='';const h=state.history[state.active];if(!h){el.messages.innerHTML='<div class="welcome"><div class="welcome-mark">✳</div><p class="eyebrow">NVIDIA NIM · CHAT</p><h1>Ideas into<br><em>intelligence.</em></h1><p>モデルを選んで、会話を始めましょう。</p><button class="primary" id="welcomeSettings2">APIキーを設定する →</button></div>';$('#welcomeSettings2').onclick=openSettings;return}h.messages.forEach(m=>appendMessage(m,false));}
-function appendMessage(m,stream=false){const row=document.createElement('article');row.className='message '+m.role;const role=document.createElement('div');role.className='role';role.textContent=m.role==='user'?'YOU':'NIM ASSISTANT';row.append(role);if(m.reasoning){const d=document.createElement('details');d.className='reasoning';const s=document.createElement('summary');s.textContent='推論サマリー';const t=document.createElement('div');t.textContent=m.reasoning;d.append(s,t);row.append(d)}const body=document.createElement('div');body.className='body';body.textContent=m.content||'';row.append(body);if(m.usage){const stats=document.createElement('div');stats.className='stats';[['入力',m.usage.prompt_tokens],['出力',m.usage.completion_tokens],['合計',m.usage.total_tokens]].forEach(([k,v])=>{if(Number.isFinite(v)){const x=document.createElement('span');x.innerHTML='<b>'+k+'</b> '+v.toLocaleString()+' tokens';stats.append(x)}});if(m.speed){const x=document.createElement('span');x.innerHTML='<b>速度</b> '+m.speed+' tok/s';stats.append(x)}if(stats.childNodes.length)row.append(stats)}el.messages.append(row);if(stream)Object.defineProperty(m,'_node',{value:row,writable:true,configurable:true,enumerable:false});return row}
-function updateLive(m){if(!m._node)return;const row=m._node;let r=row.querySelector('.reasoning');if(m.reasoning){if(!r){r=document.createElement('details');r.className='reasoning';const s=document.createElement('summary');s.textContent='推論サマリー';const t=document.createElement('div');r.append(s,t);row.insertBefore(r,row.querySelector('.body'))}r.lastChild.textContent=m.reasoning}row.querySelector('.body').textContent=m.content;let st=row.querySelector('.stats');if(m.usage||m.speed){if(!st){st=document.createElement('div');st.className='stats';row.append(st)}st.replaceChildren();[['入力',m.usage?.prompt_tokens],['出力',m.usage?.completion_tokens],['合計',m.usage?.total_tokens]].forEach(([k,v])=>{if(Number.isFinite(v)){const x=document.createElement('span');x.textContent=k+' '+v.toLocaleString()+' tokens';st.append(x)}});if(m.speed){const x=document.createElement('span');x.textContent='生成速度 '+m.speed+' tok/s';st.append(x)}}}
-async function loadModels(){if(!state.config.key){openSettings();return}el.connection.textContent='取得中…';try{const r=await fetch(url('models'),{headers:{Authorization:'Bearer '+state.config.key}});if(!r.ok)throw Error('HTTP '+r.status+' '+(await r.text()).slice(0,200));const j=await r.json();state.models=(j.data||j.models||[]).filter(x=>x&&typeof x.id==='string');el.model.replaceChildren();state.models.sort((a,b)=>a.id.localeCompare(b.id)).forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.id;el.model.append(o)});if(!state.models.length)throw Error('モデル一覧が空です');el.model.disabled=false;el.connection.textContent=state.models.length+' models';el.connection.classList.add('ok');updateCaps();el.prompt.disabled=false;el.send.disabled=false;el.hint.textContent='Enterで送信 · Shift+Enterで改行';toastStatus(state.models.length+'件のモデルを取得しました',true);$('#modal').classList.add('hidden')}catch(e){el.connection.textContent='接続エラー';toastStatus(e.message)}}
-function openSettings(){el.base.value=state.config.base;el.key.value=state.config.key;el.temp.value=state.prefs.temperature;el.tempValue.value=Number(el.temp.value).toFixed(2);el.max.value=state.prefs.maxTokens;el.modal.classList.remove('hidden')}
-function addUserMessage(text){if(state.active===null){state.history.unshift({title:text.slice(0,40),messages:[],model:el.model.value});state.active=0}const h=state.history[state.active];h.messages.push({role:'user',content:text});h.model=el.model.value;renderHistory();renderChat()}
-async function send(){if(state.busy){state.controller?.abort();return}const text=el.prompt.value.trim();if(!text||!el.model.value)return;el.prompt.value='';el.prompt.style.height='';addUserMessage(text);const h=state.history[state.active],m={role:'assistant',content:'',reasoning:'',model:el.model.value};h.messages.push(m);appendMessage(m,true);state.busy=true;state.controller=new AbortController();el.send.textContent='■';const started=performance.now();try{await stream(m,h.messages.slice(0,-1),state.controller.signal);const elapsed=(performance.now()-started)/1000;if(m.usage?.completion_tokens)m.speed=(m.usage.completion_tokens/elapsed).toFixed(1);updateLive(m)}catch(e){if(e.name!=='AbortError')m.content+='\n\n[エラー] '+e.message;updateLive(m)}finally{state.busy=false;state.controller=null;el.send.textContent='↑';save();el.messages.scrollTop=el.messages.scrollHeight}}
-async function stream(m,history,signal){const c=caps();const body={model:m.model,messages:history.map(x=>({role:x.role,content:x.content})),stream:true,stream_options:{include_usage:true}};if(!c||c.has('temperature'))body.temperature=state.prefs.temperature;if(!c||c.has('max_tokens'))body.max_tokens=state.prefs.maxTokens;else if(c.has('max_completion_tokens'))body.max_completion_tokens=state.prefs.maxTokens;const headers={Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:'text/event-stream, application/json'};let r=await fetch(url('chat/completions'),{method:'POST',headers,body:JSON.stringify(body),signal});if(!r.ok){const msg=await r.text();const bad=['stream_options','temperature','max_tokens','max_completion_tokens'].find(k=>body[k]!==undefined&&new RegExp(k,'i').test(msg));if(bad&&/unsupported|not support|unknown|unrecognized|invalid|extra field/i.test(msg)){delete body[bad];r=await fetch(url('chat/completions'),{method:'POST',headers,body:JSON.stringify(body),signal})}else throw Error('HTTP '+r.status+' '+msg.slice(0,400))}if(!r.ok)throw Error('HTTP '+r.status+' '+(await r.text()).slice(0,400));if(!(r.headers.get('content-type')||'').includes('text/event-stream')){const j=await r.json(),x=j.choices?.[0]?.message||{};m.content=x.content||'';m.reasoning=x.reasoning_summary||'';m.usage=j.usage||null;updateLive(m);return}const reader=r.body.getReader(),decoder=new TextDecoder();let buf='';while(true){const {value,done}=await reader.read();if(done)break;buf+=decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(!d||d==='[DONE]')continue;let j;try{j=JSON.parse(d)}catch{continue}if(j.usage)m.usage=j.usage;const delta=j.choices?.[0]?.delta||{};m.content+=typeof delta.content==='string'?delta.content:'';m.reasoning+=typeof delta.reasoning_summary==='string'?delta.reasoning_summary:'';updateLive(m);el.messages.scrollTop=el.messages.scrollHeight}}}
-$('#settingsOpen').onclick=openSettings;$('#mobileSettings').onclick=openSettings;$('#welcomeSettings').onclick=openSettings;$('#close').onclick=()=>el.modal.classList.add('hidden');$('#newChat').onclick=newChat;$('#refresh').onclick=loadModels;$('#model').onchange=updateCaps;$('#temp').oninput=()=>el.tempValue.value=Number(el.temp.value).toFixed(2);$('#clearKey').onclick=()=>{state.config.key='';save();el.key.value='';toastStatus('APIキーを削除しました')};$('#settings').onsubmit=async e=>{e.preventDefault();state.config={base:el.base.value.trim().replace(/\/+$/,''),key:el.key.value.trim()};state.prefs={temperature:Number(el.temp.value),maxTokens:Number(el.max.value)};save();await loadModels()};$('#composer').onsubmit=e=>{e.preventDefault();send()};el.prompt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};el.prompt.oninput=()=>{el.prompt.style.height='auto';el.prompt.style.height=Math.min(el.prompt.scrollHeight,180)+'px'};if(state.config.key){el.key.value=state.config.key;loadModels()}renderHistory();renderChat();
+const $ = (s) => document.querySelector(s);
+const STORE = 'nim-studio.v3';
+const OLD = 'nim-studio.v2';
+
+function readJSON(key, fallback) {
+  try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
+  catch (_) { return fallback; }
+}
+const oldConfig = readJSON(OLD + '.config', null);
+const defaults = {
+  systemPrompt:'',temperature:0.7,topP:1,maxTokens:2048,n:1,frequencyPenalty:0,presencePenalty:0,
+  seed:'',reasoningEffort:'',stop:'',stream:true,includeUsage:true,logprobs:false,topLogprobs:3,
+  responseFormat:'text',
+  jsonSchema:'{"name":"structured_answer","strict":true,"schema":{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}}',
+  tools:'[]',toolChoice:'auto',parallelTools:true,extraJson:'{}'
+};
+const state = {
+  config:readJSON(STORE+'.config',null)||oldConfig||{base:'https://integrate.api.nvidia.com/v1',key:''},
+  prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
+  history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
+  models:[],active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
+};
+const el = {
+  shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
+  hint:$('#hint'),connection:$('#connection'),modal:$('#modal'),history:$('#history'),status:$('#settingsStatus'),
+  compat:$('#compat'),draft:$('#draftAttachments'),mediaRow:$('#mediaUrlRow'),mediaUrl:$('#mediaUrl'),
+  mediaType:$('#mediaType'),imageInput:$('#imageInput')
+};
+function setStatus(message, good) { el.status.textContent=message||'';el.status.style.color=good?'#b8f36b':'#e6a39a'; }
+function persist() {
+  try {
+    localStorage.setItem(STORE+'.config',JSON.stringify(state.config));
+    localStorage.setItem(STORE+'.prefs',JSON.stringify(state.prefs));
+    localStorage.setItem(STORE+'.history',JSON.stringify(state.history.slice(0,40)));
+    return true;
+  } catch (_) {
+    setStatus('保存容量が足りません。会話をエクスポートしてから古い会話を削除してください。');
+    return false;
+  }
+}
+function endpoint(path) {
+  const base=String(state.config.base||'').trim().replace(/\/+$/,'');
+  return (base.endsWith('/v1')?base:base+'/v1')+'/'+path.replace(/^\/+/,'');
+}
+function activeChat() { return state.active===null?null:(state.history[state.active]||null); }
+function capsFor(model) {
+  const x=model&&(model.supported_parameters||model.supportedParameters||(model.capabilities&&model.capabilities.parameters));
+  if(Array.isArray(x))return new Set(x.map((v)=>String(v).toLowerCase()));
+  if(x&&typeof x==='object')return new Set(Object.keys(x).filter((k)=>x[k]===true).map((v)=>v.toLowerCase()));
+  return null;
+}
+function selectedModel() { return state.models.find((m)=>m.id===el.model.value)||null; }
+function updateCaps() {
+  el.compat.textContent=capsFor(selectedModel())
+    ?'モデル一覧に公開された対応情報を検出しました。非対応項目は送信しません。'
+    :'対応情報がモデル一覧にありません。モデル別公式仕様を優先し、APIが非対応と明示した任意項目のみ再試行で除外します。';
+}
+function enableComposer(yes) {
+  el.prompt.disabled=!yes;el.send.disabled=!yes&&!state.busy;
+  $('#attachImage').disabled=!yes;$('#toggleMediaUrl').disabled=!yes;
+  el.hint.textContent=yes?'Enterで送信 · Shift+Enterで改行':'APIキーを設定してください';
+}
+function textOf(content) {
+  if(typeof content==='string')return content;
+  if(!Array.isArray(content))return '';
+  return content.map((p)=>p&&p.type==='text'?(p.text||''):'').join('\n');
+}
+function renderHistory() {
+  el.history.replaceChildren();
+  state.history.forEach((chat,index)=>{
+    const entry=document.createElement('div');entry.className='history-entry'+(state.active===index?' active':'');
+    const open=document.createElement('button');open.type='button';open.className='history-open';
+    open.textContent=chat.title||'新しいチャット';open.title=open.textContent;
+    open.addEventListener('click',()=>{
+      if(state.busy)return;state.active=index;
+      if(chat.model&&state.models.some((m)=>m.id===chat.model))el.model.value=chat.model;
+      updateCaps();renderHistory();renderChat();el.shell.classList.remove('sidebar-open');
+    });
+    const del=document.createElement('button');del.type='button';del.className='history-delete';del.textContent='×';del.title='削除';
+    del.addEventListener('click',()=>{
+      if(!confirm('この会話を削除しますか？'))return;
+      state.history.splice(index,1);
+      if(state.active===index)state.active=null;else if(state.active!==null&&state.active>index)state.active-=1;
+      persist();renderHistory();renderChat();
+    });
+    entry.append(open,del);el.history.append(entry);
+  });
+}
+function renderMedia(container,content) {
+  if(!Array.isArray(content))return;
+  const wrap=document.createElement('div');wrap.className='message-media';
+  content.forEach((part)=>{
+    if(!part)return;
+    let url='',kind='';
+    if(part.type==='image_url'){url=part.image_url&&part.image_url.url;kind='image';}
+    else if(part.type==='video_url'){url=part.video_url&&part.video_url.url;kind='video';}
+    else if(part.type==='audio_url'){url=part.audio_url&&part.audio_url.url;kind='audio';}
+    if(kind==='image'&&url){const image=document.createElement('img');image.src=url;image.alt='添付画像';image.loading='lazy';wrap.append(image);}
+    else if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=kind==='video'?'動画を開く ↗':'音声を開く ↗';wrap.append(link);}
+  });
+  if(wrap.childNodes.length)container.append(wrap);
+}
+function makeToolCard(message,call) {
+  const card=document.createElement('div');const done=!!(message.toolResults&&message.toolResults[call.id]);
+  card.className='tool-card'+(done?' done':'');
+  const title=document.createElement('strong');title.textContent='FUNCTION · '+((call.function&&call.function.name)||'unknown');
+  const args=document.createElement('pre');args.textContent=(call.function&&call.function.arguments)||'{}';
+  const hint=document.createElement('small');hint.textContent=done?'結果を返送済み':'コードは自動実行されません。結果を手動入力してください。';
+  card.append(title,args,hint);
+  if(!done){const button=document.createElement('button');button.type='button';button.className='tool-result-button';button.textContent='実行結果を入力';button.addEventListener('click',()=>provideToolResult(message,call));card.append(button);}
+  return card;
+}
+function buildMessage(message,chat) {
+  const row=document.createElement('article');row.className='message '+message.role;
+  const head=document.createElement('div');head.className='message-head';
+  const role=document.createElement('span');role.className='role-label';
+  role.textContent=message.role==='user'?'YOU':(message.role==='tool'?'TOOL RESULT':'NIM ASSISTANT');head.append(role);
+  if(message.model){const name=document.createElement('span');name.className='model-label';name.textContent=message.model;head.append(name);}
+  else if(message.name){const name=document.createElement('span');name.className='model-label';name.textContent=message.name;head.append(name);}
+  row.append(head);
+  if(message.reasoningSummary){
+    const details=document.createElement('details');details.className='reasoning';
+    const summary=document.createElement('summary');summary.textContent='Reasoning summary';
+    const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
+  }
+  const body=document.createElement('div');body.className='message-body';body.textContent=textOf(message.content);row.append(body);
+  if(message.role==='user')renderMedia(row,message.content);
+  if(Array.isArray(message.tool_calls))message.tool_calls.forEach((call)=>row.append(makeToolCard(message,call)));
+  if(message.error){const error=document.createElement('p');error.className='error-text';error.textContent='エラー: '+message.error;row.append(error);}
+  if(message.usage){
+    const stats=document.createElement('div');stats.className='message-stats';
+    [['入力',message.usage.prompt_tokens],['出力',message.usage.completion_tokens],['合計',message.usage.total_tokens]].forEach(([label,value])=>{
+      if(value===undefined||value===null||!Number.isFinite(Number(value)))return;
+      const span=document.createElement('span');const bold=document.createElement('b');bold.textContent=label;
+      span.append(bold,document.createTextNode(' '+Number(value).toLocaleString()+' tokens'));stats.append(span);
+    });
+    if(message.elapsed){const span=document.createElement('span');span.textContent='所要 '+message.elapsed+'s';stats.append(span);}
+    if(stats.childNodes.length)row.append(stats);
+  }
+  if(Array.isArray(message.alternatives)&&message.alternatives.length){
+    const details=document.createElement('details');details.className='reasoning';
+    const summary=document.createElement('summary');summary.textContent='ほかの生成候補 ('+message.alternatives.length+')';details.append(summary);
+    message.alternatives.forEach((choice,index)=>{const block=document.createElement('p');block.textContent='候補 '+(index+2)+'\\n'+(choice.content||'');details.append(block);});
+    row.append(details);
+  }
+  if(message.role==='assistant'&&message.done&&(!message.tool_calls||!message.tool_calls.length)){
+    const actions=document.createElement('div');actions.className='message-actions';
+    const copy=document.createElement('button');copy.type='button';copy.textContent='コピー';
+    copy.addEventListener('click',()=>{
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(textOf(message.content)).then(()=>setStatus('回答をコピーしました',true)).catch(()=>setStatus('コピーできませんでした'));
+    });
+    actions.append(copy);
+    if(chat&&chat.messages[chat.messages.length-1]===message){const retry=document.createElement('button');retry.type='button';retry.textContent='再生成';retry.addEventListener('click',retryLast);actions.append(retry);}
+    row.append(actions);
+  }
+  return row;
+}
+function renderChat() {
+  el.messages.replaceChildren();const chat=activeChat();
+  if(!chat){
+    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol">✳</div><p class="eyebrow">NVIDIA NIM · CHAT STUDIO</p><h1>Ideas into<br><em>intelligence.</em></h1><p class="welcome-copy">モデルを選んで、会話を始めよう。モデルごとの機能差にも対応。</p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
+    $('#welcomeSettings2').addEventListener('click',openSettings);return;
+  }
+  chat.messages.forEach((message)=>{
+    const node=buildMessage(message,chat);el.messages.append(node);
+    try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
+  });
+  el.messages.scrollTop=el.messages.scrollHeight;
+}
+function updateMessage(message) {
+  if(!message._node)return;
+  const node=buildMessage(message,activeChat());message._node.replaceWith(node);
+  try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
+}
+function openSettings() {
+  $('#base').value=state.config.base;$('#key').value=state.config.key;$('#systemPrompt').value=state.prefs.systemPrompt;
+  $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
+  $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
+  $('#seed').value=state.prefs.seed;$('#reasoningEffort').value=state.prefs.reasoningEffort;$('#stop').value=state.prefs.stop;
+  $('#stream').checked=state.prefs.stream;$('#includeUsage').checked=state.prefs.includeUsage;$('#logprobs').checked=state.prefs.logprobs;
+  $('#topLogprobs').value=state.prefs.topLogprobs;$('#responseFormat').value=state.prefs.responseFormat;
+  $('#jsonSchema').value=state.prefs.jsonSchema;$('#tools').value=state.prefs.tools;$('#toolChoice').value=state.prefs.toolChoice;
+  $('#parallelTools').checked=state.prefs.parallelTools;$('#extraJson').value=state.prefs.extraJson;
+  updateSchemaVisibility();el.modal.classList.remove('hidden');
+}
+function updateSchemaVisibility(){ $('#schemaWrap').classList.toggle('hidden',$('#responseFormat').value!=='json_schema'); }
+function readSettings() {
+  state.config={base:$('#base').value.trim().replace(/\/+$/,''),key:$('#key').value.trim()};
+  state.prefs={
+    systemPrompt:$('#systemPrompt').value,temperature:Number($('#temperature').value),topP:Number($('#topP').value),
+    maxTokens:Number($('#maxTokens').value),n:Number($('#n').value),frequencyPenalty:Number($('#frequencyPenalty').value),
+    presencePenalty:Number($('#presencePenalty').value),seed:$('#seed').value.trim(),reasoningEffort:$('#reasoningEffort').value,
+    stop:$('#stop').value,stream:$('#stream').checked,includeUsage:$('#includeUsage').checked,logprobs:$('#logprobs').checked,
+    topLogprobs:Number($('#topLogprobs').value),responseFormat:$('#responseFormat').value,jsonSchema:$('#jsonSchema').value,
+    tools:$('#tools').value,toolChoice:$('#toolChoice').value,parallelTools:$('#parallelTools').checked,extraJson:$('#extraJson').value.trim()||'{}'
+  };
+  const ranges=[['temperature',0,2],['topP',0,1],['maxTokens',1,131072],['n',1,8],['frequencyPenalty',-2,2],['presencePenalty',-2,2],['topLogprobs',0,20]];
+  ranges.forEach(([key,min,max])=>{const x=Number(state.prefs[key]);if(!Number.isFinite(x)||x<min||x>max)throw new Error(key+'の値が範囲外です');});
+  if(state.prefs.seed!==''&&!Number.isFinite(Number(state.prefs.seed)))throw new Error('Seedは数値で入力してください');
+  const tools=JSON.parse(state.prefs.tools||'[]');if(!Array.isArray(tools))throw new Error('ToolsはJSON配列にしてください');
+  tools.forEach((tool)=>{if(!tool||tool.type!=='function'||!tool.function||typeof tool.function.name!=='string')throw new Error('ToolsはOpenAI形式のfunction配列にしてください');});
+  const extra=JSON.parse(state.prefs.extraJson||'{}');if(!extra||Array.isArray(extra)||typeof extra!=='object')throw new Error('追加JSONはオブジェクトにしてください');
+  if(state.prefs.responseFormat==='json_schema'){const schema=JSON.parse(state.prefs.jsonSchema||'{}');if(!schema||typeof schema!=='object'||Array.isArray(schema))throw new Error('JSON Schemaはオブジェクトにしてください');}
+  if(!/^https?:\/\//i.test(state.config.base))throw new Error('API Base URLを確認してください');
+  if(!state.config.key)throw new Error('NVIDIA API Keyを入力してください');
+}
+function createChat() {
+  if(state.active===null){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[]});state.active=0;}
+  const chat=activeChat();chat.model=el.model.value||chat.model;return chat;
+}
+function buildMessages(chat) {
+  const messages=[];
+  if(state.prefs.systemPrompt.trim())messages.push({role:'system',content:state.prefs.systemPrompt.trim()});
+  chat.messages.slice(0,-1).forEach((m)=>{
+    const item={role:m.role,content:m.content===undefined?null:m.content};
+    if(m.name)item.name=m.name;if(m.tool_call_id)item.tool_call_id=m.tool_call_id;
+    if(m.tool_calls&&m.tool_calls.length)item.tool_calls=m.tool_calls;
+    if(m.internalReasoning)item.reasoning_content=m.internalReasoning;
+    if(m.function_call)item.function_call=m.function_call;
+    messages.push(item);
+  });
+  return messages;
+}
+const CAP_FIELDS={
+  temperature:['temperature'],top_p:['top_p'],max_tokens:['max_tokens','max_completion_tokens'],
+  frequency_penalty:['frequency_penalty'],presence_penalty:['presence_penalty'],seed:['seed'],stop:['stop'],
+  n:['n'],logprobs:['logprobs'],top_logprobs:['top_logprobs'],reasoning_effort:['reasoning_effort']
+};
+function buildBody(chat) {
+  const body={model:chat.model||el.model.value,messages:buildMessages(chat),stream:!!state.prefs.stream};
+  if(state.prefs.temperature!==null)body.temperature=state.prefs.temperature;
+  if(state.prefs.topP!==null)body.top_p=state.prefs.topP;
+  if(state.prefs.maxTokens)body.max_tokens=state.prefs.maxTokens;
+  if(state.prefs.n>1)body.n=state.prefs.n;
+  if(state.prefs.frequencyPenalty)body.frequency_penalty=state.prefs.frequencyPenalty;
+  if(state.prefs.presencePenalty)body.presence_penalty=state.prefs.presencePenalty;
+  if(state.prefs.seed!=='')body.seed=Number(state.prefs.seed);
+  const stop=state.prefs.stop.split(/\r?\n/).map((v)=>v.trim()).filter(Boolean);
+  if(stop.length===1)body.stop=stop[0];if(stop.length>1)body.stop=stop;
+  if(state.prefs.reasoningEffort)body.reasoning_effort=state.prefs.reasoningEffort;
+  if(state.prefs.logprobs){body.logprobs=true;body.top_logprobs=state.prefs.topLogprobs;}
+  if(state.prefs.stream&&state.prefs.includeUsage)body.stream_options={include_usage:true};
+  const tools=JSON.parse(state.prefs.tools||'[]');
+  if(tools.length&&state.prefs.toolChoice!=='none'){body.tools=tools;body.tool_choice=state.prefs.toolChoice;body.parallel_tool_calls=!!state.prefs.parallelTools;}
+  if(state.prefs.responseFormat==='json_object')body.response_format={type:'json_object'};
+  if(state.prefs.responseFormat==='json_schema'){
+    const s=JSON.parse(state.prefs.jsonSchema||'{}');
+    body.response_format={type:'json_schema',json_schema:{name:s.name||'structured_output',strict:s.strict!==false,schema:s.schema||s}};
+  }
+  const extra=JSON.parse(state.prefs.extraJson||'{}');
+  Object.keys(extra).forEach((key)=>{if(Object.prototype.hasOwnProperty.call(body,key))throw new Error('追加JSONで標準キー '+key+' を上書きできません');body[key]=extra[key];});
+  state.warnings=[];
+  const caps=capsFor(selectedModel());
+  if(caps){
+    Object.keys(CAP_FIELDS).forEach((key)=>{
+      if(!Object.prototype.hasOwnProperty.call(body,key))return;
+      if(!CAP_FIELDS[key].some((alias)=>caps.has(alias))){delete body[key];state.warnings.push(key+' (モデルメタデータに未対応)');}
+    });
+    if(body.max_tokens&&caps.has('max_completion_tokens')&&!caps.has('max_tokens')){body.max_completion_tokens=body.max_tokens;delete body.max_tokens;}
+  }
+  return body;
+}
+function apiError(raw,status) {
+  let message=raw;
+  try{const json=JSON.parse(raw);message=(json.error&&(json.error.message||json.error))||json.detail||json.message||raw;if(typeof message!=='string')message=JSON.stringify(message);}catch(_){}
+  return 'HTTP '+status+': '+String(message).slice(0,700);
+}
+async function requestCompletion(body,signal) {
+  const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','parallel_tool_calls'];
+  for(let attempt=0;attempt<5;attempt+=1){
+    const response=await fetch(endpoint('chat/completions'),{
+      method:'POST',headers:{Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'},
+      body:JSON.stringify(body),signal
+    });
+    if(response.ok)return response;
+    const raw=await response.text();
+    const rejected=optional.find((key)=>Object.prototype.hasOwnProperty.call(body,key)&&raw.toLowerCase().includes(key.toLowerCase()));
+    if((response.status===400||response.status===422)&&rejected&&/unsupported|not support|unknown|unrecognized|invalid|extra field|unexpected|not allowed|not permitted/i.test(raw)&&attempt<4){
+      if(rejected==='max_tokens'&&/max_completion_tokens/i.test(raw))body.max_completion_tokens=body.max_tokens;
+      delete body[rejected];state.warnings.push(rejected+' (API拒否のため今回のみ除外)');continue;
+    }
+    throw new Error(apiError(raw,response.status));
+  }
+  throw new Error('モデルが要求パラメータを受け付けませんでした');
+}
+function mergeTools(target,parts) {
+  if(!Array.isArray(parts))return;if(!target.tool_calls)target.tool_calls=[];
+  parts.forEach((part)=>{
+    const index=Number.isInteger(part.index)?part.index:target.tool_calls.length;
+    if(!target.tool_calls[index])target.tool_calls[index]={id:'',type:'function',function:{name:'',arguments:''}};
+    const item=target.tool_calls[index];if(part.id)item.id=part.id;if(part.type)item.type=part.type;
+    if(part.function){if(part.function.name)item.function.name+=part.function.name;if(part.function.arguments)item.function.arguments+=part.function.arguments;}
+  });
+}
+function applyChoice(target,choice) {
+  const data=choice.delta||choice.message||{};
+  if(typeof data.content==='string')target.content=(target.content||'')+data.content;
+  if(typeof data.reasoning_summary==='string')target.reasoningSummary=(target.reasoningSummary||'')+data.reasoning_summary;
+  if(typeof data.reasoning_content==='string')target.internalReasoning=(target.internalReasoning||'')+data.reasoning_content;
+  mergeTools(target,data.tool_calls);
+}
+function applyJSON(message,json) {
+  const choices=Array.isArray(json.choices)?json.choices:[];
+  if(choices.length){applyChoice(message,{message:choices[0].message||{}});message.finishReason=choices[0].finish_reason||'';}
+  message.alternatives=choices.slice(1).map((choice)=>({content:textOf(choice.message&&choice.message.content)}));
+  message.usage=json.usage||null;message.id=json.id||null;
+}
+async function readSSE(response,message) {
+  const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='',finished=false;
+  function parseLine(line){
+    line=line.replace(/\r$/,'');if(!line.startsWith('data:'))return;
+    const value=line.slice(5).trim();if(!value)return;if(value==='[DONE]'){finished=true;return;}
+    try{
+      const json=JSON.parse(value);if(json.usage)message.usage=json.usage;
+      if(Array.isArray(json.choices))json.choices.forEach((choice)=>{
+        const index=Number.isInteger(choice.index)?choice.index:0;
+        if(index===0)applyChoice(message,choice);
+        else{message.alternatives=message.alternatives||[];const n=index-1;if(!message.alternatives[n])message.alternatives[n]={content:''};applyChoice(message.alternatives[n],choice);}
+      });
+      updateMessage(message);el.messages.scrollTop=el.messages.scrollHeight;
+    }catch(_){}
+  }
+  while(!finished){
+    const part=await reader.read();if(part.done)break;
+    buffer+=decoder.decode(part.value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop()||'';lines.forEach(parseLine);
+  }
+  if(buffer.trim())parseLine(buffer);
+}
+function addAssistant(chat) {
+  const message={role:'assistant',content:'',model:chat.model,reasoningSummary:'',internalReasoning:'',tool_calls:[],toolResults:{},done:false};
+  chat.messages.push(message);const node=buildMessage(message,chat);el.messages.append(node);
+  try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
+  return message;
+}
+async function runAssistant(chat,message) {
+  state.busy=true;state.controller=new AbortController();el.send.textContent='■';el.send.title='生成を停止';
+  const start=performance.now();
+  try{
+    const response=await requestCompletion(buildBody(chat),state.controller.signal);
+    if((response.headers.get('content-type')||'').includes('text/event-stream'))await readSSE(response,message);
+    else applyJSON(message,await response.json());
+    message.done=true;message.elapsed=((performance.now()-start)/1000).toFixed(1);
+    if(!message.content&&(!message.tool_calls||!message.tool_calls.length))message.content='（応答が空でした）';
+    updateMessage(message);
+    if(state.warnings.length)setStatus('任意パラメータを除外: '+state.warnings.join(', '));
+  }catch(error){
+    message.done=true;if(error.name==='AbortError')message.stopped=true;else message.error=error.message;
+    updateMessage(message);
+  }finally{
+    state.busy=false;state.controller=null;el.send.textContent='↑';el.send.title='送信';
+    el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
+  }
+}
+async function send() {
+  if(state.busy){if(state.controller)state.controller.abort();return;}
+  const text=el.prompt.value.trim();if(!text&&!state.draftAttachments.length)return;
+  if(!state.config.key||!el.model.value){openSettings();return;}
+  let chat=activeChat();
+  if(!chat){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[]});state.active=0;chat=activeChat();}
+  chat.model=el.model.value;
+  const parts=[];if(text)parts.push({type:'text',text});
+  state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
+  chat.messages.push({role:'user',content:state.draftAttachments.length?parts:text});
+  if(chat.title==='新しいチャット')chat.title=text.slice(0,38)||'添付ファイル';
+  el.prompt.value='';el.prompt.style.height='';state.draftAttachments=[];renderDraft();
+  renderHistory();renderChat();const assistant=addAssistant(chat);persist();await runAssistant(chat,assistant);
+}
+async function retryLast() {
+  if(state.busy)return;const chat=activeChat();if(!chat||chat.messages.length<2)return;
+  if(chat.messages[chat.messages.length-1].role!=='assistant')return;
+  chat.messages.pop();renderChat();await runAssistant(chat,addAssistant(chat));
+}
+async function provideToolResult(assistant,call) {
+  if(state.busy)return;const chat=activeChat();if(!chat)return;
+  const result=prompt('ツール '+((call.function&&call.function.name)||'tool')+' の実行結果を入力してください。\\nこのアプリはコードを自動実行しません。');
+  if(result===null)return;
+  assistant.toolResults=assistant.toolResults||{};assistant.toolResults[call.id]=true;
+  chat.messages.push({role:'tool',tool_call_id:call.id,name:(call.function&&call.function.name)||'tool',content:result});
+  persist();renderChat();
+  if(assistant.tool_calls.every((tool)=>assistant.toolResults[tool.id]))await runAssistant(chat,addAssistant(chat));
+}
+function renderDraft() {
+  el.draft.replaceChildren();
+  state.draftAttachments.forEach((item,index)=>{
+    const chip=document.createElement('div');chip.className='draft-attachment';
+    if(item.preview){const image=document.createElement('img');image.src=item.preview;image.alt='';chip.append(image);}
+    const text=document.createElement('span');text.textContent=item.name||item.kind;
+    const remove=document.createElement('button');remove.type='button';remove.textContent='×';
+    remove.addEventListener('click',()=>{state.draftAttachments.splice(index,1);renderDraft();});
+    chip.append(text,remove);el.draft.append(chip);
+  });
+}
+async function compressImage(file) {
+  if(file.size>12*1024*1024)throw new Error('画像ファイルは12MB以下にしてください');
+  const bitmap=await createImageBitmap(file);const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+  const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>650000)throw new Error('圧縮後も大きすぎます');return data;
+}
+async function addImageFiles(files) {
+  const items=Array.from(files||[]).filter((file)=>file.type.startsWith('image/'));
+  if(state.draftAttachments.length+items.length>8){setStatus('画像は1メッセージにつき最大8枚です');return;}
+  for(const file of items){
+    try{const data=await compressImage(file);state.draftAttachments.push({kind:'image',name:file.name,preview:data,part:{type:'image_url',image_url:{url:data}}});}
+    catch(error){setStatus(file.name+': '+error.message);}
+  }
+  renderDraft();
+}
+function addMediaUrl() {
+  const value=el.mediaUrl.value.trim();if(!value)return;
+  let parsed;try{parsed=new URL(value);}catch(_){setStatus('URLを確認してください');return;}
+  if(!['https:','http:'].includes(parsed.protocol)){setStatus('http/httpsのURLを指定してください');return;}
+  const kind=el.mediaType.value;let part;
+  if(kind==='image')part={type:'image_url',image_url:{url:value}};
+  if(kind==='video')part={type:'video_url',video_url:{url:value}};
+  if(kind==='audio')part={type:'audio_url',audio_url:{url:value}};
+  state.draftAttachments.push({kind,name:parsed.hostname+parsed.pathname.slice(-24),part});renderDraft();el.mediaUrl.value='';
+}
+async function loadModels() {
+  if(!state.config.key){openSettings();return;}
+  el.connection.textContent='モデル取得中…';el.connection.classList.remove('ok');
+  try{
+    const response=await fetch(endpoint('models'),{headers:{Authorization:'Bearer '+state.config.key,Accept:'application/json'}});
+    if(!response.ok)throw new Error(apiError(await response.text(),response.status));
+    const json=await response.json();const list=json.data||json.models||[];
+    state.models=list.filter((model)=>model&&typeof model.id==='string');
+    if(!state.models.length)throw new Error('モデル一覧が空です');
+    state.models.sort((a,b)=>a.id.localeCompare(b.id));const previous=activeChat()?.model||el.model.value;
+    el.model.replaceChildren();
+    state.models.forEach((model)=>{const option=document.createElement('option');option.value=model.id;option.textContent=model.id;el.model.append(option);});
+    el.model.value=state.models.some((model)=>model.id===previous)?previous:state.models[0].id;
+    if(activeChat())activeChat().model=el.model.value;
+    el.model.disabled=false;el.connection.textContent=state.models.length+' models';el.connection.classList.add('ok');
+    enableComposer(true);updateCaps();setStatus(state.models.length+'件のモデルを取得しました',true);
+    $('#modal').classList.add('hidden');persist();
+  }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
+}
+function exportHistory() {
+  const blob=new Blob([JSON.stringify({version:3,exportedAt:new Date().toISOString(),conversations:state.history},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;
+  link.download='nim-studio-conversations.json';link.click();URL.revokeObjectURL(url);setStatus('会話をエクスポートしました',true);
+}
+async function importHistory(file) {
+  if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());const incoming=Array.isArray(data)?data:data.conversations;
+    if(!Array.isArray(incoming))throw new Error('会話配列がありません');
+    incoming.forEach((chat)=>{
+      if(!chat||!Array.isArray(chat.messages))return;
+      chat.id=chat.id||'import-'+Date.now().toString(36);
+      chat.title=String(chat.title||'インポートした会話').slice(0,100);chat.model=String(chat.model||'');
+      chat.messages=chat.messages.filter((m)=>m&&['user','assistant','tool'].includes(m.role));state.history.push(chat);
+    });
+    state.history=state.history.slice(-40);persist();renderHistory();setStatus('会話をインポートしました',true);
+  }catch(error){setStatus('インポート失敗: '+error.message);}
+  finally{$('#importFile').value='';}
+}
+
+function wire() {
+  $('#settingsOpen').addEventListener('click',openSettings);
+  $('#settingsTop').addEventListener('click',openSettings);
+  $('#welcomeSettings').addEventListener('click',openSettings);
+  $('#closeSettings').addEventListener('click',()=>el.modal.classList.add('hidden'));
+  $('#newChat').addEventListener('click',()=>{if(!state.busy){state.active=null;renderHistory();renderChat();}});
+  $('#refresh').addEventListener('click',loadModels);
+  $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}updateCaps();});
+  $('#clearKey').addEventListener('click',()=>{
+    state.config.key='';persist();$('#key').value='';el.model.disabled=true;
+    el.model.replaceChildren(new Option('APIキーを設定してください',''));el.connection.textContent='未接続';
+    el.connection.classList.remove('ok');enableComposer(false);setStatus('APIキーを削除しました',true);
+  });
+  $('#settings').addEventListener('submit',async(event)=>{
+    event.preventDefault();
+    try{readSettings();persist();await loadModels();}catch(error){setStatus(error.message);}
+  });
+  $('#responseFormat').addEventListener('change',updateSchemaVisibility);
+  $('#composer').addEventListener('submit',(event)=>{event.preventDefault();send();});
+  el.prompt.addEventListener('keydown',(event)=>{
+    if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send();}
+  });
+  el.prompt.addEventListener('input',()=>{el.prompt.style.height='auto';el.prompt.style.height=Math.min(el.prompt.scrollHeight,190)+'px';});
+  $('#attachImage').addEventListener('click',()=>el.imageInput.click());
+  el.imageInput.addEventListener('change',async()=>{await addImageFiles(el.imageInput.files);el.imageInput.value='';});
+  $('#toggleMediaUrl').addEventListener('click',()=>el.mediaRow.classList.toggle('hidden'));
+  $('#addMediaUrl').addEventListener('click',addMediaUrl);
+  $('#mediaUrl').addEventListener('keydown',(event)=>{if(event.key==='Enter'){event.preventDefault();addMediaUrl();}});
+  $('#exportAll').addEventListener('click',exportHistory);
+  $('#importFile').addEventListener('change',(event)=>importHistory(event.target.files[0]));
+  $('#mobileMenu').addEventListener('click',()=>el.shell.classList.toggle('sidebar-open'));
+  document.addEventListener('click',(event)=>{
+    if(innerWidth<=760&&el.shell.classList.contains('sidebar-open')&&!event.target.closest('.sidebar')&&!event.target.closest('#mobileMenu'))el.shell.classList.remove('sidebar-open');
+  });
+}
+wire();renderHistory();renderChat();
+if(state.config.key){$('#key').value=state.config.key;loadModels();}
+else{enableComposer(false);openSettings();}
