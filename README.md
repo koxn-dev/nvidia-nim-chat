@@ -63,7 +63,7 @@ NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エ�
 
 ## ローカルプレビュー
 
-`index.html` を開くか、次を実行します。
+WorkerのCORS設定に合わせ、`file://`で直接開かず、次のHTTPサーバーを実行してください。
 
 ```bash
 python -m http.server 8000
