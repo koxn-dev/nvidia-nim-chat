@@ -334,7 +334,7 @@ function createChat() {
 }
 function buildMessages(chat) {
   const messages=[];
-  const systemPrompt=[state.prefs.systemPrompt.trim(),'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、可能なら開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。実際にバイナリファイルを添付できない場合は、その制約を明確にしてください。'].filter(Boolean).join('\\n\\n');
+  ].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   chat.messages.slice(0,-1).forEach((m)=>{
     const item={role:m.role,content:m.content===undefined?null:m.content};
@@ -574,9 +574,9 @@ async function extractPdfText(file) {
   for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
     const page=await pdf.getPage(pageNo);
     const content=await page.getTextContent();
-    pages.push('[ページ '+pageNo+']\\n'+content.items.map((item)=>item.str||'').join(' '));
+    pages.push('[ページ '+pageNo+']\n'+content.items.map((item)=>item.str||'').join(' '));
   }
-  const text=pages.join('\\n\\n');
+  const text=pages.join('\n\n');
   if(!text.trim())throw new Error('PDFからテキストを抽出できませんでした（スキャン画像PDFには未対応です）');
   if(text.length>160000)throw new Error('抽出テキストが長すぎます。ページ数を減らしてください');
   return text;
@@ -599,14 +599,14 @@ async function addFiles(files) {
       }else if(TEXT_FILE_EXTENSIONS.has(extension)||file.type.startsWith('text/')||['application/json','application/xml','application/javascript'].includes(file.type)){
         if(file.size>MAX_TEXT_FILE_BYTES)throw new Error('テキストファイルは1つ300KB以下にしてください');
         extracted=await file.text();
-        if(extracted.includes('\\u0000'))throw new Error('バイナリファイルには対応していません');
+        if(extracted.includes('\u0000'))throw new Error('バイナリファイルには対応していません');
       }else{
         throw new Error('未対応形式です。画像・PDF・テキスト/コード系ファイルを選択してください');
       }
       const bytes=new TextEncoder().encode(extracted).length;
       if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES)throw new Error('テキスト添付の合計は900KB以下にしてください');
       textBytes+=bytes;
-      const part={type:'text',text:'[添付ファイル: '+file.name+']\\n'+extracted};
+      const part={type:'text',text:'[添付ファイル: '+file.name+']\n'+extracted};
       state.draftAttachments.push({kind,name:file.name,size:file.size,textBytes:bytes,part});
     }catch(error){setStatus(file.name+': '+error.message);}
   }

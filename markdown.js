@@ -241,10 +241,10 @@
         const info = fence[2].trim();
         const language = info.split(/\s+/)[0] || 'text';
         const safeLanguage = /^[a-zA-Z0-9_+-]{1,32}$/.test(language) ? language : 'text';
-        const filenameMatch = info.match(/(?:^|\\s)filename=(?:"([^"]+)"|'([^']+)'|([^\\s]+))/i);
+        const filenameMatch = info.match(/(?:^|\s)filename=(?:"([^"]+)"|'([^']+)'|([^\s]+))/i);
         const extensionByLanguage = {javascript:'js',js:'js',typescript:'ts',ts:'ts',tsx:'tsx',jsx:'jsx',python:'py',py:'py',json:'json',html:'html',css:'css',markdown:'md',md:'md',yaml:'yaml',yml:'yml',toml:'toml',sql:'sql',bash:'sh',sh:'sh',shell:'sh',powershell:'ps1',ps1:'ps1',java:'java',c:'c',cpp:'cpp',csharp:'cs',go:'go',rust:'rs',ruby:'rb',php:'php',xml:'xml',svg:'svg',text:'txt',txt:'txt'};
         const filenameRaw=filenameMatch?(filenameMatch[1]||filenameMatch[2]||filenameMatch[3]):('generated-file.'+(extensionByLanguage[safeLanguage]||'txt'));
-        const filename=String(filenameRaw).replace(/\\\\/g,'/').split('/').pop().replace(/[\\u0000-\\u001f]/g,'').slice(0,120)||'generated-file.txt';
+        const filename=String(filenameRaw).replace(/\\/g,'/').split('/').pop().replace(/[\u0000-\u001f]/g,'').slice(0,120)||'generated-file.txt';
         const fenceChar = markerChar === '~' ? '~' : String.fromCharCode(96);
         const closePattern = new RegExp('^ {0,3}' + fenceChar + '{' + markerLength + ',}\\s*$');
         index += 1;
