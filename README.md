@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.0.3`** (displayed in the top bar; update this label when publishing a new version).
+**Current app version: `v1.0.4`** (displayed in the top bar; update this label when publishing a new version).
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM向けチャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 

@@ -285,6 +285,9 @@ async function requestCompletion(body,signal) {
     });
     if(response.ok)return response;
     const raw=await response.text();
+    if(response.status===404&&/^404 page not found\\s*$/i.test(raw.trim())){
+      throw new Error('HTTP 404: NVIDIAのChat Completions機能が、このNVIDIAアカウントで有効になっていない可能性があります。モデル一覧が取得できても、推論APIの利用権限が別途必要な場合があります。別の対応モデルでも同じ場合は、NVIDIA Buildの組織設定でPublic API Endpointsの利用可否を確認してください。');
+    }
     const rejected=optional.find((key)=>Object.prototype.hasOwnProperty.call(body,key)&&raw.toLowerCase().includes(key.toLowerCase()));
     if((response.status===400||response.status===422)&&rejected&&/unsupported|not support|unknown|unrecognized|invalid|extra field|unexpected|not allowed|not permitted/i.test(raw)&&attempt<4){
       if(rejected==='max_tokens'&&/max_completion_tokens/i.test(raw))body.max_completion_tokens=body.max_tokens;
@@ -435,12 +438,20 @@ async function loadModels() {
     const response=await fetch(endpoint('models'),{headers:{Authorization:'Bearer '+state.config.key,Accept:'application/json'}});
     if(!response.ok)throw new Error(apiError(await response.text(),response.status));
     const json=await response.json();const list=json.data||json.models||[];
-    state.models=list.filter((model)=>model&&typeof model.id==='string');
-    if(!state.models.length)throw new Error('モデル一覧が空です');
+    // Hide explicitly deprecated endpoints; /v1/models does not reliably expose lifecycle status.
+    const deprecatedModels=new Set(['bigcode/starcoder2-15b']);
+    state.models=list.filter((model)=>model&&typeof model.id==='string'&&!deprecatedModels.has(model.id));
+    if(!state.models.length)throw new Error('利用可能なモデルが見つかりません');
     state.models.sort((a,b)=>a.id.localeCompare(b.id));const previous=activeChat()?.model||el.model.value;
+    const preferredModels=[
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'nvidia/nemotron-3-ultra-550b-a55b',
+      'nvidia/nemotron-3.5-super-vl-120b-a12b'
+    ];
+    const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id));
     el.model.replaceChildren();
     state.models.forEach((model)=>{const option=document.createElement('option');option.value=model.id;option.textContent=model.id;el.model.append(option);});
-    el.model.value=state.models.some((model)=>model.id===previous)?previous:state.models[0].id;
+    el.model.value=state.models.some((model)=>model.id===previous)?previous:(preferred||state.models[0].id);
     if(activeChat())activeChat().model=el.model.value;
     el.model.disabled=false;el.connection.textContent=state.models.length+' models';el.connection.classList.add('ok');
     enableComposer(true);updateCaps();setStatus(state.models.length+'件のモデルを取得しました',true);
