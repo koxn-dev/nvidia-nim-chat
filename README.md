@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.0.2`** (displayed in the top bar; update this label when publishing a new version).
+**Current app version: `v1.0.3`** (displayed in the top bar; update this label when publishing a new version).
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM向けチャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -29,18 +29,20 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - NVIDIA APIキーはブラウザからHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerのコードではキーやリクエスト本文を保存・ログ出力しません。
 - APIキー自体は従来どおりブラウザのLocalStorageに保存され、暗号化はされません。共有端末では使用後に削除してください。
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
+- IP単位のCloudflare Rate Limitingを適用します。チャットは1分あたり30回、モデル一覧は1分あたり60回です。これはCloudflare拠点単位の緩やかな制限であり、厳密な全世界共通カウンターではありません。
+- チャットPOSTの本文は最大8 MiBまでです。
 
 ### Workerの再デプロイ
 
 CloudflareにログインしたWrangler環境で、リポジトリのルートから実行します。
 
 ```bash
-npx wrangler deploy worker/index.js --name nim-studio-proxy --compatibility-date 2026-12-06
+npx wrangler deploy
 ```
 
 ## 対応APIの範囲
 
-このアプリの既定接続先はNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）で、現在の実装対象は `/v1/models` と `/v1/chat/completions` です。
+このアプリの既定接続先はCloudflare Worker（`https://nim-studio-proxy.study-eval-demo.workers.dev/v1`）です。Workerの上流APIはNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）で、実装対象は `/v1/models` と `/v1/chat/completions` です。
 
 NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エンジンに応じて `/v1/responses`、`/v1/messages`、`/v1/completions`、トークナイズ関連API、メトリクス・ヘルスチェックなども記載されています。ただし、これらはNIMコンテナ側の機能を含み、NVIDIA Hosted API Catalogで全モデル・全アカウントに共通して利用できると確認できたわけではありません。そのため、Hosted APIで利用可能と確認できていない別エンドポイントを、使える前提でUIに追加していません。
 
@@ -60,6 +62,14 @@ NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エ�
 - 同じWebサイト上で実行されるJavaScriptは保存されたAPIキーを読み取れます。共有PCや信頼できない端末では使わないでください。
 - チャット本文や添付メディアはNVIDIA APIへ送信されます。送信前に内容・利用条件・料金を確認してください。
 - APIキーを削除すると、ブラウザに保存したキーは消えます。会話データは別途削除・エクスポートできます。
+
+## テスト
+
+Node.js 22以降でWorkerのユニットテストを実行できます。
+
+```bash
+npm test
+```
 
 ## ローカルプレビュー
 

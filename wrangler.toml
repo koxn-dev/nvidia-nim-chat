@@ -1,0 +1,30 @@
+name = "nim-studio-proxy"
+main = "worker/index.js"
+compatibility_date = "2026-12-06"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+[[ratelimits]]
+name = "NIM_CHAT_LIMIT"
+namespace_id = "91002001"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[ratelimits]]
+name = "NIM_MODELS_LIMIT"
+namespace_id = "91002002"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60
