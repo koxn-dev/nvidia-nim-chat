@@ -334,7 +334,7 @@ function createChat() {
 }
 function buildMessages(chat) {
   const messages=[];
-  ].filter(Boolean).join('\n\n');
+  const systemPrompt=[state.prefs.systemPrompt.trim(),'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、可能なら開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。実際にバイナリファイルを添付できない場合は、その制約を明確にしてください。'].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   chat.messages.slice(0,-1).forEach((m)=>{
     const item={role:m.role,content:m.content===undefined?null:m.content};
