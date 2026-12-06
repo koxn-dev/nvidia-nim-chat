@@ -69,6 +69,7 @@ function recordModelCheck(id,status) {
   persist();renderModelOptions(id);
   const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
   el.connection.textContent=available+' available / '+state.models.length+' models';
+  updateCaps();
 }
 function renderModelOptions(preferredSelection) {
   const previous=preferredSelection||el.model.value;
@@ -332,7 +333,7 @@ async function requestCompletion(body,signal) {
     const failure=new Error(apiError(raw,response.status));
     failure.status=response.status;
     failure.modelUnavailable=[400,403,404,422].includes(response.status)
-      && /\\bmodel\\b/i.test(raw)
+      && /\bmodel\b/i.test(raw)
       && /(not found|does not exist|unknown|unsupported|not available|deprecated|access denied|not authorized|permission)/i.test(raw);
     throw failure;
   }
