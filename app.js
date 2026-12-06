@@ -30,14 +30,15 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true},readJSON(STORE+'.ui',{})),active:null,busy:false,testingModel:false,controller:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true},readJSON(STORE+'.ui',{})),active:null,busy:false,testingModel:false,controller:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
   hint:$('#hint'),connection:$('#connection'),modal:$('#modal'),history:$('#history'),status:$('#settingsStatus'),
   compat:$('#compat'),draft:$('#draftAttachments'),mediaRow:$('#mediaUrlRow'),mediaUrl:$('#mediaUrl'),
-  mediaType:$('#mediaType'),fileInput:$('#fileInput'),reasoning:$('#chatReasoningEffort')
+  mediaType:$('#mediaType'),fileInput:$('#fileInput'),reasoning:$('#chatReasoningEffort'),explainSummary:$('#chatExplainSummary')
 };
+if(!Object.prototype.hasOwnProperty.call(state.ui,'defaultReasoningEffort'))state.ui.defaultReasoningEffort=state.prefs.reasoningEffort||'default';
 const THEME_PALETTE={
   sage:{accent:'#b7d394',accent2:'#c8dfa9'},
   blue:{accent:'#8ab4f8',accent2:'#b6d2ff'},
@@ -274,7 +275,7 @@ function buildMessage(message,chat) {
   row.append(head);
   if(message.reasoningSummary){
     const details=document.createElement('details');details.className='reasoning';
-    const summary=document.createElement('summary');summary.textContent='考えました';
+    const summary=document.createElement('summary');summary.textContent='推論サマリー（API提供）';
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
   const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));row.append(body);
@@ -309,9 +310,24 @@ function buildMessage(message,chat) {
   }
   return row;
 }
+function renderComposerControls(chat=activeChat()) {
+  const modelId=chat?.model||el.model.value||'';
+  const profile=globalThis.NimReasoning.get(modelId);
+  const select=el.reasoning;
+  const fallback=state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default';
+  const previous=chat&&Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:fallback;
+  select.replaceChildren(new Option('モデル既定','default'));
+  profile.options.forEach((option)=>select.add(new Option(option.label,option.value)));
+  const value=profile.options.some((option)=>option.value===previous)?previous:'default';
+  if(chat&&previous!==value)chat.reasoningEffort=value;
+  select.value=value;
+  select.disabled=!modelId;
+  $('#reasoningHint').textContent=profile.hint;
+  el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
+}
 function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
-  if(el.reasoning)el.reasoning.value=chat?.reasoningEffort||'';
+  renderComposerControls(chat);
   if(!chat){
     el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true">✳</div><p class="eyebrow">NVIDIA NIM CHAT</p><h1>今日は何をお手伝いできますか？</h1><p class="welcome-copy">モデルを選んで、メッセージを入力してください。</p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
     $('#welcomeSettings2').addEventListener('click',openSettings);return;
@@ -368,7 +384,8 @@ function createChat() {
 }
 function buildMessages(chat) {
   const messages=[];
-  const systemPrompt=[state.prefs.systemPrompt.trim(),'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。'].filter(Boolean).join('\n\n');
+  const summaryInstruction=(chat.explainSummary!==false&&state.ui.defaultExplainSummary!==false)?'回答には必要に応じて「考え方の要点」を3項目以内で簡潔に添えてください。前提・重要な判断基準・確認した事実を利用者向けに要約し、逐語的な内部思考や隠れた推論ログは出力しないでください。':'';
+  const systemPrompt=[state.prefs.systemPrompt.trim(),summaryInstruction,'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。'].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   chat.messages.slice(0,-1).forEach((m)=>{
     const item={role:m.role,content:m.content===undefined?null:m.content};
@@ -396,8 +413,6 @@ function buildBody(chat) {
   if(state.prefs.seed!=='')body.seed=Number(state.prefs.seed);
   const stop=state.prefs.stop.split(/\r?\n/).map((v)=>v.trim()).filter(Boolean);
   if(stop.length===1)body.stop=stop[0];if(stop.length>1)body.stop=stop;
-  const chatEffort=Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:state.prefs.reasoningEffort;
-   if(chatEffort)body.reasoning_effort=chatEffort;
   if(state.prefs.logprobs){body.logprobs=true;body.top_logprobs=state.prefs.topLogprobs;}
   if(state.prefs.stream&&state.prefs.includeUsage)body.stream_options={include_usage:true};
   const tools=JSON.parse(state.prefs.tools||'[]');
@@ -409,12 +424,21 @@ function buildBody(chat) {
   }
   const extra=JSON.parse(state.prefs.extraJson||'{}');
   Object.keys(extra).forEach((key)=>{if(Object.prototype.hasOwnProperty.call(body,key))throw new Error('追加JSONで標準キー '+key+' を上書きできません');body[key]=extra[key];});
+  const reasoningProfile=NimReasoning.get(body.model);
+  const effortValue=Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:(state.ui.defaultReasoningEffort||'default');
+  const reasoningOption=reasoningProfile.options.find((option)=>option.value===effortValue);
+  if(reasoningOption){
+    if(reasoningProfile.mode==='effort')body.reasoning_effort=reasoningOption.value;
+    else if(reasoningProfile.mode==='budget')body.reasoning_budget=reasoningOption.budget;
+    else if(reasoningProfile.mode==='toggle')body.chat_template_kwargs=Object.assign({},body.chat_template_kwargs||{},{enable_thinking:reasoningOption.enabled});
+  }
   state.warnings=[];
   const caps=capsFor(state.models.find((model)=>model.id===body.model)||selectedModel());
   if(caps){
     Object.keys(CAP_FIELDS).forEach((key)=>{
       if(!Object.prototype.hasOwnProperty.call(body,key))return;
-      if(!CAP_FIELDS[key].some((alias)=>caps.has(alias))){delete body[key];state.warnings.push(key+' (モデルメタデータに未対応)');}
+      if(key==='reasoning_effort'&&reasoningProfile.mode==='effort')return;
+       if(!CAP_FIELDS[key].some((alias)=>caps.has(alias))){delete body[key];state.warnings.push(key+' (モデルメタデータに未対応)');}
     });
     if(body.max_tokens&&caps.has('max_completion_tokens')&&!caps.has('max_tokens')){
       body.max_completion_tokens=body.max_tokens;delete body.max_tokens;
@@ -432,7 +456,7 @@ function apiError(raw,status) {
   return 'HTTP '+status+': '+String(message).slice(0,700);
 }
 async function requestCompletion(body,signal) {
-  const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','parallel_tool_calls'];
+  const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','reasoning_budget','parallel_tool_calls'];
   for(let attempt=0;attempt<9;attempt+=1){
     const response=await fetch(endpoint('chat/completions'),{
       method:'POST',headers:{Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'},
@@ -478,6 +502,7 @@ function applyChoice(target,choice) {
   const data=choice.delta||choice.message||{};
   if(typeof data.content==='string')target.content=(target.content||'')+data.content;
   if(typeof data.reasoning_summary==='string')target.reasoningSummary=(target.reasoningSummary||'')+data.reasoning_summary;
+  // Keep provider reasoning_content only for API conversation continuity; never render it as a transcript.
   if(typeof data.reasoning_content==='string')target.internalReasoning=(target.internalReasoning||'')+data.reasoning_content;
   mergeTools(target,data.tool_calls);
 }
@@ -538,7 +563,7 @@ async function runAssistant(chat,message) {
     message.done=true;if(error.name==='AbortError')message.stopped=true;else { message.error=error.message; if(error.modelUnavailable)recordModelCheck(chat.model,'unavailable'); }
     updateMessage(message);
   }finally{
-    state.busy=false;state.controller=null;el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';el.send.title='送信';
+    state.busy=false;state.controller=null;renderComposerControls(activeChat());el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';el.send.title='送信';
     el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
   }
 }
@@ -582,7 +607,7 @@ async function send() {
   if(!state.config.key){openSettings();return;}
   if(modelCheck(el.model.value)!=='available'){setStatus('動作確認済みの使用可能モデルを選択してください。');return;}
   let chat=activeChat();
-  if(!chat){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[]});state.active=0;chat=activeChat();}
+  if(!chat){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[],reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',explainSummary:state.ui.defaultExplainSummary!==false});state.active=0;chat=activeChat();}
   chat.model=el.model.value;
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
@@ -691,7 +716,7 @@ async function loadModels() {
     const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
     const selected=renderModelOptions(previous&&modelCheck(previous)==='available'?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
-    updateModelSummary();el.connection.classList.add('ok');
+    renderComposerControls(activeChat());updateModelSummary();el.connection.classList.add('ok');
     enableComposer(!!selected);updateCaps();setStatus(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。',!!selected);
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
@@ -763,7 +788,7 @@ function wire() {
     Object.keys(state.modelChecks).forEach((key)=>{if(key.startsWith(prefix)&&state.modelChecks[key]==='unavailable')delete state.modelChecks[key];});
     persist();loadModels();
   });
-  $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}updateCaps();});
+  $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}renderComposerControls(activeChat());updateCaps();});
   $('#autoTune').addEventListener('change',()=>{
     state.ui.autoTune=$('#autoTune').checked;persist();updateCaps();
   });
@@ -782,7 +807,8 @@ function wire() {
   });
   $('#responseFormat').addEventListener('change',updateSchemaVisibility);
   $('#composer').addEventListener('submit',(event)=>{event.preventDefault();send();});
-  el.reasoning.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.reasoningEffort=el.reasoning.value;persist();}});
+  el.reasoning.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.reasoningEffort=el.reasoning.value;}else{state.ui.defaultReasoningEffort=el.reasoning.value;}persist();});
+  el.explainSummary.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.explainSummary=el.explainSummary.checked;}else{state.ui.defaultExplainSummary=el.explainSummary.checked;}persist();});
   el.prompt.addEventListener('keydown',(event)=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send();}
   });

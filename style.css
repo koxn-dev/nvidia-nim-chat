@@ -1050,3 +1050,15 @@ body { overscroll-behavior:none; }
 .attachment-download:hover{background:#383838}
 .draft-attachment span{overflow-wrap:anywhere}
 @media(max-width:760px){.chat-controls{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 4px 5px}.chat-controls select{min-width:100px}.chat-controls span{display:none}.composer textarea{grid-row:2}.composer-tools #attachFile,.composer-tools #toggleMediaUrl{grid-row:2}.composer .send-button{grid-row:2}}
+
+/* v1.3.2 — chat reasoning controls */
+.chat-controls{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:2px 4px 9px;color:#aaa;font-size:11px}
+.chat-controls>label:first-child{font-weight:650;color:#e3e3e3}
+.chat-controls select{width:auto;min-width:124px;max-width:190px;padding:7px 29px 7px 12px;border:1px solid #515151;border-radius:999px;background:#202020;color:#f3f3f3;font-size:12px}
+.chat-controls #reasoningHint{color:#888;font-size:10px;flex:1 1 130px;min-width:110px}
+.explain-toggle{display:inline-flex;align-items:center;gap:6px;color:#bbb;font-size:11px;white-space:nowrap;cursor:pointer}
+.explain-toggle input{width:15px;height:15px;accent-color:#8ab4f8}
+.api-reasoning-summary{border-left:2px solid #777;padding-left:12px}
+.api-reasoning-summary summary{color:#c5c5c5}
+@media(max-width:760px){.chat-controls{grid-column:1/-1;grid-row:1;gap:6px 8px;justify-content:flex-start;padding:2px 4px 8px}.chat-controls select{min-width:112px;max-width:140px}.chat-controls #reasoningHint{flex:0 1 auto;min-width:0}.explain-toggle{margin-left:auto}}
+@media(max-width:380px){.chat-controls{gap:5px}.chat-controls #reasoningHint{display:none}.chat-controls select{min-width:105px}}
