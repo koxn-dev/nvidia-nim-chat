@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.0.4`** (displayed in the top bar; update this label when publishing a new version).
+**Current app version: `v1.0.5`** (displayed in the top bar; update this label when publishing a new version).
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM向けチャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -17,6 +17,8 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - APIが返したときだけUsageやReasoning Summaryを表示。トークン数をローカル推定して実測値のように見せない
 - モデル一覧に対応パラメータ情報がある場合はそれを利用。情報がない場合は不明として扱い、APIが任意パラメータを明示的に拒否した場合のみ、そのパラメータを外して再試行
 - 会話履歴の保存、削除、JSONエクスポート／インポート、回答再生成
+- Markdown表示（見出し、段落、太字・斜体、取り消し線、リスト、タスクリスト、引用、リンク、画像、表、コードブロック）
+- コードブロックごとのコピー操作。Markdown内のHTMLは実行せず、リンクURLも許可したスキームに制限
 - モデル固有パラメータをJSONで追加指定（例：モデル固有の `chat_template_kwargs`）
 
 ## 接続アーキテクチャ

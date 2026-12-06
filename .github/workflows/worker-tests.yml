@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: 22
       - run: node --check app.js
+      - run: node --check markdown.js
       - run: npm test
       - name: Smoke-test deployed Worker
         env:

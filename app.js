@@ -134,7 +134,7 @@ function buildMessage(message,chat) {
     const summary=document.createElement('summary');summary.textContent='Reasoning summary';
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
-  const body=document.createElement('div');body.className='message-body';body.textContent=textOf(message.content);row.append(body);
+  const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));row.append(body);
   if(message.role==='user')renderMedia(row,message.content);
   if(Array.isArray(message.tool_calls))message.tool_calls.forEach((call)=>row.append(makeToolCard(message,call)));
   if(message.error){const error=document.createElement('p');error.className='error-text';error.textContent='エラー: '+message.error;row.append(error);}
@@ -151,7 +151,7 @@ function buildMessage(message,chat) {
   if(Array.isArray(message.alternatives)&&message.alternatives.length){
     const details=document.createElement('details');details.className='reasoning';
     const summary=document.createElement('summary');summary.textContent='ほかの生成候補 ('+message.alternatives.length+')';details.append(summary);
-    message.alternatives.forEach((choice,index)=>{const block=document.createElement('p');block.textContent='候補 '+(index+2)+'\\n'+(choice.content||'');details.append(block);});
+    message.alternatives.forEach((choice,index)=>{const block=document.createElement('section');block.className='alternative-choice';const label=document.createElement('strong');label.textContent='候補 '+(index+2);const content=document.createElement('div');content.className='message-body';content.innerHTML=globalThis.NimMarkdown.renderMarkdown(choice.content||'');block.append(label,content);details.append(block);});
     row.append(details);
   }
   if(message.role==='assistant'&&message.done&&(!message.tool_calls||!message.tool_calls.length)){
@@ -480,6 +480,18 @@ async function importHistory(file) {
 }
 
 function wire() {
+  el.messages.addEventListener('click',(event)=>{
+    const button=event.target.closest('.code-copy');
+    if(!button)return;
+    const code=button.closest('.markdown-code-block')?.querySelector('code');
+    if(!code)return;
+    const value=code.textContent||'';
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(value).then(()=>{button.textContent='コピー済み';setTimeout(()=>{button.textContent='コピー';},1400);}).catch(()=>setStatus('コードをコピーできませんでした'));
+    }else{
+      setStatus('このブラウザではクリップボードを利用できません');
+    }
+  });
   $('#settingsOpen').addEventListener('click',openSettings);
   $('#settingsTop').addEventListener('click',openSettings);
   $('#welcomeSettings').addEventListener('click',openSettings);
