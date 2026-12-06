@@ -539,7 +539,11 @@ function wire() {
   $('#welcomeSettings').addEventListener('click',openSettings);
   $('#closeSettings').addEventListener('click',()=>el.modal.classList.add('hidden'));
   $('#newChat').addEventListener('click',()=>{if(!state.busy){state.active=null;renderHistory();renderChat();}});
-  $('#refresh').addEventListener('click',loadModels);
+  $('#refresh').addEventListener('click',()=>{
+    const prefix=String(state.config.base||'')+'::';
+    Object.keys(state.modelChecks).forEach((key)=>{if(key.startsWith(prefix)&&state.modelChecks[key]==='unavailable')delete state.modelChecks[key];});
+    persist();loadModels();
+  });
   $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}updateCaps();});
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';persist();$('#key').value='';el.model.disabled=true;
