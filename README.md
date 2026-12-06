@@ -1,5 +1,7 @@
 # NIM Studio
 
+**Current app version: `v1.0.0`** (displayed in the top bar; update this label when publishing a new version).
+
 GitHub Pagesで動く、NVIDIA NIM向けのブラウザ完結型チャットクライアントです。ビルド工程・アプリ用バックエンドは不要です。
 
 ## 主な機能
