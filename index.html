@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#101311">
-  <meta name="description" content="NVIDIA NIM APIを使うブラウザベースのAIチャットスタジオ">
+  <meta name="description" content="NVIDIA NIM専用のブラウザベースAIチャットスタジオ">
   <title>NIM Studio</title>
-  <link rel="stylesheet" href="style.css?v=1.1.2">
+  <link rel="stylesheet" href="style.css?v=1.2.0">
 </head>
 <body>
 <div class="app-shell" id="appShell">
@@ -14,7 +14,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand"><span class="brand-mark">✳</span><div><strong>NIM Studio</strong><small>NVIDIA AI Playground</small></div></div>
     <button class="new-chat" id="newChat"><span>＋</span> 新しいチャット</button>
-    <div class="side-heading">CONVERSATIONS</div>
+    <div class="side-heading">会話履歴</div>
     <div class="history-list" id="history"></div>
     <div class="sidebar-bottom">
       <button class="side-action" id="exportAll">↗ 会話をエクスポート</button>
@@ -34,7 +34,7 @@
       </div>
       <div class="topbar-right">
         <span class="connection" id="connection">未接続</span>
-        <span class="app-version" aria-label="アプリのバージョン">v1.1.2</span>
+        <span class="app-version" aria-label="アプリのバージョン">v1.2.0</span>
         <a class="docs-link" href="https://docs.api.nvidia.com/nim/reference/llm-apis" target="_blank" rel="noopener noreferrer">APIリファレンス ↗</a>
         <button class="icon-button" id="settingsTop" title="設定" aria-label="設定">⚙</button>
       </div>
@@ -42,10 +42,10 @@
 
     <section class="messages" id="messages" aria-live="polite">
       <div class="welcome">
-        <div class="welcome-symbol">✳</div>
-        <p class="eyebrow">NVIDIA NIM · CHAT STUDIO</p>
-        <h1>Ideas into<br><em>intelligence.</em></h1>
-        <p class="welcome-copy">モデルを選んで、会話を始めよう。モデルごとの機能差にも対応。</p>
+        <div class="welcome-symbol" aria-hidden="true">✳</div>
+        <p class="eyebrow">NVIDIA NIM CHAT</p>
+        <h1>今日は何をお手伝いできますか？</h1>
+        <p class="welcome-copy">モデルを選んで、メッセージを入力してください。</p>
         <button class="primary-button" id="welcomeSettings">APIキーを設定する →</button>
       </div>
     </section>
@@ -93,7 +93,14 @@
               <option value="rose">ローズ</option>
             </select>
           </label>
-          <p class="model-filter-note">用途が分かるモデル名・特徴を表示します。選択肢はAPIから取得し、チャット生成に成功したモデルだけを表示します。モデルIDと詳細説明はモデル名にカーソルを合わせると確認できます。</p>
+          <p class="model-filter-note">モデル選択欄には、NVIDIA NIMのAPIで動作確認ができたモデルだけを表示します。新しいモデルは下で個別に接続テストできます。</p>
+          <div class="model-verification">
+            <label for="modelTestSelect">NIMモデルの接続確認
+              <select id="modelTestSelect" disabled><option value="">先にモデル一覧を取得してください</option></select>
+            </label>
+            <button type="button" class="small-button" id="modelTestButton" disabled>このモデルをテスト</button>
+            <p class="help" id="modelTestStatus">テストしたいモデルを選び、短いリクエストで利用可否を確認します。</p>
+          </div>
           <label class="check-label preference-toggle auto-tune-toggle">
             <input id="autoTune" type="checkbox" checked>
             <span><strong>モデルごとの設定を自動調整</strong><small>非対応項目の除外・上限値の調整・再試行</small></span>
@@ -194,9 +201,9 @@
   </form>
 </div>
 
-<script src="markdown.js?v=1.1.2"></script>
-<script src="model-adapter.js?v=1.1.2"></script>
-<script src="model-catalog.js?v=1.1.2"></script>
-<script src="app.js?v=1.1.2"></script>
+<script src="markdown.js?v=1.2.0"></script>
+<script src="model-adapter.js?v=1.2.0"></script>
+<script src="model-catalog.js?v=1.2.0"></script>
+<script src="app.js?v=1.2.0"></script>
 </body>
 </html>

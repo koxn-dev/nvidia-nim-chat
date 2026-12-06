@@ -1,12 +1,13 @@
 # NIM Studio
 
-**Current app version: `v1.0.6`** (displayed in the top bar; update this label when publishing a new version).
+**Current app version: `v1.2.0`**.
 
-GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM向けチャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
+GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
 ## 主な機能
 
-- `GET /v1/models` からモデル一覧を取得し、モデルを切り替え
+- NVIDIA NIMの `GET /v1/models` からモデル一覧を取得。メインのモデル選択欄には、チャット応答まで成功確認したモデルだけを表示
+- 未確認モデルは設定画面から1モデルずつ短いテストリクエストで確認。一括テストによる不要なAPI消費を避けます
 - Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用
 - ストリーミング／通常応答の切り替え、生成の中断
 - System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences

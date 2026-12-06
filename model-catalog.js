@@ -42,6 +42,13 @@
       displayName: 'MiniMax M3.1 Flash',
       selectLabel: 'MiniMax M3.1 Flash · 画像・エージェント',
       description: 'MiniMax製のサードパーティモデル。テキスト・画像入力に対応し、コーディング、エージェントワークフロー、コンピューター操作支援向け。428B total / 23B active。'
+    },
+    {
+      id: 'moonshotai/kimi-k3.1-pro',
+      order: 7,
+      displayName: 'Kimi K3.1 Pro · NVIDIA NIM',
+      selectLabel: 'Kimi K3.1 Pro · 1Mコンテキスト',
+      description: 'NVIDIA NIM上で提供されるMoonshot AIのマルチモーダルモデル。API一覧に表示され、実際の推論リクエストが成功した場合にのみ利用可能モデルとして選択できます。'
     }
   ].map((entry) => Object.freeze(entry));
   const byId = new Map(entries.map((entry) => [entry.id, entry]));

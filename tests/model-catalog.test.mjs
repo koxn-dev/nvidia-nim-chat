@@ -5,7 +5,7 @@ import '../model-catalog.js';
 const catalog = globalThis.NimModelCatalog;
 
 test('curated catalog contains the six requested model families', () => {
-  assert.equal(catalog.list().length, 6);
+  assert.equal(catalog.list().length, 7);
 });
 
 test('Ultra model uses NVIDIA\'s full public model ID including active-parameter suffix', () => {
@@ -35,4 +35,11 @@ test('MiniMax is identified as a third-party model with image input', () => {
   assert.ok(model);
   assert.match(model.description, /MiniMax製/);
   assert.match(model.description, /画像入力/);
+});
+
+test('Kimi K3.1 Pro is represented by the NVIDIA NIM model ID, not a third-party API alias', () => {
+  const kimi = catalog.get('moonshotai/kimi-k3.1-pro');
+  assert.ok(kimi);
+  assert.match(kimi.displayName, /NVIDIA NIM/);
+  assert.equal(catalog.get('kimi-k3.1-pro'), null);
 });

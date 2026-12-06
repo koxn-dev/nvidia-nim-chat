@@ -571,3 +571,49 @@ button,.icon-button,select { touch-action:manipulation; }
 .message-attachment small{color:var(--muted-2);white-space:nowrap}
 .composer.drag-over{outline:2px dashed var(--accent);outline-offset:4px;background:var(--accent-soft)}
 @media(max-width:520px){.message-attachment .attachment-name{max-width:150px}.draft-attachment{max-width:100%}}
+
+
+/* NIM Studio 1.2.0 — ChatGPT-inspired chat workspace */
+:root{--bg:#212121;--panel:#171717;--panel2:#303030;--line:#383838;--text:#ececec;--muted:#a1a1a1;--danger:#ef8e8e;--sidebar-width:260px;--content-max:768px}
+body{background:#212121;color:var(--text)}
+.app-shell{grid-template-columns:var(--sidebar-width) minmax(0,1fr);background:#212121}
+.sidebar{background:#171717;border-right:1px solid #292929;padding:16px 12px max(14px,var(--safe-bottom))}
+.brand{padding:5px 9px 20px;gap:10px}.brand-mark{color:#ededed;font-size:22px}.brand strong{font-size:14px;font-weight:650;letter-spacing:0}.brand small{color:#999;font-size:10px}
+.new-chat{min-height:42px;background:transparent;border:1px solid #424242;border-radius:9px;color:#ededed;padding:9px 12px;font-size:13px}.new-chat:hover{background:#262626}.new-chat span{color:#ededed}
+.side-heading{margin:23px 10px 8px;color:#8f8f8f;font-size:10px;letter-spacing:.08em}
+.history-open{color:#d1d1d1;font-size:12px;padding:8px 10px;border-radius:8px}.history-open:hover,.history-entry.active .history-open{background:#292929;color:#fff}
+.history-delete{color:#8e8e8e}.sidebar-bottom{border-top-color:#303030;padding-top:10px}.side-action{color:#c7c7c7;font-size:12px;border-radius:8px}.side-action:hover{background:#292929;color:#fff}.side-foot{color:#777}
+.main-panel{background:#212121}.topbar{height:58px;border-bottom:1px solid transparent;background:#212121;padding:0 20px;gap:10px}
+.model-area{gap:8px}.status-dot{width:6px;height:6px;background:#a3a3a3;box-shadow:none}
+#model{border:0;background:transparent;color:#ededed;font-size:14px;font-weight:620;padding:8px 28px 8px 5px;max-width:min(58vw,520px)}#model:hover{background:#2b2b2b}
+.topbar-right{gap:13px}.connection{color:#a1a1a1;font-size:10px}.connection.ok{color:#b9c9b0}.docs-link{color:#aaa;font-size:10px}.app-version{color:#777;font-size:10px}
+.icon-button{color:#c4c4c4;border-radius:8px}.icon-button:hover{background:#303030;color:#fff}
+.messages{padding:32px 24px 24px;scrollbar-color:#555 transparent}.message{width:min(100%,var(--content-max));margin:0 auto 30px}.message-head{display:none}
+.message-body{color:#ececec;font-size:15px;line-height:1.8}
+.message.user .message-body{width:fit-content;max-width:min(88%,660px);margin-left:auto;background:#303030;border:0;border-radius:22px;padding:11px 17px;line-height:1.7}
+.message.assistant .message-body{background:transparent;border:0;padding:0}
+.message-body pre{background:#171717;border:1px solid #424242;border-radius:12px}.message-body code{background:#353535;color:#f0f0f0}.message-body pre code{background:transparent}
+.message-actions button,.tool-result-button{border-color:#444;color:#aaa;border-radius:8px;font-size:11px;padding:6px 9px}.message-actions button:hover,.tool-result-button:hover{color:#fff;border-color:#777}
+.reasoning{background:#292929;border-left-color:#8b8b8b;color:#bbb}.reasoning summary{color:#ddd}.message-stats{color:#8e8e8e}.message-stats b{color:#c9c9c9}
+.tool-card{background:#292929;border-color:#484848;border-radius:12px}.tool-card strong{color:#ddd}.tool-card pre{background:#1d1d1d}
+.welcome{width:min(100%,680px);margin:clamp(90px,17vh,190px) auto 0;text-align:center}.welcome-symbol{display:none}
+.welcome .eyebrow{color:#999;font-size:10px;letter-spacing:.12em}
+.welcome h1{color:#f2f2f2;font-size:clamp(27px,4vw,34px);line-height:1.25;letter-spacing:-.04em;font-weight:600;margin:12px 0}
+.welcome h1 em{color:inherit}.welcome-copy{margin:0 auto;color:#a1a1a1;font-size:13px}
+.welcome .primary-button{background:#303030;color:#eee;border:1px solid #484848;border-radius:999px;padding:9px 15px;font-size:12px;font-weight:550}.welcome .primary-button:hover{background:#3b3b3b}
+.composer{width:min(var(--content-max),calc(100% - 40px));margin:0 auto 10px;padding:12px 14px 10px;background:#303030;border:1px solid #484848;border-radius:25px;box-shadow:0 2px 12px #0002}
+.composer:focus-within{border-color:#626262}.composer textarea{min-height:38px;max-height:190px;padding:7px 6px;color:#f1f1f1;font-size:15px}.composer textarea::placeholder{color:#a0a0a0}
+.composer-bottom{align-items:center}.composer-tools{gap:7px}.tool-button{border-color:transparent;color:#c4c4c4;background:transparent;padding:6px 9px;font-size:11px;border-radius:999px}
+.tool-button:hover{background:#414141;color:#fff;border-color:transparent}.composer-hint{color:#999;font-size:10px}
+.send-button{width:35px;height:35px;background:#f2f2f2;color:#202020;border-radius:50%;font-size:19px}.send-button:hover{background:#fff}.send-button:disabled{background:#777;color:#252525;opacity:.55}
+.footer-note{margin:0 auto;max-width:min(var(--content-max),calc(100% - 28px));padding-bottom:max(8px,var(--safe-bottom));color:#8b8b8b;text-align:center;font-size:9px}
+.model-verification{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-top:14px;padding:12px;background:color-mix(in srgb,var(--panel2) 58%,transparent);border:1px solid var(--line);border-radius:10px}
+.model-verification label{min-width:0;display:grid;gap:6px;font-size:12px;color:var(--text)}.model-verification select{width:100%;max-width:100%}
+.model-verification .help{grid-column:1/-1;margin:0}.model-verification .small-button{min-height:38px;white-space:nowrap}
+@media(max-width:760px){
+.sidebar{width:min(290px,88vw);background:#171717}.topbar{height:54px;padding:0 10px;gap:7px}.model-area{flex:1}
+#model{max-width:min(52vw,280px);font-size:13px}.topbar-right{gap:4px}.app-version{display:none}.connection{font-size:9px}
+.messages{padding:24px 14px 18px}.message{margin-bottom:25px}.message.user .message-body{max-width:92%;border-radius:19px}
+.welcome{margin:14vh auto 0}.composer{width:calc(100% - 20px);margin-bottom:7px;padding:10px 11px;border-radius:22px}
+.composer-hint{display:none}.footer-note{font-size:8px}.model-verification{grid-template-columns:1fr}.model-verification .small-button{width:100%}
+}

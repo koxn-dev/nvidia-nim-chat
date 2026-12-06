@@ -29,7 +29,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true},readJSON(STORE+'.ui',{})),active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true},readJSON(STORE+'.ui',{})),active:null,busy:false,testingModel:false,controller:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -108,12 +108,41 @@ function recordModelCheck(id,status) {
   state.modelChecks[modelCheckKey(id)]=status;
   persist();
   renderModelOptions(id);
+  renderModelTestOptions();
   updateModelSummary();
   enableComposer(!!state.config.key&&!!el.model.value);
   updateCaps();
 }
 function availableModels() {
   return state.models.filter((model)=>modelCheck(model.id)==='available');
+}
+function renderModelTestOptions() {
+  const select=$('#modelTestSelect'),button=$('#modelTestButton');
+  if(!select||!button)return;
+  const previous=select.value;
+  select.replaceChildren();
+  if(!state.models.length){
+    const option=document.createElement('option');
+    option.value='';option.textContent='APIからモデル一覧を取得してください';
+    select.append(option);select.disabled=true;button.disabled=true;return;
+  }
+  const group=document.createElement('optgroup');
+  group.label='NVIDIA NIM · APIモデル一覧';
+  state.models.forEach((model)=>{
+    const option=document.createElement('option');
+    const info=globalThis.NimModelCatalog?.get(model.id);
+    const status=modelCheck(model.id);
+    const label=status==='available'?'確認済み':(status==='unavailable'?'利用不可':'未確認');
+    option.value=model.id;
+    option.textContent=(info?info.selectLabel:model.id)+' · '+label;
+    option.title=(info?info.description+'\\n':'')+'API ID: '+model.id;
+    group.append(option);
+  });
+  select.append(group);
+  select.value=state.models.some((model)=>model.id===previous)?previous:state.models[0].id;
+  select.disabled=state.testingModel;
+  button.disabled=state.testingModel||!select.value;
+  button.textContent=modelCheck(select.value)==='available'?'もう一度テスト':'このモデルをテスト';
 }
 function renderModelOptions(preferredSelection) {
   const previous=preferredSelection||el.model.value;
@@ -294,7 +323,7 @@ function updateMessage(message) {
   try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
 }
 function openSettings() {
-  $('#base').value=state.config.base;$('#key').value=state.config.key;$('#systemPrompt').value=state.prefs.systemPrompt;
+  $('#base').value=state.config.base;$('#key').value=state.config.key;renderModelTestOptions();$('#systemPrompt').value=state.prefs.systemPrompt;
   $('#themeColor').value=state.ui.theme;$('#autoTune').checked=state.ui.autoTune!==false;
   $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
   $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
@@ -507,7 +536,41 @@ async function runAssistant(chat,message) {
     el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
   }
 }
+async function verifySelectedModel() {
+  if(state.busy||state.testingModel)return;
+  const modelId=$('#modelTestSelect').value;
+  const model=state.models.find((item)=>item.id===modelId);
+  if(!model){setStatus('NVIDIA NIMからモデル一覧を取得してください');return;}
+  if(!state.config.key){openSettings();return;}
+  state.testingModel=true;
+  const button=$('#modelTestButton'),select=$('#modelTestSelect');
+  button.disabled=true;select.disabled=true;button.textContent='確認中…';
+  $('#modelTestStatus').textContent='少量のテストリクエストをNVIDIA NIMへ送信しています…';
+  try{
+    const body={model:modelId,messages:[{role:'user',content:'接続テストです。OK とだけ答えてください。'}],max_tokens:32,stream:false};
+    if(modelId==='moonshotai/kimi-k3.1-pro')body.reasoning_effort='low';
+    const response=await requestCompletion(body,new AbortController().signal);
+    const result=await response.json();
+    if(!Array.isArray(result.choices)||!result.choices.length||!result.choices[0]?.message){
+      throw new Error('APIから有効なチャット応答が返りませんでした');
+    }
+    recordModelCheck(modelId,'available');
+    el.model.value=modelId;
+    if(activeChat())activeChat().model=modelId;
+    persist();renderHistory();updateCaps();
+    $('#modelTestStatus').textContent='応答を確認しました。このモデルはチャット画面で選択できます。';
+    setStatus('NIMモデルの動作確認に成功しました: '+modelId,true);
+  }catch(error){
+    if(error.modelUnavailable)recordModelCheck(modelId,'unavailable');
+    $('#modelTestStatus').textContent='テスト失敗: '+error.message;
+    setStatus('モデルを利用できませんでした: '+error.message);
+  }finally{
+    state.testingModel=false;
+    renderModelTestOptions();
+  }
+}
 async function send() {
+  if(state.testingModel){setStatus('モデルの接続テストが終わってから送信してください');return;}
   if(state.busy){if(state.controller)state.controller.abort();return;}
   const text=el.prompt.value.trim();if(!text&&!state.draftAttachments.length)return;
   if(!state.config.key){openSettings();return;}
@@ -643,6 +706,7 @@ async function loadModels() {
       const bOrder=globalThis.NimModelCatalog?.get(b.id)?.order??999;
       return aOrder-bOrder||a.id.localeCompare(b.id);
     });
+    renderModelTestOptions();
     const previous=activeChat()?.model||el.model.value;
     const preferredModels=[
       'nvidia/nemotron-3-ultra-550b-a55b',
@@ -706,6 +770,8 @@ function wire() {
   $('#settingsOpen').addEventListener('click',openSettings);
   $('#settingsTop').addEventListener('click',openSettings);
   $('#welcomeSettings').addEventListener('click',openSettings);
+  $('#modelTestSelect').addEventListener('change',renderModelTestOptions);
+  $('#modelTestButton').addEventListener('click',verifySelectedModel);
   $('#closeSettings').addEventListener('click',()=>el.modal.classList.add('hidden'));
   $('#newChat').addEventListener('click',()=>{if(!state.busy){state.active=null;renderHistory();renderChat();}});
   $('#refresh').addEventListener('click',()=>{
