@@ -538,3 +538,9 @@ button,.icon-button,select { touch-action:manipulation; }
   .model-area { flex:1 1 auto; }
   .topbar-right { flex:0 0 auto; }
 }
+
+/* v1.0.9: automatic per-model parameter adaptation */
+.auto-tune-toggle { grid-column:1 / -1; }
+#compat { line-height:1.65; }
+.settings-disclosure summary:focus-visible,
+.preference-toggle:focus-within { outline:2px solid var(--accent); outline-offset:2px; }

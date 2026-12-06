@@ -29,7 +29,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false},readJSON(STORE+'.ui',{})),active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true},readJSON(STORE+'.ui',{})),active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -64,6 +64,7 @@ function persist() {
     localStorage.setItem(STORE+'.prefs',JSON.stringify(state.prefs));
     localStorage.setItem(STORE+'.history',JSON.stringify(state.history.slice(0,40)));
     localStorage.setItem(STORE+'.modelChecks',JSON.stringify(state.modelChecks));
+    localStorage.setItem(STORE+'.modelProfiles',JSON.stringify(state.modelProfiles));
     localStorage.setItem(STORE+'.ui',JSON.stringify(state.ui));
     return true;
   } catch (_) {
@@ -84,6 +85,15 @@ function capsFor(model) {
 }
 function modelCheckKey(id) { return String(state.config.base||'')+'::'+String(id||''); }
 function modelCheck(id) { return state.modelChecks[modelCheckKey(id)]||'unknown'; }
+function modelProfileKey(id) { return modelCheckKey(id); }
+function modelProfile(id) {
+  const key=modelProfileKey(id);
+  if(!state.modelProfiles[key]||typeof state.modelProfiles[key]!=='object')state.modelProfiles[key]={unsupported:[],limits:{},tokenParam:'max_tokens'};
+  return state.modelProfiles[key];
+}
+function rememberModelMetadata(model) {
+  if(model&&model.id)NimModelAdapter.mergeModelMetadata(model,modelProfile(model.id));
+}
 function updateModelSummary() {
   const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
   const unknown=state.models.filter((model)=>modelCheck(model.id)==='unknown').length;
@@ -141,9 +151,11 @@ function renderModelOptions(preferredSelection) {
 }
 function selectedModel() { return state.models.find((m)=>m.id===el.model.value)||null; }
 function updateCaps() {
-  el.compat.textContent=capsFor(selectedModel())
-    ?'モデル一覧に公開された対応情報を検出しました。非対応項目は送信しません。'
-    :'対応情報がモデル一覧にありません。モデル別公式仕様を優先し、APIが非対応と明示した任意項目のみ再試行で除外します。';
+  const model=selectedModel(),caps=capsFor(model),details=model?NimModelAdapter.describe(modelProfile(model.id)):[];
+  const base=caps?'モデル一覧の対応情報を反映済み。':'初回のAPI応答からモデル固有の制約を学習します。';
+  const learned=details.length?' 学習済み制約: '+details.join(' / ')+'.':'';
+  const automatic=state.ui.autoTune!==false?' 制約エラー時は自動調整して再試行します。':' 自動調整はOFFです。';
+  el.compat.textContent=base+learned+automatic;
 }
 function enableComposer(yes) {
   el.prompt.disabled=!yes;el.send.disabled=!yes&&!state.busy;
@@ -264,7 +276,7 @@ function updateMessage(message) {
 }
 function openSettings() {
   $('#base').value=state.config.base;$('#key').value=state.config.key;$('#systemPrompt').value=state.prefs.systemPrompt;
-  $('#themeColor').value=state.ui.theme;$('#hideUnknownModels').checked=!!state.ui.hideUnknownModels;
+  $('#themeColor').value=state.ui.theme;$('#hideUnknownModels').checked=!!state.ui.hideUnknownModels;$('#autoTune').checked=state.ui.autoTune!==false;
   $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
   $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
   $('#seed').value=state.prefs.seed;$('#reasoningEffort').value=state.prefs.reasoningEffort;$('#stop').value=state.prefs.stop;
@@ -277,7 +289,7 @@ function openSettings() {
 function updateSchemaVisibility(){ $('#schemaWrap').classList.toggle('hidden',$('#responseFormat').value!=='json_schema'); }
 function readSettings() {
   const nextConfig={base:$('#base').value.trim().replace(/\/+$/,''),key:$('#key').value.trim()};
-  if(nextConfig.base!==state.config.base||nextConfig.key!==state.config.key)state.modelChecks={};
+  if(nextConfig.base!==state.config.base||nextConfig.key!==state.config.key){state.modelChecks={};state.modelProfiles={};}
   state.config=nextConfig;
   state.prefs={
     systemPrompt:$('#systemPrompt').value,temperature:Number($('#temperature').value),topP:Number($('#topP').value),
@@ -343,13 +355,19 @@ function buildBody(chat) {
   const extra=JSON.parse(state.prefs.extraJson||'{}');
   Object.keys(extra).forEach((key)=>{if(Object.prototype.hasOwnProperty.call(body,key))throw new Error('追加JSONで標準キー '+key+' を上書きできません');body[key]=extra[key];});
   state.warnings=[];
-  const caps=capsFor(selectedModel());
+  const caps=capsFor(state.models.find((model)=>model.id===body.model)||selectedModel());
   if(caps){
     Object.keys(CAP_FIELDS).forEach((key)=>{
       if(!Object.prototype.hasOwnProperty.call(body,key))return;
       if(!CAP_FIELDS[key].some((alias)=>caps.has(alias))){delete body[key];state.warnings.push(key+' (モデルメタデータに未対応)');}
     });
-    if(body.max_tokens&&caps.has('max_completion_tokens')&&!caps.has('max_tokens')){body.max_completion_tokens=body.max_tokens;delete body.max_tokens;}
+    if(body.max_tokens&&caps.has('max_completion_tokens')&&!caps.has('max_tokens')){
+      body.max_completion_tokens=body.max_tokens;delete body.max_tokens;
+      modelProfile(body.model).tokenParam='max_completion_tokens';
+    }
+  }
+  if(state.ui.autoTune!==false){
+    NimModelAdapter.applyLearnedProfile(body,modelProfile(body.model)).forEach((change)=>state.warnings.push(change));
   }
   return body;
 }
@@ -360,7 +378,7 @@ function apiError(raw,status) {
 }
 async function requestCompletion(body,signal) {
   const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','parallel_tool_calls'];
-  for(let attempt=0;attempt<5;attempt+=1){
+  for(let attempt=0;attempt<9;attempt+=1){
     const response=await fetch(endpoint('chat/completions'),{
       method:'POST',headers:{Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'},
       body:JSON.stringify(body),signal
@@ -369,6 +387,14 @@ async function requestCompletion(body,signal) {
     const raw=await response.text();
     if(response.status===404&&/^404 page not found\\s*$/i.test(raw.trim())){
       throw new Error('HTTP 404: NVIDIAのChat Completions機能が、このNVIDIAアカウントで有効になっていない可能性があります。モデル一覧が取得できても、推論APIの利用権限が別途必要な場合があります。別の対応モデルでも同じ場合は、NVIDIA Buildの組織設定でPublic API Endpointsの利用可否を確認してください。');
+    }
+    if(state.ui.autoTune!==false&&(response.status===400||response.status===422)){
+      const adaptation=NimModelAdapter.learnFromError(body,modelProfile(body.model),raw);
+      if(adaptation.changed){
+        state.warnings.push(adaptation.reason);
+        persist();updateCaps();
+        continue;
+      }
     }
     const rejected=optional.find((key)=>Object.prototype.hasOwnProperty.call(body,key)&&raw.toLowerCase().includes(key.toLowerCase()));
     if((response.status===400||response.status===422)&&rejected&&/unsupported|not support|unknown|unrecognized|invalid|extra field|unexpected|not allowed|not permitted/i.test(raw)&&attempt<4){
@@ -529,6 +555,7 @@ async function loadModels() {
     // Hide explicitly deprecated endpoints; /v1/models does not reliably expose lifecycle status.
     const deprecatedModels=new Set(['bigcode/starcoder2-15b']);
     state.models=list.filter((model)=>model&&typeof model.id==='string'&&!deprecatedModels.has(model.id));
+    state.models.forEach(rememberModelMetadata);
     if(!state.models.length)throw new Error('利用可能なモデルが見つかりません');
     state.models.sort((a,b)=>a.id.localeCompare(b.id));const previous=activeChat()?.model||el.model.value;
     const preferredModels=[
@@ -589,6 +616,9 @@ function wire() {
     persist();loadModels();
   });
   $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}updateCaps();});
+  $('#autoTune').addEventListener('change',()=>{
+    state.ui.autoTune=$('#autoTune').checked;persist();updateCaps();
+  });
   $('#themeColor').addEventListener('change',()=>{
     state.ui.theme=$('#themeColor').value;
     applyTheme();persist();
@@ -603,7 +633,7 @@ function wire() {
   });
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';persist();$('#key').value='';el.model.disabled=true;
-    el.model.replaceChildren(new Option('APIキーを設定してください',''));state.modelChecks={};persist();el.connection.textContent='未接続';
+    el.model.replaceChildren(new Option('APIキーを設定してください',''));state.modelChecks={};state.modelProfiles={};persist();el.connection.textContent='未接続';
     el.connection.classList.remove('ok');enableComposer(false);setStatus('APIキーを削除しました',true);
   });
   $('#settings').addEventListener('submit',async(event)=>{
