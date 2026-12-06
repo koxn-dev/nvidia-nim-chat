@@ -641,7 +641,7 @@ async function addFiles(files){
    blobId=await NimFileLab.store(file);
    let kind='file',part=null,preview='',extracted='',analysis='stored-only',detail='';
    if(file.type.startsWith('image/')){kind='image';try{preview=await compressImage(file);part={type:'image_url',image_url:{url:preview}};analysis='vision';}catch(err){detail='画像のモデル入力変換に失敗: '+err.message;}}
-   else{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}
+   else{try{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}catch(parseError){kind='file';analysis='stored-only';detail='内容解析に失敗しましたが、元ファイルは保管しました: '+parseError.message;}}
    if(extracted){const bytes=new TextEncoder().encode(extracted).length;if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES){extracted='';analysis='stored-only';detail='解析テキスト合計上限を超えたため元ファイルのみ添付';}else{textBytes+=bytes;part={type:'text',text:'[添付ファイル: '+file.name+' ('+(file.type||'形式不明')+') ]\n'+extracted};}}
    if(!part)part={type:'text',text:'[添付ファイル: '+file.name+'\n形式: '+(file.type||'不明')+'\nサイズ: '+formatBytes(file.size)+'\n元ファイルは保存済みですが、この形式の内容はモデル入力に変換できていません。]'};
    state.draftAttachments.push({kind,name:file.name,size:file.size,type:file.type||'application/octet-stream',blobId,preview,textBytes:extracted?new TextEncoder().encode(extracted).length:0,analysis,detail,part});

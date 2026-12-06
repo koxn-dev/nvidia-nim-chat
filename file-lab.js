@@ -7,6 +7,7 @@
  const get=id=>tx('readonly',s=>s.get(id)),remove=id=>tx('readwrite',s=>s.delete(id));
  const TEXT=new Set(['txt','md','markdown','csv','tsv','json','jsonl','xml','yaml','yml','toml','ini','log','js','mjs','cjs','ts','tsx','jsx','html','htm','css','scss','less','py','ipynb','java','c','h','cpp','hpp','cs','go','rs','rb','php','sql','sh','bash','zsh','bat','ps1','diff','patch','svg','tex','rst','properties','env','dockerfile']);
  const ext=f=>(f.name.split('.').pop()||'').toLowerCase();
+ function classify(name,type=''){const e=String(name||'').split('.').pop().toLowerCase(),m=String(type||'');if(e==='pdf'||m==='application/pdf')return 'pdf';if(e==='docx')return 'docx';if(['xlsx','xls','xlsm'].includes(e))return 'spreadsheet';if(e==='pptx')return 'presentation';if(e==='zip')return 'archive';if(TEXT.has(e)||m.startsWith('text/'))return 'text';if(m.startsWith('image/'))return 'image';return 'file';}
  async function pdf(file){let x=globalThis.pdfjsLib;if(!x){x=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs');globalThis.pdfjsLib=x;}x.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';const d=await x.getDocument({data:await file.arrayBuffer()}).promise;if(d.numPages>60)throw Error('PDFは60ページ以下にしてください');const out=[];for(let n=1;n<=d.numPages;n++){const p=await d.getPage(n),c=await p.getTextContent();out.push('[ページ '+n+']\n'+c.items.map(v=>v.str||'').join(' '));}const text=out.join('\n\n');if(!text.trim())throw Error('テキスト抽出できません（スキャンPDFのOCRは未対応）');return text.slice(0,180000);}
  async function docx(file){const m=await import('https://cdn.jsdelivr.net/npm/mammoth@1.9.0/+esm');return (await m.extractRawText({arrayBuffer:await file.arrayBuffer()})).value.slice(0,180000);}
  async function xlsx(file){const x=await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm'),b=x.read(await file.arrayBuffer(),{type:'array'});return b.SheetNames.map(n=>'[シート: '+n+']\n'+x.utils.sheet_to_csv(b.Sheets[n])).join('\n\n').slice(0,180000);}
@@ -21,5 +22,5 @@
   if(TEXT.has(e)||m.startsWith('text/')||['application/json','application/xml','application/javascript'].includes(m)){if(file.size>600*1024)throw Error('テキストファイルは600KB以下');const text=await file.text();if(text.includes('\u0000'))return {kind:'file',status:'stored-only',text:'',note:'バイナリ形式のため内容抽出できません'};return {kind:'text',status:'extracted',text:text.slice(0,180000)};}
   return {kind:'file',status:'stored-only',text:'',note:'元ファイルを保存しました。この形式の内容解析は未対応です'};
  }
- globalThis.NimFileLab={store,get,remove,extract};
+ globalThis.NimFileLab={store,get,remove,extract,classify};
 })();
