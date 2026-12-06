@@ -397,7 +397,7 @@ async function requestCompletion(body,signal) {
       }
     }
     const rejected=optional.find((key)=>Object.prototype.hasOwnProperty.call(body,key)&&raw.toLowerCase().includes(key.toLowerCase()));
-    if((response.status===400||response.status===422)&&rejected&&/unsupported|not support|unknown|unrecognized|invalid|extra field|unexpected|not allowed|not permitted/i.test(raw)&&attempt<4){
+    if(state.ui.autoTune!==false&&(response.status===400||response.status===422)&&rejected&&/unsupported|not support|unknown|unrecognized|invalid|extra field|unexpected|not allowed|not permitted/i.test(raw)&&attempt<8){
       if(rejected==='max_tokens'&&/max_completion_tokens/i.test(raw))body.max_completion_tokens=body.max_tokens;
       delete body[rejected];state.warnings.push(rejected+' (API拒否のため今回のみ除外)');continue;
     }
