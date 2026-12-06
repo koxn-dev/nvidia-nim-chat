@@ -55,7 +55,7 @@ function applyTheme() {
   root.style.setProperty('--accent-soft','color-mix(in srgb, '+palette.accent+' 12%, transparent)');
   root.style.setProperty('--accent-border','color-mix(in srgb, '+palette.accent+' 42%, var(--line))');
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.content='#111411';
+  if(meta)meta.content='#000000';
 }
 function setStatus(message, good) { el.status.textContent=message||'';el.status.style.color=good?'var(--accent)':'var(--danger)'; }
 function persist() {
@@ -270,7 +270,7 @@ function buildMessage(message,chat) {
   row.append(head);
   if(message.reasoningSummary){
     const details=document.createElement('details');details.className='reasoning';
-    const summary=document.createElement('summary');summary.textContent='Reasoning summary';
+    const summary=document.createElement('summary');summary.textContent='考えました';
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
   const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));row.append(body);
@@ -774,6 +774,7 @@ function wire() {
   $('#modelTestButton').addEventListener('click',verifySelectedModel);
   $('#closeSettings').addEventListener('click',()=>el.modal.classList.add('hidden'));
   $('#newChat').addEventListener('click',()=>{if(!state.busy){state.active=null;renderHistory();renderChat();}});
+  $('#newChatTop').addEventListener('click',()=>$('#newChat').click());
   $('#refresh').addEventListener('click',()=>{
     const prefix=String(state.config.base||'')+'::';
     Object.keys(state.modelChecks).forEach((key)=>{if(key.startsWith(prefix)&&state.modelChecks[key]==='unavailable')delete state.modelChecks[key];});
