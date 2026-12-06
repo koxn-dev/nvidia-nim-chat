@@ -57,13 +57,15 @@ test("supports safe images, autolinks, and inline code", () => {
 });
 
 test('code blocks expose a downloadable file with the requested filename', () => {
-  const html = renderMarkdown('```python filename=analysis.py\nprint(1)\n```');
+  const source = ['```python filename=analysis.py', 'print(1)', '```'].join('\n');
+  const html = renderMarkdown(source);
   assert.match(html, /class="code-download"/);
   assert.match(html, /data-filename="analysis\.py"/);
   assert.match(html, /class="code-copy"/);
 });
 test('download filename paths are reduced to a basename', () => {
-  const html = renderMarkdown('```js filename=..\\/..\\/main.js\nconsole.log(1)\n```');
+  const source = ['```js filename=..\\..\\main.js', 'console.log(1)', '```'].join('\n');
+  const html = renderMarkdown(source);
   assert.match(html, /data-filename="main\.js"/);
-  assert.doesNotMatch(html, /data-filename="\.\.\//);
+  assert.ok(!html.includes('data-filename="..'));
 });
