@@ -1,5 +1,6 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
+const UI_ICONS={trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>',copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',retry:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 1-2.3-5.7L20 9"/></svg>'};
 const STORE = 'nim-studio.v3';
 const OLD = 'nim-studio.v2';
 
@@ -206,7 +207,7 @@ function renderHistory() {
       if(chat.model&&modelCheck(chat.model)==='available')el.model.value=chat.model;
       updateCaps();renderHistory();renderChat();el.shell.classList.remove('sidebar-open');
     });
-    const del=document.createElement('button');del.type='button';del.className='history-delete';del.textContent='×';del.title='削除';
+    const del=document.createElement('button');del.type='button';del.className='history-delete';del.innerHTML=UI_ICONS.trash;del.title='削除';del.setAttribute('aria-label','会話を削除');
     del.addEventListener('click',()=>{
       if(!confirm('この会話を削除しますか？'))return;
       state.history.splice(index,1);
@@ -295,12 +296,12 @@ function buildMessage(message,chat) {
   }
   if(message.role==='assistant'&&message.done&&(!message.tool_calls||!message.tool_calls.length)){
     const actions=document.createElement('div');actions.className='message-actions';
-    const copy=document.createElement('button');copy.type='button';copy.textContent='コピー';
+    const copy=document.createElement('button');copy.type='button';copy.innerHTML=UI_ICONS.copy;copy.title='回答をコピー';copy.setAttribute('aria-label','回答をコピー');
     copy.addEventListener('click',()=>{
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(textOf(message.content)).then(()=>setStatus('回答をコピーしました',true)).catch(()=>setStatus('コピーできませんでした'));
     });
     actions.append(copy);
-    if(chat&&chat.messages[chat.messages.length-1]===message){const retry=document.createElement('button');retry.type='button';retry.textContent='再生成';retry.addEventListener('click',retryLast);actions.append(retry);}
+    if(chat&&chat.messages[chat.messages.length-1]===message){const retry=document.createElement('button');retry.type='button';retry.innerHTML=UI_ICONS.retry;retry.title='再生成';retry.setAttribute('aria-label','再生成');retry.addEventListener('click',retryLast);actions.append(retry);}
     row.append(actions);
   }
   return row;
@@ -532,7 +533,7 @@ async function runAssistant(chat,message) {
     message.done=true;if(error.name==='AbortError')message.stopped=true;else { message.error=error.message; if(error.modelUnavailable)recordModelCheck(chat.model,'unavailable'); }
     updateMessage(message);
   }finally{
-    state.busy=false;state.controller=null;el.send.textContent='↑';el.send.title='送信';
+    state.busy=false;state.controller=null;el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';el.send.title='送信';
     el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
   }
 }
@@ -762,7 +763,7 @@ function wire() {
     if(!code)return;
     const value=code.textContent||'';
     if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(value).then(()=>{button.textContent='コピー済み';setTimeout(()=>{button.textContent='コピー';},1400);}).catch(()=>setStatus('コードをコピーできませんでした'));
+      navigator.clipboard.writeText(value).then(()=>{button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';button.title='コピー済み';setTimeout(()=>{button.innerHTML=UI_ICONS.copy;button.title='コードをコピー';},1400);}).catch(()=>setStatus('コードをコピーできませんでした'));
     }else{
       setStatus('このブラウザではクリップボードを利用できません');
     }

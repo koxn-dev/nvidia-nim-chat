@@ -1020,3 +1020,22 @@ body { overscroll-behavior:none; }
     to { opacity:1; transform:translateY(0); }
   }
 }
+
+/* v1.2.3 — consistent pictogram icon system */
+.ui-icon,.brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ui-icon svg,.brand-mark svg,.icon-button svg,.tool-button svg,.send-button svg,.history-delete svg,.message-actions svg,.code-copy svg{width:1.2em;height:1.2em;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand-mark svg{width:27px;height:27px;stroke-width:1.65}
+.new-chat .ui-icon{width:20px;height:20px;color:var(--accent)}
+.side-action{display:flex;align-items:center;gap:10px}
+.side-action .ui-icon,.side-action .ui-icon svg{width:17px;height:17px;color:#aeb8af}
+.icon-button{display:inline-flex;align-items:center;justify-content:center}
+.icon-button svg{width:21px;height:21px}
+.tool-button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.tool-button svg{width:18px;height:18px}
+.send-button{display:flex;align-items:center;justify-content:center}
+.send-button svg{width:21px;height:21px}
+.history-delete{display:flex;align-items:center;justify-content:center;width:32px;height:32px}
+.history-delete svg,.message-actions svg,.code-copy svg{width:16px;height:16px}
+.message-actions button{display:inline-flex;align-items:center;gap:6px}
+.welcome-symbol svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:1.6}
+@media(max-width:760px){#attachFile::before,#toggleMediaUrl::before{content:none}#attachFile{font-size:inherit}#attachFile svg{width:20px;height:20px}#toggleMediaUrl{font-size:inherit}#toggleMediaUrl svg{width:19px;height:19px}.tool-label{display:none}}
