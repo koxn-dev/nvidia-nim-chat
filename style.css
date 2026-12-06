@@ -132,13 +132,6 @@ button, .history-open, .history-delete, .icon-button, .send-button {
     max-width: calc(100vw - var(--safe-left) - var(--safe-right));
     padding-left: max(15px, var(--safe-left));
   }
-  .app-shell.sidebar-open::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 9;
-    background: #0008;
-  }
   .app-shell.sidebar-open .sidebar { z-index: 10; }
   .topbar {
     min-height: 58px;
@@ -239,3 +232,46 @@ button, .history-open, .history-delete, .icon-button, .send-button {
 /* App version label */
 .app-version{font-size:10px;letter-spacing:.06em;color:#78867a;white-space:nowrap;border:1px solid #303b32;border-radius:5px;padding:3px 6px}
 @media(max-width:520px){.app-version{font-size:9px;padding:2px 4px}}
+
+
+/* Reliable touch targets and explicit mobile navigation backdrop */
+.app-shell { position: relative; isolation: isolate; }
+.sidebar-backdrop { display: none; }
+@media (max-width: 760px) {
+  .sidebar { z-index: 20; }
+  .sidebar-backdrop {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #0009;
+    touch-action: manipulation;
+  }
+  .app-shell.sidebar-open .sidebar-backdrop { display: block; }
+  .app-shell.sidebar-open .sidebar { display: flex; }
+  .icon-button, .new-chat, .side-action, .history-open, .history-delete,
+  .tool-button, .send-button, .small-button, .message-actions button,
+  .tool-result-button, .primary-button, .danger-button {
+    min-height: 44px;
+  }
+  .history-delete { min-width: 44px; }
+  .icon-button { min-width: 44px; }
+  .settings-section input:not([type=checkbox]),
+  .settings-section select, .media-url-row input, .media-url-row select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .settings-section input[type=checkbox], .check-label input {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+  .messages, .history-list, .settings-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+}
