@@ -8,6 +8,15 @@ function readJSON(key, fallback) {
   catch (_) { return fallback; }
 }
 const oldConfig = readJSON(OLD + '.config', null);
+const DEFAULT_API_BASE = 'https://nim-studio-proxy.study-eval-demo.workers.dev/v1';
+function normalizeConfig(config) {
+  const value = config && typeof config === 'object' ? Object.assign({}, config) : {};
+  const configuredBase = String(value.base || '').trim().replace(/\\/+$/,'');
+  if (!configuredBase || configuredBase === 'https://integrate.api.nvidia.com/v1') value.base = DEFAULT_API_BASE;
+  else value.base = configuredBase;
+  if (typeof value.key !== 'string') value.key = '';
+  return value;
+}
 const defaults = {
   systemPrompt:'',temperature:0.7,topP:1,maxTokens:2048,n:1,frequencyPenalty:0,presencePenalty:0,
   seed:'',reasoningEffort:'',stop:'',stream:true,includeUsage:true,logprobs:false,topLogprobs:3,
@@ -16,7 +25,7 @@ const defaults = {
   tools:'[]',toolChoice:'auto',parallelTools:true,extraJson:'{}'
 };
 const state = {
-  config:readJSON(STORE+'.config',null)||oldConfig||{base:'https://integrate.api.nvidia.com/v1',key:''},
+  config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
   models:[],active:null,busy:false,controller:null,draftAttachments:[],warnings:[]

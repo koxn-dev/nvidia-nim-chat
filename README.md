@@ -1,13 +1,13 @@
 # NIM Studio
 
-**Current app version: `v1.0.1`** (displayed in the top bar; update this label when publishing a new version).
+**Current app version: `v1.0.2`** (displayed in the top bar; update this label when publishing a new version).
 
-GitHub Pagesで動く、NVIDIA NIM向けのブラウザ完結型チャットクライアントです。ビルド工程・アプリ用バックエンドは不要です。
+GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM向けチャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
 ## 主な機能
 
 - `GET /v1/models` からモデル一覧を取得し、モデルを切り替え
-- NVIDIA Hosted API CatalogのOpenAI互換 `POST /v1/chat/completions` を利用
+- Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用
 - ストリーミング／通常応答の切り替え、生成の中断
 - System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences
 - 対応モデルでの Reasoning Effort、Log probabilities
@@ -18,6 +18,25 @@ GitHub Pagesで動く、NVIDIA NIM向けのブラウザ完結型チャットク�
 - モデル一覧に対応パラメータ情報がある場合はそれを利用。情報がない場合は不明として扱い、APIが任意パラメータを明示的に拒否した場合のみ、そのパラメータを外して再試行
 - 会話履歴の保存、削除、JSONエクスポート／インポート、回答再生成
 - モデル固有パラメータをJSONで追加指定（例：モデル固有の `chat_template_kwargs`）
+
+## 接続アーキテクチャ
+
+ブラウザからNVIDIA Hosted APIへ直接接続すると、ブラウザのCORS制限で失敗する場合があるため、Cloudflare Workerを経由します。
+
+- フロントエンドの既定API Base URL: `https://nim-studio-proxy.study-eval-demo.workers.dev/v1`
+- Workerの上流接続先は `https://integrate.api.nvidia.com` に固定し、`/v1/models` と `/v1/chat/completions` だけを中継します。
+- GitHub PagesのOriginとローカル開発用Originだけを許可します。別のドメインで公開する場合は `worker/index.js` の `ALLOWED_ORIGINS` にそのOriginを追加してWorkerを再デプロイしてください。
+- NVIDIA APIキーはブラウザからHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerのコードではキーやリクエスト本文を保存・ログ出力しません。
+- APIキー自体は従来どおりブラウザのLocalStorageに保存され、暗号化はされません。共有端末では使用後に削除してください。
+- Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
+
+### Workerの再デプロイ
+
+CloudflareにログインしたWrangler環境で、リポジトリのルートから実行します。
+
+```bash
+npx wrangler deploy worker/index.js --name nim-studio-proxy --compatibility-date 2026-12-06
+```
 
 ## 対応APIの範囲
 
@@ -37,7 +56,7 @@ NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エ�
 
 ## APIキー・プライバシー
 
-- APIキー、設定、会話履歴はブラウザのLocalStorageに保存されます。LocalStorageは暗号化されません。
+- APIキー、設定、会話履歴はブラウザのLocalStorageに保存されます。LocalStorageは暗号化されません。APIキーはHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerはキーを保存・ログ出力しません。
 - 同じWebサイト上で実行されるJavaScriptは保存されたAPIキーを読み取れます。共有PCや信頼できない端末では使わないでください。
 - チャット本文や添付メディアはNVIDIA APIへ送信されます。送信前に内容・利用条件・料金を確認してください。
 - APIキーを削除すると、ブラウザに保存したキーは消えます。会話データは別途削除・エクスポートできます。
