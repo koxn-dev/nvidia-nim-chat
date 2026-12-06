@@ -14,7 +14,7 @@ test("renders headings, paragraphs, emphasis, and links", () => {
 });
 
 test("renders fenced code blocks as escaped code and provides a copy control", () => {
-  const html = renderMarkdown("```js\\nconst value = \"<script>\";\\n```");
+  const html = renderMarkdown("```js\nconst value = \"<script>\";\n```");
   assert.match(html, /class="markdown-code-block"/);
   assert.match(html, /class="language-js"/);
   assert.match(html, /&lt;script&gt;/);
