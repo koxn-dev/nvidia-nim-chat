@@ -368,7 +368,7 @@ function createChat() {
 }
 function buildMessages(chat) {
   const messages=[];
-  const systemPrompt=[state.prefs.systemPrompt.trim(),'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、可能なら開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。実際にバイナリファイルを添付できない場合は、その制約を明確にしてください。'].filter(Boolean).join('\n\n');
+  const systemPrompt=[state.prefs.systemPrompt.trim(),'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。'].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   chat.messages.slice(0,-1).forEach((m)=>{
     const item={role:m.role,content:m.content===undefined?null:m.content};
@@ -723,10 +723,21 @@ function wire() {
     if(download){
       const code=download.closest('.markdown-code-block')?.querySelector('code');
       if(!code)return;
-      const blob=new Blob([code.textContent||''],{type:'text/plain;charset=utf-8'});
-      const url=URL.createObjectURL(blob);const link=document.createElement('a');
-      link.href=url;link.download=download.dataset.filename||'generated-file.txt';link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);setStatus('ファイルを保存しました',true);return;
+      const filename=download.dataset.filename||'generated-file.txt';
+      const language=(code.className.match(/language-([a-z0-9_+-]+)/i)||[])[1]||'text';
+      let blob;
+      if(language.toLowerCase()==='base64'){
+        const encoded=(code.textContent||'').replace(/\\s+/g,'');
+        if(!encoded||encoded.length>12*1024*1024||!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)){setStatus('Base64データが空、またはサイズ・形式が不正です');return;}
+        try{const binary=atob(encoded),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);blob=new Blob([bytes],{type:'application/octet-stream'});}
+        catch(_){setStatus('Base64データをデコードできません');return;}
+      }else{
+        const ext=(filename.split('.').pop()||'txt').toLowerCase();
+        const mime=({'json':'application/json','pdf':'application/pdf','png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','svg':'image/svg+xml','html':'text/html','csv':'text/csv','xml':'application/xml','zip':'application/zip'})[ext]||'text/plain;charset=utf-8';
+        blob=new Blob([code.textContent||''],{type:mime});
+      }
+      const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);setStatus('ファイルを保存しました',true);return;
     }
     const button=event.target.closest('.code-copy');
     if(!button)return;

@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.3.0`**.
+**Current app version: `v1.3.1`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -15,6 +15,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - JSON Object／JSON Schemaによる構造化出力
 - Function Calling。ツール定義をJSONで渡し、モデルからの呼び出し要求と引数を表示。実行結果は利用者が入力して返す（コードの自動実行はしない）
 - 任意形式の元ファイルをブラウザIndexedDBへ保持し、会話からダウンロード。1ファイル25MB、1メッセージ最大8ファイル
+- AIが小さなバイナリ成果物をBase64コードブロックで返した場合、元の拡張子でバイナリ保存
 - PDF、DOCX、XLSX/XLS、PPTX、ZIP、テキスト系ファイルのブラウザ内テキスト抽出
 - 画像はモデル入力用に圧縮。未対応バイナリも元ファイルを保管し、モデルにはファイル情報のみ通知
 - チャット画面で会話ごとのReasoning Effortを変更
