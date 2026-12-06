@@ -37,7 +37,7 @@ test("renders GFM-style tables with column alignment", () => {
   assert.match(html, /class="markdown-table"/);
   assert.match(html, /text-align:left/);
   assert.match(html, /text-align:right/);
-  assert.match(html, /<td>Apples<\/td>/);
+  assert.match(html, /<td style="text-align:left">Apples<\/td>/);
 });
 
 test("does not execute raw HTML or unsafe link and image schemes", () => {
