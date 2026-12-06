@@ -308,7 +308,7 @@ function buildMessage(message,chat) {
 function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
   if(!chat){
-    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol">✳</div><p class="eyebrow">NVIDIA NIM · CHAT STUDIO</p><h1>Ideas into<br><em>intelligence.</em></h1><p class="welcome-copy">モデルを選んで、会話を始めよう。モデルごとの機能差にも対応。</p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
+    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true">✳</div><p class="eyebrow">NVIDIA NIM CHAT</p><h1>今日は何をお手伝いできますか？</h1><p class="welcome-copy">モデルを選んで、メッセージを入力してください。</p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
     $('#welcomeSettings2').addEventListener('click',openSettings);return;
   }
   chat.messages.forEach((message)=>{
