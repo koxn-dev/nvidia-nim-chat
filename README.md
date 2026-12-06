@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.2.1`**.
+**Current app version: `v1.3.0`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -14,7 +14,11 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - 対応モデルでの Reasoning Effort、Log probabilities
 - JSON Object／JSON Schemaによる構造化出力
 - Function Calling。ツール定義をJSONで渡し、モデルからの呼び出し要求と引数を表示。実行結果は利用者が入力して返す（コードの自動実行はしない）
-- 画像ファイルの添付。モデルが対応する場合に画像URL・動画URL・音声URL形式のマルチモーダル入力
+- 任意形式の元ファイルをブラウザIndexedDBへ保持し、会話からダウンロード。1ファイル25MB、1メッセージ最大8ファイル
+- PDF、DOCX、XLSX/XLS、PPTX、ZIP、テキスト系ファイルのブラウザ内テキスト抽出
+- 画像はモデル入力用に圧縮。未対応バイナリも元ファイルを保管し、モデルにはファイル情報のみ通知
+- チャット画面で会話ごとのReasoning Effortを変更
+- モデルが対応する場合に画像URL・動画URL・音声URL形式のマルチモーダル入力
 - APIが返したときだけUsageやReasoning Summaryを表示。トークン数をローカル推定して実測値のように見せない
 - モデル一覧に対応パラメータ情報がある場合はそれを利用。情報がない場合は不明として扱い、APIが任意パラメータを明示的に拒否した場合のみ、そのパラメータを外して再試行
 - 会話履歴の保存、削除、JSONエクスポート／インポート、回答再生成
@@ -34,6 +38,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
 - IP単位のCloudflare Rate Limitingを適用します。チャットは1分あたり30回、モデル一覧は1分あたり60回です。これはCloudflare拠点単位の緩やかな制限であり、厳密な全世界共通カウンターではありません。
 - チャットPOSTの本文は最大8 MiBまでです。
+- 元ファイルはブラウザIndexedDBに保存し、NVIDIA APIへ任意バイナリを直接送信しません。抽出テキストと対応画像のみ推論APIへ送信します。添付本体は同じブラウザ内に保存され、JSON会話エクスポートには含まれません。
 
 ### Workerの再デプロイ
 

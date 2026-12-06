@@ -1039,3 +1039,14 @@ body { overscroll-behavior:none; }
 .message-actions button{display:inline-flex;align-items:center;gap:6px}
 .welcome-symbol svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:1.6}
 @media(max-width:760px){#attachFile::before,#toggleMediaUrl::before{content:none}#attachFile{font-size:inherit}#attachFile svg{width:20px;height:20px}#toggleMediaUrl{font-size:inherit}#toggleMediaUrl svg{width:19px;height:19px}.tool-label{display:none}}
+
+/* v1.3.0 */
+.chat-controls{display:flex;align-items:center;gap:8px;padding:0 2px 8px;color:#aaa;font-size:11px}
+.chat-controls label{font-weight:600;color:#ccc}
+.chat-controls select{width:auto;min-width:105px;max-width:150px;padding:6px 28px 6px 10px;border:1px solid #444;border-radius:999px;background:#202020;color:#eee;font-size:12px}
+.chat-controls span{color:#777;font-size:10px}
+.message-attachment{display:flex;align-items:center;gap:8px}
+.attachment-download{margin-left:auto;border:1px solid #444;border-radius:8px;padding:4px 8px;background:#252525;color:#eee;font-size:11px}
+.attachment-download:hover{background:#383838}
+.draft-attachment span{overflow-wrap:anywhere}
+@media(max-width:760px){.chat-controls{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 4px 5px}.chat-controls select{min-width:100px}.chat-controls span{display:none}.composer textarea{grid-row:2}.composer-tools #attachFile,.composer-tools #toggleMediaUrl{grid-row:2}.composer .send-button{grid-row:2}}

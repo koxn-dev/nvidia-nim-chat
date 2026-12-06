@@ -36,7 +36,7 @@ const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
   hint:$('#hint'),connection:$('#connection'),modal:$('#modal'),history:$('#history'),status:$('#settingsStatus'),
   compat:$('#compat'),draft:$('#draftAttachments'),mediaRow:$('#mediaUrlRow'),mediaUrl:$('#mediaUrl'),
-  mediaType:$('#mediaType'),fileInput:$('#fileInput')
+  mediaType:$('#mediaType'),fileInput:$('#fileInput'),reasoning:$('#chatReasoningEffort')
 };
 const THEME_PALETTE={
   sage:{accent:'#b7d394',accent2:'#c8dfa9'},
@@ -247,7 +247,10 @@ function renderAttachmentInfo(container,attachments) {
     const name=document.createElement('span');name.className='attachment-name';
     name.textContent=item.name||'添付ファイル';name.title=name.textContent;
     const size=document.createElement('small');size.textContent=Number(item.size||0)?formatBytes(item.size):'';
-    chip.append(icon,name,size);wrap.append(chip);
+    chip.append(icon,name,size);
+    if(item.blobId){const download=document.createElement('button');download.type='button';download.className='attachment-download';download.textContent='保存';download.addEventListener('click',()=>downloadOriginal(item));chip.append(download);}
+    else if(item.kind!=='url'){const unavailable=document.createElement('small');unavailable.textContent='元ファイル未同期';chip.append(unavailable);}
+    wrap.append(chip);
   });
   container.append(wrap);
 }
@@ -308,6 +311,7 @@ function buildMessage(message,chat) {
 }
 function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
+  if(el.reasoning)el.reasoning.value=chat?.reasoningEffort||'';
   if(!chat){
     el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true">✳</div><p class="eyebrow">NVIDIA NIM CHAT</p><h1>今日は何をお手伝いできますか？</h1><p class="welcome-copy">モデルを選んで、メッセージを入力してください。</p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
     $('#welcomeSettings2').addEventListener('click',openSettings);return;
@@ -392,7 +396,8 @@ function buildBody(chat) {
   if(state.prefs.seed!=='')body.seed=Number(state.prefs.seed);
   const stop=state.prefs.stop.split(/\r?\n/).map((v)=>v.trim()).filter(Boolean);
   if(stop.length===1)body.stop=stop[0];if(stop.length>1)body.stop=stop;
-  if(state.prefs.reasoningEffort)body.reasoning_effort=state.prefs.reasoningEffort;
+  const chatEffort=Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:state.prefs.reasoningEffort;
+   if(chatEffort)body.reasoning_effort=chatEffort;
   if(state.prefs.logprobs){body.logprobs=true;body.top_logprobs=state.prefs.topLogprobs;}
   if(state.prefs.stream&&state.prefs.includeUsage)body.stream_options={include_usage:true};
   const tools=JSON.parse(state.prefs.tools||'[]');
@@ -581,7 +586,7 @@ async function send() {
   chat.model=el.model.value;
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
-  const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0}));
+  const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0,type:item.type||'',blobId:item.blobId||'',analysis:item.analysis||'stored-only',detail:item.detail||''}));
   chat.messages.push({role:'user',content:state.draftAttachments.length?parts:text,attachments:attachmentInfo});
   if(chat.title==='新しいチャット')chat.title=text.slice(0,38)||'添付ファイル';
   el.prompt.value='';el.prompt.style.height='';state.draftAttachments=[];renderDraft();
@@ -601,13 +606,17 @@ async function provideToolResult(assistant,call) {
   persist();renderChat();
   if(assistant.tool_calls.every((tool)=>assistant.toolResults[tool.id]))await runAssistant(chat,addAssistant(chat));
 }
+async function downloadOriginal(item){
+  try{const blob=await NimFileLab.get(item.blobId);if(!blob)throw new Error('このブラウザに元ファイルがありません');const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=item.name||'download';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+  catch(error){setStatus('ファイルを取得できません: '+error.message);}
+}
 function renderDraft() {
   el.draft.replaceChildren();
   state.draftAttachments.forEach((item,index)=>{
     const chip=document.createElement('div');chip.className='draft-attachment';
     if(item.preview){const image=document.createElement('img');image.src=item.preview;image.alt='';chip.append(image);}
     else {const kind=document.createElement('b');kind.className='draft-file-kind';kind.textContent=item.kind==='pdf'?'PDF':'FILE';chip.append(kind);}
-    const text=document.createElement('span');text.textContent=(item.name||item.kind)+' · '+formatBytes(item.size);
+    const text=document.createElement('span');text.textContent=(item.name||item.kind)+' · '+formatBytes(item.size)+(item.analysis==='stored-only'?' · 元ファイルのみ':item.analysis==='extracted'?' · 解析可能':'');
     const remove=document.createElement('button');remove.type='button';remove.textContent='×';
     remove.addEventListener('click',()=>{state.draftAttachments.splice(index,1);renderDraft();});
     chip.append(text,remove);el.draft.append(chip);
@@ -621,65 +630,27 @@ async function compressImage(file) {
   context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
   const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>650000)throw new Error('圧縮後も大きすぎます');return data;
 }
-const TEXT_FILE_EXTENSIONS=new Set([
-  'txt','md','markdown','csv','tsv','json','jsonl','xml','yaml','yml','toml','ini','log',
-  'js','mjs','cjs','ts','tsx','jsx','html','htm','css','scss','less','py','ipynb','java',
-  'c','h','cpp','hpp','cs','go','rs','rb','php','sql','sh','bash','zsh','bat','ps1',
-  'diff','patch','svg','tex','rst','properties','env','dockerfile'
-]);
-const MAX_FILE_COUNT=8,MAX_TEXT_FILE_BYTES=300*1024,MAX_TEXT_TOTAL_BYTES=900*1024;
-async function extractPdfText(file) {
-  if(file.size>12*1024*1024)throw new Error('PDFは12MB以下にしてください');
-  if(!globalThis.pdfjsLib){
-    try{
-      globalThis.pdfjsLib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs');
-    }catch(_){throw new Error('PDF読み込みライブラリを取得できませんでした。テキスト形式に変換してお試しください');}
-  }
-  globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';
-  const pdf=await globalThis.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-  if(pdf.numPages>40)throw new Error('PDFは40ページ以下にしてください');
-  const pages=[];
-  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-    const page=await pdf.getPage(pageNo);
-    const content=await page.getTextContent();
-    pages.push('[ページ '+pageNo+']\n'+content.items.map((item)=>item.str||'').join(' '));
-  }
-  const text=pages.join('\n\n');
-  if(!text.trim())throw new Error('PDFからテキストを抽出できませんでした（スキャン画像PDFには未対応です）');
-  if(text.length>160000)throw new Error('抽出テキストが長すぎます。ページ数を減らしてください');
-  return text;
+const MAX_FILE_COUNT=8,MAX_FILE_SIZE=25*1024*1024,MAX_TEXT_TOTAL_BYTES=1200*1024;
+async function addFiles(files){
+ const items=Array.from(files||[]);
+ if(state.draftAttachments.length+items.length>MAX_FILE_COUNT){setStatus('1メッセージにつき添付は最大8ファイルです');return;}
+ let textBytes=state.draftAttachments.reduce((n,x)=>n+(x.textBytes||0),0);
+ for(const file of items){let blobId='';
+  try{
+   if(file.size>MAX_FILE_SIZE)throw Error('1ファイル25MB以下にしてください');
+   blobId=await NimFileLab.store(file);
+   let kind='file',part=null,preview='',extracted='',analysis='stored-only',detail='';
+   if(file.type.startsWith('image/')){kind='image';try{preview=await compressImage(file);part={type:'image_url',image_url:{url:preview}};analysis='vision';}catch(err){detail='画像のモデル入力変換に失敗: '+err.message;}}
+   else{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}
+   if(extracted){const bytes=new TextEncoder().encode(extracted).length;if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES){extracted='';analysis='stored-only';detail='解析テキスト合計上限を超えたため元ファイルのみ添付';}else{textBytes+=bytes;part={type:'text',text:'[添付ファイル: '+file.name+' ('+(file.type||'形式不明')+') ]\n'+extracted};}}
+   if(!part)part={type:'text',text:'[添付ファイル: '+file.name+'\n形式: '+(file.type||'不明')+'\nサイズ: '+formatBytes(file.size)+'\n元ファイルは保存済みですが、この形式の内容はモデル入力に変換できていません。]'};
+   state.draftAttachments.push({kind,name:file.name,size:file.size,type:file.type||'application/octet-stream',blobId,preview,textBytes:extracted?new TextEncoder().encode(extracted).length:0,analysis,detail,part});
+   if(detail)setStatus(file.name+': '+detail);
+  }catch(err){if(blobId)await NimFileLab.remove(blobId).catch(()=>{});setStatus(file.name+': '+err.message);}
+ }
+ renderDraft();
 }
-async function addFiles(files) {
-  const items=Array.from(files||[]);
-  if(state.draftAttachments.length+items.length>MAX_FILE_COUNT){setStatus('1メッセージにつき添付は最大8ファイルです');return;}
-  let textBytes=state.draftAttachments.filter((item)=>item.kind!=='image').reduce((sum,item)=>sum+(item.textBytes||0),0);
-  for(const file of items){
-    try{
-      if(file.type.startsWith('image/')){
-        const data=await compressImage(file);
-        state.draftAttachments.push({kind:'image',name:file.name,size:file.size,preview:data,part:{type:'image_url',image_url:{url:data}}});
-        continue;
-      }
-      const extension=(file.name.split('.').pop()||'').toLowerCase();
-      let extracted='',kind='file';
-      if(extension==='pdf'||file.type==='application/pdf'){
-        extracted=await extractPdfText(file);kind='pdf';
-      }else if(TEXT_FILE_EXTENSIONS.has(extension)||file.type.startsWith('text/')||['application/json','application/xml','application/javascript'].includes(file.type)){
-        if(file.size>MAX_TEXT_FILE_BYTES)throw new Error('テキストファイルは1つ300KB以下にしてください');
-        extracted=await file.text();
-        if(extracted.includes('\u0000'))throw new Error('バイナリファイルには対応していません');
-      }else{
-        throw new Error('未対応形式です。画像・PDF・テキスト/コード系ファイルを選択してください');
-      }
-      const bytes=new TextEncoder().encode(extracted).length;
-      if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES)throw new Error('テキスト添付の合計は900KB以下にしてください');
-      textBytes+=bytes;
-      const part={type:'text',text:'[添付ファイル: '+file.name+']\n'+extracted};
-      state.draftAttachments.push({kind,name:file.name,size:file.size,textBytes:bytes,part});
-    }catch(error){setStatus(file.name+': '+error.message);}
-  }
-  renderDraft();
-}
+
 function addMediaUrl() {
   const value=el.mediaUrl.value.trim();if(!value)return;
   let parsed;try{parsed=new URL(value);}catch(_){setStatus('URLを確認してください');return;}
@@ -688,7 +659,7 @@ function addMediaUrl() {
   if(kind==='image')part={type:'image_url',image_url:{url:value}};
   if(kind==='video')part={type:'video_url',video_url:{url:value}};
   if(kind==='audio')part={type:'audio_url',audio_url:{url:value}};
-  state.draftAttachments.push({kind,name:parsed.hostname+parsed.pathname.slice(-24),part});renderDraft();el.mediaUrl.value='';
+  state.draftAttachments.push({kind,name:parsed.hostname+parsed.pathname.slice(-24),type:'text/uri-list',analysis:'url',part});renderDraft();el.mediaUrl.value='';
 }
 async function loadModels() {
   if(!state.config.key){openSettings();return;}
@@ -800,6 +771,7 @@ function wire() {
   });
   $('#responseFormat').addEventListener('change',updateSchemaVisibility);
   $('#composer').addEventListener('submit',(event)=>{event.preventDefault();send();});
+  el.reasoning.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.reasoningEffort=el.reasoning.value;persist();}});
   el.prompt.addEventListener('keydown',(event)=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send();}
   });
