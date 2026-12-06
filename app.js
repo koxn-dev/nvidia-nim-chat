@@ -29,7 +29,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),active:null,busy:false,controller:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -43,6 +43,7 @@ function persist() {
     localStorage.setItem(STORE+'.config',JSON.stringify(state.config));
     localStorage.setItem(STORE+'.prefs',JSON.stringify(state.prefs));
     localStorage.setItem(STORE+'.history',JSON.stringify(state.history.slice(0,40)));
+    localStorage.setItem(STORE+'.modelChecks',JSON.stringify(state.modelChecks));
     return true;
   } catch (_) {
     setStatus('保存容量が足りません。会話をエクスポートしてから古い会話を削除してください。');
@@ -59,6 +60,39 @@ function capsFor(model) {
   if(Array.isArray(x))return new Set(x.map((v)=>String(v).toLowerCase()));
   if(x&&typeof x==='object')return new Set(Object.keys(x).filter((k)=>x[k]===true).map((v)=>v.toLowerCase()));
   return null;
+}
+function modelCheckKey(id) { return String(state.config.base||'')+'::'+String(id||''); }
+function modelCheck(id) { return state.modelChecks[modelCheckKey(id)]||'unknown'; }
+function recordModelCheck(id,status) {
+  if(!id)return;
+  state.modelChecks[modelCheckKey(id)]=status;
+  persist();renderModelOptions(id);
+  const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
+  el.connection.textContent=available+' available / '+state.models.length+' models';
+}
+function renderModelOptions(preferredSelection) {
+  const previous=preferredSelection||el.model.value;
+  const groups=[
+    {status:'available',label:'使用可能 · 動作確認済み'},
+    {status:'unknown',label:'未確認'},
+    {status:'unavailable',label:'使用不可 · この接続で失敗'}
+  ];
+  el.model.replaceChildren();
+  groups.forEach((group)=>{
+    const models=state.models.filter((model)=>modelCheck(model.id)===group.status);
+    if(!models.length)return;
+    const optgroup=document.createElement('optgroup');optgroup.label=group.label;
+    models.forEach((model)=>{
+      const option=document.createElement('option');option.value=model.id;option.textContent=model.id;
+      if(group.status==='unavailable')option.disabled=true;
+      optgroup.append(option);
+    });
+    el.model.append(optgroup);
+  });
+  const selectable=state.models.filter((model)=>modelCheck(model.id)!=='unavailable');
+  const selected=selectable.some((model)=>model.id===previous)?previous:(selectable[0]&&selectable[0].id)||'';
+  el.model.value=selected;el.model.disabled=!selectable.length;
+  return selected;
 }
 function selectedModel() { return state.models.find((m)=>m.id===el.model.value)||null; }
 function updateCaps() {
@@ -196,7 +230,9 @@ function openSettings() {
 }
 function updateSchemaVisibility(){ $('#schemaWrap').classList.toggle('hidden',$('#responseFormat').value!=='json_schema'); }
 function readSettings() {
-  state.config={base:$('#base').value.trim().replace(/\/+$/,''),key:$('#key').value.trim()};
+  const nextConfig={base:$('#base').value.trim().replace(/\/+$/,''),key:$('#key').value.trim()};
+  if(nextConfig.base!==state.config.base||nextConfig.key!==state.config.key)state.modelChecks={};
+  state.config=nextConfig;
   state.prefs={
     systemPrompt:$('#systemPrompt').value,temperature:Number($('#temperature').value),topP:Number($('#topP').value),
     maxTokens:Number($('#maxTokens').value),n:Number($('#n').value),frequencyPenalty:Number($('#frequencyPenalty').value),
@@ -293,7 +329,12 @@ async function requestCompletion(body,signal) {
       if(rejected==='max_tokens'&&/max_completion_tokens/i.test(raw))body.max_completion_tokens=body.max_tokens;
       delete body[rejected];state.warnings.push(rejected+' (API拒否のため今回のみ除外)');continue;
     }
-    throw new Error(apiError(raw,response.status));
+    const failure=new Error(apiError(raw,response.status));
+    failure.status=response.status;
+    failure.modelUnavailable=[400,403,404,422].includes(response.status)
+      && /\\bmodel\\b/i.test(raw)
+      && /(not found|does not exist|unknown|unsupported|not available|deprecated|access denied|not authorized|permission)/i.test(raw);
+    throw failure;
   }
   throw new Error('モデルが要求パラメータを受け付けませんでした');
 }
@@ -353,12 +394,13 @@ async function runAssistant(chat,message) {
     const response=await requestCompletion(buildBody(chat),state.controller.signal);
     if((response.headers.get('content-type')||'').includes('text/event-stream'))await readSSE(response,message);
     else applyJSON(message,await response.json());
+    recordModelCheck(chat.model,'available');
     message.done=true;message.elapsed=((performance.now()-start)/1000).toFixed(1);
     if(!message.content&&(!message.tool_calls||!message.tool_calls.length))message.content='（応答が空でした）';
     updateMessage(message);
     if(state.warnings.length)setStatus('任意パラメータを除外: '+state.warnings.join(', '));
   }catch(error){
-    message.done=true;if(error.name==='AbortError')message.stopped=true;else message.error=error.message;
+    message.done=true;if(error.name==='AbortError')message.stopped=true;else { message.error=error.message; if(error.modelUnavailable)recordModelCheck(chat.model,'unavailable'); }
     updateMessage(message);
   }finally{
     state.busy=false;state.controller=null;el.send.textContent='↑';el.send.title='送信';
@@ -448,13 +490,12 @@ async function loadModels() {
       'nvidia/nemotron-3-ultra-550b-a55b',
       'nvidia/nemotron-3.5-super-vl-120b-a12b'
     ];
-    const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id));
-    el.model.replaceChildren();
-    state.models.forEach((model)=>{const option=document.createElement('option');option.value=model.id;option.textContent=model.id;el.model.append(option);});
-    el.model.value=state.models.some((model)=>model.id===previous)?previous:(preferred||state.models[0].id);
-    if(activeChat())activeChat().model=el.model.value;
-    el.model.disabled=false;el.connection.textContent=state.models.length+' models';el.connection.classList.add('ok');
-    enableComposer(true);updateCaps();setStatus(state.models.length+'件のモデルを取得しました',true);
+    const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)!=='unavailable'));
+    const selected=renderModelOptions(previous&&modelCheck(previous)!=='unavailable'?previous:(preferred||''));
+    if(activeChat()&&selected)activeChat().model=selected;
+    const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
+    el.connection.textContent=available+' available / '+state.models.length+' models';el.connection.classList.add('ok');
+    enableComposer(!!selected);updateCaps();setStatus(state.models.length+'件のモデルを取得しました。未確認モデルはチャット送信後に判定します。',true);
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
 }
@@ -501,7 +542,7 @@ function wire() {
   $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}updateCaps();});
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';persist();$('#key').value='';el.model.disabled=true;
-    el.model.replaceChildren(new Option('APIキーを設定してください',''));el.connection.textContent='未接続';
+    el.model.replaceChildren(new Option('APIキーを設定してください',''));state.modelChecks={};persist();el.connection.textContent='未接続';
     el.connection.classList.remove('ok');enableComposer(false);setStatus('APIキーを削除しました',true);
   });
   $('#settings').addEventListener('submit',async(event)=>{
