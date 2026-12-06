@@ -35,7 +35,7 @@ const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
   hint:$('#hint'),connection:$('#connection'),modal:$('#modal'),history:$('#history'),status:$('#settingsStatus'),
   compat:$('#compat'),draft:$('#draftAttachments'),mediaRow:$('#mediaUrlRow'),mediaUrl:$('#mediaUrl'),
-  mediaType:$('#mediaType'),imageInput:$('#imageInput')
+  mediaType:$('#mediaType'),fileInput:$('#fileInput')
 };
 const THEME_PALETTE={
   sage:{accent:'#b7d394',accent2:'#c8dfa9'},
@@ -158,7 +158,7 @@ function updateCaps() {
 }
 function enableComposer(yes) {
   el.prompt.disabled=!yes;el.send.disabled=!yes&&!state.busy;
-  $('#attachImage').disabled=!yes;$('#toggleMediaUrl').disabled=!yes;
+  $('#attachFile').disabled=!yes;$('#toggleMediaUrl').disabled=!yes;
   el.hint.textContent=yes?'Enterで送信 · Shift+Enterで改行':'APIキーを設定してください';
 }
 function textOf(content) {
@@ -201,6 +201,26 @@ function renderMedia(container,content) {
   });
   if(wrap.childNodes.length)container.append(wrap);
 }
+function formatBytes(value) {
+  const n=Number(value)||0;
+  if(n<1024)return n+' B';
+  if(n<1024*1024)return (n/1024).toFixed(1)+' KB';
+  return (n/1024/1024).toFixed(1)+' MB';
+}
+function renderAttachmentInfo(container,attachments) {
+  if(!Array.isArray(attachments)||!attachments.length)return;
+  const wrap=document.createElement('div');wrap.className='message-attachments';
+  attachments.forEach((item)=>{
+    const chip=document.createElement('div');chip.className='message-attachment';
+    const icon=document.createElement('span');icon.className='attachment-kind';
+    icon.textContent=item.kind==='image'?'IMG':(item.kind==='pdf'?'PDF':'FILE');
+    const name=document.createElement('span');name.className='attachment-name';
+    name.textContent=item.name||'添付ファイル';name.title=name.textContent;
+    const size=document.createElement('small');size.textContent=Number(item.size||0)?formatBytes(item.size):'';
+    chip.append(icon,name,size);wrap.append(chip);
+  });
+  container.append(wrap);
+}
 function makeToolCard(message,call) {
   const card=document.createElement('div');const done=!!(message.toolResults&&message.toolResults[call.id]);
   card.className='tool-card'+(done?' done':'');
@@ -225,7 +245,7 @@ function buildMessage(message,chat) {
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
   const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));row.append(body);
-  if(message.role==='user')renderMedia(row,message.content);
+  if(message.role==='user'){renderMedia(row,message.content);renderAttachmentInfo(row,message.attachments);}
   if(Array.isArray(message.tool_calls))message.tool_calls.forEach((call)=>row.append(makeToolCard(message,call)));
   if(message.error){const error=document.createElement('p');error.className='error-text';error.textContent='エラー: '+message.error;row.append(error);}
   if(message.usage){
@@ -314,7 +334,8 @@ function createChat() {
 }
 function buildMessages(chat) {
   const messages=[];
-  if(state.prefs.systemPrompt.trim())messages.push({role:'system',content:state.prefs.systemPrompt.trim()});
+  const systemPrompt=[state.prefs.systemPrompt.trim(),'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、可能なら開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。実際にバイナリファイルを添付できない場合は、その制約を明確にしてください。'].filter(Boolean).join('\\n\\n');
+  if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   chat.messages.slice(0,-1).forEach((m)=>{
     const item={role:m.role,content:m.content===undefined?null:m.content};
     if(m.name)item.name=m.name;if(m.tool_call_id)item.tool_call_id=m.tool_call_id;
@@ -496,7 +517,8 @@ async function send() {
   chat.model=el.model.value;
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
-  chat.messages.push({role:'user',content:state.draftAttachments.length?parts:text});
+  const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0}));
+  chat.messages.push({role:'user',content:state.draftAttachments.length?parts:text,attachments:attachmentInfo});
   if(chat.title==='新しいチャット')chat.title=text.slice(0,38)||'添付ファイル';
   el.prompt.value='';el.prompt.style.height='';state.draftAttachments=[];renderDraft();
   renderHistory();renderChat();const assistant=addAssistant(chat);persist();await runAssistant(chat,assistant);
@@ -520,7 +542,8 @@ function renderDraft() {
   state.draftAttachments.forEach((item,index)=>{
     const chip=document.createElement('div');chip.className='draft-attachment';
     if(item.preview){const image=document.createElement('img');image.src=item.preview;image.alt='';chip.append(image);}
-    const text=document.createElement('span');text.textContent=item.name||item.kind;
+    else {const kind=document.createElement('b');kind.className='draft-file-kind';kind.textContent=item.kind==='pdf'?'PDF':'FILE';chip.append(kind);}
+    const text=document.createElement('span');text.textContent=(item.name||item.kind)+' · '+formatBytes(item.size);
     const remove=document.createElement('button');remove.type='button';remove.textContent='×';
     remove.addEventListener('click',()=>{state.draftAttachments.splice(index,1);renderDraft();});
     chip.append(text,remove);el.draft.append(chip);
@@ -534,12 +557,58 @@ async function compressImage(file) {
   context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
   const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>650000)throw new Error('圧縮後も大きすぎます');return data;
 }
-async function addImageFiles(files) {
-  const items=Array.from(files||[]).filter((file)=>file.type.startsWith('image/'));
-  if(state.draftAttachments.length+items.length>8){setStatus('画像は1メッセージにつき最大8枚です');return;}
+const TEXT_FILE_EXTENSIONS=new Set([
+  'txt','md','markdown','csv','tsv','json','jsonl','xml','yaml','yml','toml','ini','log',
+  'js','mjs','cjs','ts','tsx','jsx','html','htm','css','scss','less','py','ipynb','java',
+  'c','h','cpp','hpp','cs','go','rs','rb','php','sql','sh','bash','zsh','bat','ps1',
+  'diff','patch','svg','tex','rst','properties','env','dockerfile'
+]);
+const MAX_FILE_COUNT=8,MAX_TEXT_FILE_BYTES=300*1024,MAX_TEXT_TOTAL_BYTES=900*1024;
+async function extractPdfText(file) {
+  if(!globalThis.pdfjsLib)throw new Error('PDF読み込みライブラリを取得できませんでした。テキスト形式に変換してお試しください');
+  if(file.size>12*1024*1024)throw new Error('PDFは12MB以下にしてください');
+  globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await globalThis.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  if(pdf.numPages>40)throw new Error('PDFは40ページ以下にしてください');
+  const pages=[];
+  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+    const page=await pdf.getPage(pageNo);
+    const content=await page.getTextContent();
+    pages.push('[ページ '+pageNo+']\\n'+content.items.map((item)=>item.str||'').join(' '));
+  }
+  const text=pages.join('\\n\\n');
+  if(!text.trim())throw new Error('PDFからテキストを抽出できませんでした（スキャン画像PDFには未対応です）');
+  if(text.length>160000)throw new Error('抽出テキストが長すぎます。ページ数を減らしてください');
+  return text;
+}
+async function addFiles(files) {
+  const items=Array.from(files||[]);
+  if(state.draftAttachments.length+items.length>MAX_FILE_COUNT){setStatus('1メッセージにつき添付は最大8ファイルです');return;}
+  let textBytes=state.draftAttachments.filter((item)=>item.kind!=='image').reduce((sum,item)=>sum+(item.textBytes||0),0);
   for(const file of items){
-    try{const data=await compressImage(file);state.draftAttachments.push({kind:'image',name:file.name,preview:data,part:{type:'image_url',image_url:{url:data}}});}
-    catch(error){setStatus(file.name+': '+error.message);}
+    try{
+      if(file.type.startsWith('image/')){
+        const data=await compressImage(file);
+        state.draftAttachments.push({kind:'image',name:file.name,size:file.size,preview:data,part:{type:'image_url',image_url:{url:data}}});
+        continue;
+      }
+      const extension=(file.name.split('.').pop()||'').toLowerCase();
+      let extracted='',kind='file';
+      if(extension==='pdf'||file.type==='application/pdf'){
+        extracted=await extractPdfText(file);kind='pdf';
+      }else if(TEXT_FILE_EXTENSIONS.has(extension)||file.type.startsWith('text/')||['application/json','application/xml','application/javascript'].includes(file.type)){
+        if(file.size>MAX_TEXT_FILE_BYTES)throw new Error('テキストファイルは1つ300KB以下にしてください');
+        extracted=await file.text();
+        if(extracted.includes('\\u0000'))throw new Error('バイナリファイルには対応していません');
+      }else{
+        throw new Error('未対応形式です。画像・PDF・テキスト/コード系ファイルを選択してください');
+      }
+      const bytes=new TextEncoder().encode(extracted).length;
+      if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES)throw new Error('テキスト添付の合計は900KB以下にしてください');
+      textBytes+=bytes;
+      const part={type:'text',text:'[添付ファイル: '+file.name+']\\n'+extracted};
+      state.draftAttachments.push({kind,name:file.name,size:file.size,textBytes:bytes,part});
+    }catch(error){setStatus(file.name+': '+error.message);}
   }
   renderDraft();
 }
@@ -610,6 +679,15 @@ async function importHistory(file) {
 
 function wire() {
   el.messages.addEventListener('click',(event)=>{
+    const download=event.target.closest('.code-download');
+    if(download){
+      const code=download.closest('.markdown-code-block')?.querySelector('code');
+      if(!code)return;
+      const blob=new Blob([code.textContent||''],{type:'text/plain;charset=utf-8'});
+      const url=URL.createObjectURL(blob);const link=document.createElement('a');
+      link.href=url;link.download=download.dataset.filename||'generated-file.txt';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);setStatus('ファイルを保存しました',true);return;
+    }
     const button=event.target.closest('.code-copy');
     if(!button)return;
     const code=button.closest('.markdown-code-block')?.querySelector('code');
@@ -654,8 +732,12 @@ function wire() {
     if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send();}
   });
   el.prompt.addEventListener('input',()=>{el.prompt.style.height='auto';el.prompt.style.height=Math.min(el.prompt.scrollHeight,190)+'px';});
-  $('#attachImage').addEventListener('click',()=>el.imageInput.click());
-  el.imageInput.addEventListener('change',async()=>{await addImageFiles(el.imageInput.files);el.imageInput.value='';});
+  $('#attachFile').addEventListener('click',()=>el.fileInput.click());
+  el.fileInput.addEventListener('change',async()=>{await addFiles(el.fileInput.files);el.fileInput.value='';});
+  const composer=$('#composer');
+  composer.addEventListener('dragover',(event)=>{event.preventDefault();composer.classList.add('drag-over');});
+  composer.addEventListener('dragleave',(event)=>{if(!composer.contains(event.relatedTarget))composer.classList.remove('drag-over');});
+  composer.addEventListener('drop',async(event)=>{event.preventDefault();composer.classList.remove('drag-over');if(!state.busy)await addFiles(event.dataTransfer?.files);});
   $('#toggleMediaUrl').addEventListener('click',()=>el.mediaRow.classList.toggle('hidden'));
   $('#addMediaUrl').addEventListener('click',addMediaUrl);
   $('#mediaUrl').addEventListener('keydown',(event)=>{if(event.key==='Enter'){event.preventDefault();addMediaUrl();}});

@@ -55,3 +55,15 @@ test("supports safe images, autolinks, and inline code", () => {
   assert.match(html, /href="https:\/\/example\.com"/);
   assert.match(html, /src="https:\/\/example\.com\/chart\.png"/);
 });
+
+test('code blocks expose a downloadable file with the requested filename', () => {
+  const html = NimMarkdown.renderMarkdown('```python filename=analysis.py\\nprint(1)\\n```');
+  assert.match(html, /class="code-download"/);
+  assert.match(html, /data-filename="analysis\\.py"/);
+  assert.match(html, /class="code-copy"/);
+});
+test('download filename paths are reduced to a basename', () => {
+  const html = NimMarkdown.renderMarkdown('```js filename=..\\/..\\/main.js\\nconsole.log(1)\\n```');
+  assert.match(html, /data-filename="main\\.js"/);
+  assert.doesNotMatch(html, /data-filename="\.\.\\//);
+});

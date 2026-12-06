@@ -557,3 +557,17 @@ button,.icon-button,select { touch-action:manipulation; }
   font-size:11px;
   line-height:1.6;
 }
+
+/* File attachments and generated-file downloads */
+.code-actions{display:flex;align-items:center;gap:6px}
+.message-body .code-download{min-height:26px;padding:3px 8px;border:1px solid var(--accent-border);border-radius:6px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:10px}
+.message-body .code-download:hover{filter:brightness(1.15)}
+.draft-file-kind,.attachment-kind{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 5px;border-radius:5px;background:#263327;color:var(--accent);font:700 9px/1 ui-monospace,monospace}
+.draft-attachment{max-width:min(100%,320px)}
+.draft-attachment>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-attachments{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.message-attachment{display:flex;align-items:center;gap:7px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:10px}
+.message-attachment .attachment-name{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-attachment small{color:var(--muted-2);white-space:nowrap}
+.composer.drag-over{outline:2px dashed var(--accent);outline-offset:4px;background:var(--accent-soft)}
+@media(max-width:520px){.message-attachment .attachment-name{max-width:150px}.draft-attachment{max-width:100%}}
