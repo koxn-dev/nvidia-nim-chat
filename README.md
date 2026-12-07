@@ -116,7 +116,7 @@ PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテ�
 - KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。
 
 
-## Nemotron Auto（v1.6.0）
+## Nemotron Auto（v1.6.1）
 
 Nemotron Autoは、以下5モデルがNVIDIA NIMの実際の `/v1/models` 一覧にすべて存在するときだけモデル選択欄に表示されます。
 
@@ -132,6 +132,7 @@ Nemotron Autoは、以下5モデルがNVIDIA NIMの実際の `/v1/models` 一覧
 - 思考量はモデル別の公式パラメータに合わせます。Lightningは `chat_template_kwargs.enable_thinking` と `reasoning_budget`、Bolt/Omniはthinking toggle、Super VLとUltraはそれぞれの公式 `reasoning_effort` enumを使用します。
 - 画像・音声・動画はOmniまたはSuper VLにだけ渡します。後続のテキストモデルには解析結果のテキストを渡し、マルチモーダルpayloadは渡しません。
 - `tool:calc` は専用数式パーサー、`tool:time` はブラウザ日時、`tool:fetch_url` はCORSを許可するHTTPSページだけを読み込みます。汎用CORSプロキシは使いません。
-- `tool:js_eval` はネットワーク・DOM・ストレージを制限したiframe/Worker環境で短時間だけ実行します。これは完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
+- `tool:js_eval` はネットワーク・DOM・ストレージAPIを制限したiframe/Worker環境で短時間だけ実行します。ただし、完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
+- ローカル音声・動画は小さいファイルをdata URLとしてOmniへ渡しますが、Hosted APIでの受け付け可否はモデル・エンドポイントによって異なるため未保証です。HTTPSメディアURLも利用できます。
 - 画面に表示するのはモデルが生成した短い作業状況ログです。内部思考の逐語的な内容は取得・表示しません。
 - Autoは複数モデルを複数回呼び出すため、通常の単一モデルチャットより応答時間とAPI利用量が増える場合があります。

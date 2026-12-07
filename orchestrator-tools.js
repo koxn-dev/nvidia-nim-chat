@@ -71,7 +71,7 @@
   const url=safeUrl(value),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
   try{
    let response;
-   try{response=await fetch(url.href,{method:'GET',mode:'cors',credentials:'omit',redirect:'follow',signal:controller.signal,headers:{Accept:'text/html,application/xhtml+xml,text/plain,application/json'}});
+   try{response=await fetch(url.href,{method:'GET',mode:'cors',credentials:'omit',redirect:'error',signal:controller.signal,headers:{Accept:'text/html,application/xhtml+xml,text/plain,application/json'}});
    }catch(error){if(error.name==='AbortError')throw new Error('ページ取得がタイムアウトしました');throw new Error('ページがCORS取得を許可していないか、ネットワークに接続できません');}
    if(!response.ok)throw new Error('ページ取得に失敗しました (HTTP '+response.status+')');safeUrl(response.url||url.href);
    const type=(response.headers.get('content-type')||'').toLowerCase();
@@ -111,7 +111,7 @@
    '}catch(error){emit({type:"error",logs:logs.slice(0,80),error:String(error&&error.message||error).slice(0,1200)})}};'
   ].join('\n');
   const workerLiteral=JSON.stringify(workerCode);
-  const frameHtml='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; worker-src blob:; connect-src \'none\'; img-src data:; style-src \'none\'; form-action \'none\'; base-uri \'none\';"></head><body><script>'+
+  const frameHtml='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; worker-src blob:; connect-src \'none\'; img-src data:; style-src \'none\'; form-action \'none\'; base-uri \'none\';"></head><body><script>'+
    'const nonce='+JSON.stringify(nonce)+';let worker=null;let objectUrl=null;let ended=false;'+
    'function finish(payload){if(ended)return;ended=true;try{worker&&worker.terminate()}catch(_){}try{objectUrl&&URL.revokeObjectURL(objectUrl)}catch(_){}parent.postMessage(payload,"*")}'+
    'addEventListener("message",function(event){if(event.source!==parent||!event.data||event.data.nonce!==nonce||worker)return;'+

@@ -61,5 +61,6 @@
   return ['【メディア解析】添付メディアを客観的に解析し、後続モデル向けの資料を作成。','見えている文字・数式・コード・表の数値・図の関係・音声内容・動画内の変化を具体的に記録。','読めない箇所は「判読不能」とし、推測で補わない。存在しない情報を創作しない。','出力は日本語を基本に必要に応じて原文も併記。'].join('\n');
  }
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);return values.has('audio')||values.has('image')||values.has('video')?'omni':null;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,ACTIONS,EFFORTS,MAX_STEPS:5,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction});
+ function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio'))return 'omni';return action==='omni'||action==='vl'?action:'omni';}
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,ACTIONS,EFFORTS,MAX_STEPS:5,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction});
 })(globalThis);

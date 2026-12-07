@@ -1139,7 +1139,7 @@ body { overscroll-behavior:none; }
 .draft-attachment-detail{flex:1 0 100%;margin-left:43px;max-width:260px}
 .message-attachment-detail{flex:1 0 100%;min-width:100%}
 
-/* v1.6.0 — Nemotron Auto operational status */
+/* v1.6.1 — Nemotron Auto operational status */
 .orchestration-log{margin:12px 0 14px;border:1px solid #3b3b3b;border-radius:10px;background:#151515;color:#d6d6d6}
 .orchestration-log>summary{cursor:pointer;padding:9px 12px;color:#c8d5bf;font-size:11px;font-weight:650;list-style:none}
 .orchestration-log>summary::-webkit-details-marker{display:none}
