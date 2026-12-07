@@ -1160,3 +1160,6 @@ body { overscroll-behavior:none; }
 
 /* v1.8.0 — image preflight logs and normal workflow share a continuous step counter */
 .orchestration-entry{scroll-margin-block:8px}
+
+/* v1.9.0 — adaptive model routing log */
+.orchestration-entry strong{min-width:max-content}

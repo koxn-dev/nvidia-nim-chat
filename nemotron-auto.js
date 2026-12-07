@@ -36,7 +36,7 @@
   const thought=typeof value.thought==='string'?value.thought.trim():'処理を続行します。';
   const instruction=typeof value.instruction==='string'?value.instruction.trim():'';
   if(instruction.length>6000||thought.length>240)throw new Error('司令塔の出力が長すぎます');
-  if(value.is_final&&!['bolt','ultra'].includes(value.next_action))throw new Error('最終回答に使えないアクションです');
+  if(value.is_final&&!['bolt','vl','ultra'].includes(value.next_action))throw new Error('最終回答に使えないアクションです');
   return {thought:thought||'処理を続行します。',next_action:value.next_action,effort:value.effort,instruction,is_final:value.is_final};
  }
  function routerSystemPrompt(){
@@ -47,10 +47,14 @@
    'thoughtはUI向けの短い作業状況だけ。内部推論や思考の逐語的な説明を出さない。',
    'next_actionはbolt, omni, vl, lightning, ultra, tool:calc, tool:time, tool:fetch_url, tool:js_evalのいずれか。',
    'effortはoff, low, medium, highのいずれか。',
+   'ルーティング方針: 軽い一問一答・短い定型文だけbolt、中程度の説明・要約・通常の数学/コード/文章処理は原則vl、複雑な推論・厳密な証明・複数条件・詳細設計・大規模コード変更はultra。',
+   '画像の解析・画像に基づく中程度の問題解決はvlを優先。音声・動画の文字起こしや時系列内容の理解はomni。画像のためにOmniとVLを両方呼ぶのは読み取り不良など必要な場合だけ。',
+   '中程度の依頼はvlを最終回答モデルとしてis_final=trueにできる。boltは軽い依頼だけに使い、複雑さが少しでも高ければvlへ回す。ultraは本当に難しい依頼に限定し、不要なモデル間引き継ぎをしない。',
+   'boltは軽い一問一答の高速候補。ただし失敗・空応答・不正応答ならvlにフォールバックする。vlの失敗時はultraにフォールバックする。',
    'boltは挨拶・単純翻訳などの即答。最終回答ならis_final=true。',
-   'omniは画像・音声・動画の一次解析。vlは画像・動画の図表・数式・コードの精密解析。lightningは論理検証。ultraは最終統合。',
-   '未解析メディアがあるなら、必ずomniまたはvlを先に選ぶ。音声があればomni。',
-   '画像専用フェーズの解析カルテが履歴にある場合、通常フローへ合流し、そのカルテを使って推論・計算・検証する。解析済み画像を再びomni/vlに送らず、必要な場合はlightningまたはultraでテキスト情報を検証する。',
+   'omniは音声・動画などOmni固有モダリティの解析。vlは画像・文書・図表・数式・コードおよび中程度のテキスト推論の標準担当。lightningは司令塔。ultraは難問の最終統合。',
+   '未解析メディアがあるなら先に処理。音声・動画はomni、画像はSuper VLを優先。',
+   '画像専用フェーズの解析カルテが履歴にある場合、通常フローへ合流し、そのカルテを使って推論・計算・検証する。解析済み画像を再びマルチモーダルpayloadとして送らないが、中程度の通常推論担当としてVLをテキスト入力で再利用することは可能。',
    'tool:calcのinstructionは必ずJSONオブジェクト文字列。自由形式の積分記法・LaTeX・コードを渡さない。',
    'tool:calcの対応形式: evaluate={op,expr,variable?,variables?}; integrate={op,expr,variable?,lower,upper,tolerance?}; integrate_symbolic={op,expr,variable?,lower?,upper?}; differentiate={op,expr,variable?,at,step?}; differentiate_symbolic={op,expr,variable?}; sum={op,expr,variable?,from,to,step?}。',
    'integrateは定積分の数値近似でlowerとupperが必須。integrate_symbolicとdifferentiate_symbolicは多項式のみ。differentiateはatでの数値近似。sumは整数範囲の有限和。',
@@ -88,8 +92,9 @@
  }
  function shouldReviewMedia(report,reviewRound=0,imageCount=1){
   if(!report||!report.valid||report.status!=='clear'||report.confidence<.82||report.issues.length||report.uncertain_items.length)return true;
-  if(reviewRound===0&&['math','diagram','chart','table','code'].includes(report.task_type))return true;
-  return reviewRound===0&&imageCount>1;
+  if(reviewRound===0&&imageCount>1)return true;
+  if(reviewRound===0&&['math','diagram','chart','table','code'].includes(report.task_type)&&report.confidence<.95)return true;
+  return false;
  }
  function imageAnalysisPrompt(stage,previous){
   const rows=[
@@ -112,7 +117,46 @@
   return out.join('\n');
  }
 
- function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);return values.has('audio')||values.has('image')||values.has('video')?'omni':null;}
- function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio'))return 'omni';return action==='omni'||action==='vl'?action:'omni';}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,ACTIONS,EFFORTS,MAX_STEPS:5,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport});
+
+ function classifyTask(prompt,mediaKinds){
+  const text=String(prompt||'').trim(),kinds=new Set(Array.isArray(mediaKinds)?mediaKinds:[]);
+  if(kinds.has('audio')||kinds.has('video'))return {level:'media',model:'omni',effort:'low',reason:'音声・動画入力のためOmniを選択'};
+  if(kinds.has('image'))return {level:'visual',model:'vl',effort:'medium',reason:'画像・図表・問題文の読解はSuper VLを優先'};
+  if(!text)return {level:'medium',model:'vl',effort:'low',reason:'依頼文がなく内容説明が中心のためSuper VLを選択'};
+  const hard=/(証明|厳密|複雑|難問|多段階|複数条件|詳細設計|アーキテクチャ|本番実装|大規模|包括的|監査|脆弱性|セキュリティ設計|最適化|原因究明|微分方程式|積分方程式|研究|論文|長文資料|複数ファイル|高度な推論)/i.test(text);
+  if(hard)return {level:'hard',model:'ultra',effort:'high',reason:'複雑な推論・複数条件を含むためUltraを選択'};
+  const light=/^(こんにちは|こんばんは|おはよう(?:ございます)?|ありがとう(?:ございます)?|了解|はい|いいえ|OK|ok|ありがとう！?)[。！! ]*$/i.test(text)
+    ||/^(?:この文を英語にして|英語に訳して|誤字だけ直して|一言で返して|短く言い換えて|短く挨拶して)[。！! ]*$/i.test(text)
+    ||(text.length<=36&&/(とは何|って何|何度|どこですか|いつですか|誰ですか|首都|人口|面積|単位|定義)/i.test(text)&&!/(なぜ|理由|仕組み|説明|比較|証明)/i.test(text));
+  if(light)return {level:'simple',model:'bolt',effort:'off',reason:'短い一問一答なので軽量モデルを選択'};
+  return {level:'medium',model:'vl',effort:'low',reason:'通常の説明・分析・数学・コード処理はSuper VLを標準にする'};
+ }
+ function applyRoutingPolicy(decision,profile,pendingKinds){
+  const pending=new Set(Array.isArray(pendingKinds)?pendingKinds:[]);
+  if(pending.has('audio')||pending.has('video'))return {...decision,next_action:'omni',effort:'low',is_final:false,instruction:decision.instruction||'未解析の音声・動画だけを解析し、内容を正確なテキストカルテにしてください。'};
+  if(pending.has('image'))return {...decision,next_action:'vl',effort:profile.level==='hard'?'high':'medium',is_final:false,instruction:decision.instruction||'未解析画像を読み取り、文字・数式・図表・不確実箇所を構造化して報告してください。'};
+  if(String(decision.next_action||'').startsWith('tool:'))return decision;
+  const target=profile.model;
+  const changed=decision.next_action!==target||!decision.is_final;
+  return {
+   ...decision,
+   next_action:target,
+   effort:profile.effort,
+   is_final:true,
+   instruction:changed?'ユーザーの依頼とこれまでの検証結果を踏まえ、必要な説明・根拠・結論を含む最終回答を日本語で作成してください。':decision.instruction,
+   thought:changed?profile.reason:decision.thought
+  };
+ }
+ function fallbackModel(model){
+  if(model==='bolt')return 'vl';
+  if(model==='vl')return 'ultra';
+  if(model==='omni')return 'vl';
+  if(model==='lightning')return 'vl';
+  if(model==='ultra')return 'vl';
+  return null;
+ }
+
+ function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
+ function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,ACTIONS,EFFORTS,MAX_STEPS:5,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,applyRoutingPolicy,fallbackModel});
 })(globalThis);

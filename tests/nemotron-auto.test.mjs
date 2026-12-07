@@ -5,11 +5,11 @@ const auto=globalThis.NimNemotronAuto;
 test("requires all five model IDs",()=>{assert.equal(auto.stackAvailability(auto.ORDER.map(k=>({id:auto.IDS[k]}))).available,true);assert.deepEqual(auto.stackAvailability([{id:auto.IDS.lightning}]).missing,["bolt","omni","vl","ultra"]);});
 test("parses valid router JSON",()=>{const d=auto.parseDecision('{"thought":"解析します","next_action":"omni","effort":"low","instruction":"画像を解析","is_final":false}');assert.equal(d.next_action,"omni");});
 test("rejects invalid action and invalid final tool route",()=>{assert.throws(()=>auto.parseDecision('{"thought":"x","next_action":"eval","effort":"high","instruction":"","is_final":false}'));assert.throws(()=>auto.parseDecision('{"thought":"x","next_action":"tool:calc","effort":"low","instruction":"2+2","is_final":true}'));});
-test("maps media to Omni",()=>{assert.equal(auto.chooseMediaAction(["audio","image"]),"omni");assert.equal(auto.chooseMediaAction(["video"]),"omni");assert.equal(auto.chooseMediaAction(["text"]),null);});
+test("maps media to Omni",()=>{assert.equal(auto.chooseMediaAction(["audio","image"]),"omni");assert.equal(auto.chooseMediaAction(["video"]),"omni");assert.equal(auto.chooseMediaAction(["image"]),"vl");assert.equal(auto.chooseMediaAction(["text"]),null);});
 test("router prompt requests operational status rather than private reasoning",()=>{assert.match(auto.routerSystemPrompt(),/内部推論や思考の逐語的な説明を出さない/);});
 
 test("forces unprocessed media through Omni or VL before text-only agents and tools",()=>{
-  assert.equal(auto.enforceMediaAction("bolt",["image"],false),"omni");
+  assert.equal(auto.enforceMediaAction("bolt",["image"],false),"vl");
   assert.equal(auto.enforceMediaAction("tool:calc",["video"],false),"omni");
   assert.equal(auto.enforceMediaAction("vl",["image"],false),"vl");
   assert.equal(auto.enforceMediaAction("vl",["audio"],false),"omni");
@@ -28,12 +28,14 @@ test("image-specific step plan adds up to three steps before the normal five-ste
  assert.deepEqual(auto.getStepPlan(["image"]),{imageSteps:3,normalSteps:5,totalSteps:8,hasImage:true});
  assert.deepEqual(auto.getStepPlan(["audio"]),{imageSteps:0,normalSteps:5,totalSteps:5,hasImage:false});
 });
-test("skips extra image review for clean text, but reviews problem and math images",()=>{
+test("avoids redundant review for clear high-confidence math images",()=>{
  const plain=auto.parseMediaReport(JSON.stringify({status:"clear",confidence:.95,task_type:"text",findings:"text",issues:[],uncertain_items:[]}));
  assert.equal(auto.shouldReviewMedia(plain,0,1),false);
  const math=auto.parseMediaReport(JSON.stringify({status:"clear",confidence:.98,task_type:"math",findings:"x^2",issues:[],uncertain_items:[]}));
- assert.equal(auto.shouldReviewMedia(math,0,1),true);
- assert.equal(auto.shouldReviewMedia(math,1,1),false);
+ assert.equal(auto.shouldReviewMedia(math,0,1),false);
+ const uncertain=auto.parseMediaReport(JSON.stringify({status:"clear",confidence:.91,task_type:"math",findings:"x^2",issues:[],uncertain_items:[]}));
+ assert.equal(auto.shouldReviewMedia(uncertain,0,1),true);
+ assert.equal(auto.shouldReviewMedia(math,0,2),true);
 });
 test("unreadable and malformed image reports request repeated review",()=>{
  const report=auto.parseMediaReport(JSON.stringify({status:"needs_review",confidence:.4,task_type:"math",issues:["blur"],uncertain_items:["x or ×"]}));
@@ -44,4 +46,52 @@ test("unreadable and malformed image reports request repeated review",()=>{
 test("image analysis prompts request structured objective reports",()=>{
  assert.match(auto.imageAnalysisPrompt("primary"),/JSONオブジェクト/);
  assert.match(auto.imageAnalysisPrompt("review",{issues:["blur"]}),/画像そのものと照合/);
+});
+
+test("allows VL to be a direct final-answer model",()=>{
+ const d=auto.parseDecision('{"thought":"中程度なのでVLで回答","next_action":"vl","effort":"low","instruction":"回答","is_final":true}');
+ assert.equal(d.next_action,"vl");assert.equal(d.is_final,true);
+});
+test("routes quick prompts to Bolt, medium prompts to VL, and difficult tasks to Ultra",()=>{
+ assert.equal(auto.classifyTask("こんにちは",[]).model,"bolt");
+ assert.equal(auto.classifyTask("中学数学の一次方程式を説明して",[]).model,"vl");
+ assert.equal(auto.classifyTask("このアルゴリズムの詳細設計と計算量証明を行って",[]).model,"ultra");
+});
+test("prefers VL for image tasks and Omni for audio or video",()=>{
+ assert.equal(auto.classifyTask("この問題を解いて",["image"]).model,"vl");
+ assert.equal(auto.classifyTask("会話を文字起こしして",["audio"]).model,"omni");
+ assert.equal(auto.classifyTask("動画を要約して",["video"]).model,"omni");
+});
+test("normalizes non-tool decisions to the task's preferred model",()=>{
+ const base={thought:"analysis",next_action:"ultra",effort:"high",instruction:"",is_final:false};
+ assert.equal(auto.applyRoutingPolicy(base,auto.classifyTask("これを説明して",[]),[]).next_action,"vl");
+ assert.equal(auto.applyRoutingPolicy(base,auto.classifyTask("短く挨拶して",[]),[]).next_action,"bolt");
+ assert.equal(auto.applyRoutingPolicy(base,auto.classifyTask("複雑な証明を行って",[]),[]).next_action,"ultra");
+});
+test("never routes unprocessed media to text-only or final models",()=>{
+ const base={thought:"x",next_action:"ultra",effort:"high",instruction:"",is_final:true};
+ assert.equal(auto.applyRoutingPolicy(base,auto.classifyTask("問題を解く",[]),["image"]).next_action,"vl");
+ assert.equal(auto.applyRoutingPolicy(base,auto.classifyTask("会話を要約する",[]),["audio"]).next_action,"omni");
+});
+test("preserves explicit local tool actions for the router to execute",()=>{
+ const tool={thought:"calc",next_action:"tool:calc",effort:"off",instruction:'{"op":"evaluate","expr":"2+2"}',is_final:false};
+ assert.equal(auto.applyRoutingPolicy(tool,auto.classifyTask("計算して",[]),[]).next_action,"tool:calc");
+});
+test("fallback chain moves upward for reliability",()=>{
+ assert.equal(auto.fallbackModel("bolt"),"vl");
+ assert.equal(auto.fallbackModel("vl"),"ultra");
+ assert.equal(auto.fallbackModel("omni"),"vl");
+});
+
+test("empty text with no media defaults to VL rather than Bolt",()=>{
+ assert.equal(auto.classifyTask("",[]).model,"vl");
+});
+test("ordinary explanations and summaries default to VL",()=>{
+ assert.equal(auto.classifyTask("光合成について説明して",[]).model,"vl");
+ assert.equal(auto.classifyTask("この文章を要約して",[]).model,"vl");
+});
+
+test("router guidance explicitly makes VL the medium-task default",()=>{
+ assert.match(auto.routerSystemPrompt(),/中程度.*原則vl/);
+ assert.match(auto.routerSystemPrompt(),/複雑な推論.*ultra/);
 });
