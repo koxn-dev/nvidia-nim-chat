@@ -912,7 +912,7 @@ async function runNemotronAuto(chat,message){
     }
 
     if(plan.calc_tasks.length){
-      log('Math Worker Pool','',plan.calc_tasks.length+'件を検証し、最大4並列で計算します。');
+      log('Math Worker Pool','',plan.calc_tasks.length+'件を検証し、最大2並列で計算します。');
       const calcStarted=performance.now();\n      const results=await NimMathWorker.executeBatch(plan.calc_tasks);\n      calcDurationMs=Math.round(performance.now()-calcStarted);
       results.forEach((result,index)=>{const task=plan.calc_tasks[index];calcResults.push({task,error:result.ok?'':result.error,result:result.ok?result.result:''});});
       calcSucceeded=results.length>0&&results.every(result=>result.ok);
