@@ -465,19 +465,10 @@ function apiError(raw,status) {
 async function requestCompletion(body,signal) {
   const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','reasoning_budget','parallel_tool_calls'];
   const headers={Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'};
-  const assetIds=new Set();
-  (body.messages||[]).forEach((message)=>{
-    const contents=Array.isArray(message.content)?message.content:[];
-    contents.forEach((part)=>{
-      const url=part&&part.type==='image_url'&&part.image_url&&part.image_url.url;
-      const match=typeof url==='string'&&url.match(/^data:image\/(?:png|jpeg);asset_id,([0-9a-f-]{36})$/i);
-      if(match)assetIds.add(match[1]);
-    });
-  });
-  if(assetIds.size){
-    const references=Array.from(assetIds).join(',');
-    if(references.length>370)throw new Error('この会話で参照するNVIDIA Asset画像が多すぎます。画像添付を含む過去の会話を分けてください。');
+  const references=NimNvcf.getAssetReferences(body.messages||[]);
+  if(references){
     headers['NVCF-INPUT-ASSET-REFERENCES']=references;
+    body.messages=NimNvcf.serializeAssetMessages(body.messages||[]);
   }
   for(let attempt=0;attempt<9;attempt+=1){
     const response=await fetch(endpoint('chat/completions'),{
