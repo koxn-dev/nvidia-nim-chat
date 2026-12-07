@@ -33,3 +33,9 @@ test("tool:calc returns numerical integration diagnostics",async()=>{
  assert.ok(value.includes("推定絶対誤差"));
  assert.ok(value.includes("Gauss-Kronrod"));
 });
+
+test("tool:calc extracts Japanese instructions before parsing the formula",async()=>{
+ assert.ok((await tools.execute("tool:calc","17*23を計算して")).includes("計算結果: 391"));
+ assert.ok((await tools.execute("tool:calc","x^2を微分して")).includes("記号微分"));
+ await assert.rejects(()=>tools.execute("tool:calc","これを計算して"),/数式|分離/);
+});

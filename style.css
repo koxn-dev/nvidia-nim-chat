@@ -1207,11 +1207,11 @@ body { overscroll-behavior:none; }
   transition: none !important;
 }
 
-/* v2.0.2 — unified process log across Auto and direct chat */
+/* v2.1.0 process transparency note */
 .orchestration-note {
   display:block;
   margin:8px 0 10px;
-  color:#999;
+  color:var(--muted, #999);
   font-size:11px;
   line-height:1.6;
 }

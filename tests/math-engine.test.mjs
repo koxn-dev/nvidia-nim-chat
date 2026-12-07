@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { executeMathRequest, executeMathText, evaluateExpression } from "../math-engine.js";
+import { executeMathRequest, executeMathText, evaluateExpression, extractMathExpression } from "../math-engine.js";
 const req=(value)=>JSON.stringify(value);
 const near=(actual,expected,tolerance=1e-8)=>assert.ok(Math.abs(actual-expected)<=tolerance,String(actual)+" != "+String(expected));
 
@@ -67,4 +67,15 @@ test("operation schemas and unsafe or oversized expressions are rejected",()=>{
 });
 test("unsupported symbolic operations fail rather than returning an unevaluated formula",()=>{
  assert.throws(()=>executeMathRequest(req({op:"integrate_symbolic",expr:"sin(x)^sin(x)"})));
+});
+
+test("Japanese instructions are separated from mathematical expressions",()=>{
+ assert.equal(extractMathExpression("2+2を計算して"),"2+2");
+ assert.equal(extractMathExpression("次の式を計算して: 3x+2"),"3x+2");
+ assert.equal(extractMathExpression("x^2を微分して"),"x^2");
+ assert.ok(executeMathText("2+2を計算して").includes("計算結果: 4"));
+ assert.ok(executeMathText("x^2を微分して").includes("記号微分:"));
+ assert.equal(executeMathRequest(JSON.stringify({op:"evaluate",expr:"2+2を計算して"})).value,"4");
+ assert.throws(()=>executeMathText("これを計算して"),/数式|分離/);
+ assert.throws(()=>evaluateExpression("2+2を計算して"),/日本語/);
 });

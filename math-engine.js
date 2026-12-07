@@ -109,6 +109,7 @@ function validateExpression(input,max=LIMIT.expressionLength) {
   const source=normalizeText(input);
   if(!source)error('数式が空です');
   if(source.length>max)error('数式が長すぎます（最大 '+max+' 文字）');
+  if(/[\u3040-\u30ff\u3400-\u9fff]/.test(source))error('数式に日本語の指示が混ざっています。計算する式だけを入力してください。');
   if(/[;]|=>|:=/.test(source) || source.includes(String.fromCharCode(96))) {
     error('複数文・代入・スクリプト構文は利用できません。数式だけを入力してください。');
   }
@@ -310,6 +311,22 @@ function sumExpression(expression,variable,from,to,step=1) {
   }
   return {value:sum,terms};
 }
+export function extractMathExpression(input) {
+  let source=String(input??'').trim();
+  if(!/[\u3040-\u30ff\u3400-\u9fff]/.test(source))return source;
+  source=source.replace(/^(?:この|次の|以下の)?(?:方程式|数式|計算式|式)(?:について|は|を)?\s*/,'');
+  source=source.replace(/^(?:では|これを)?(?:計算|評価|求め|解き|微分|積分|因数分解|展開|簡単化|整理)(?:して|してください|せよ|する)?[：:,、\s]*/,'');
+  source=source.replace(/(?:の解)?(?:を)?(?:計算|評価|求め|解い|微分|積分|因数分解|展開|簡単化|整理)(?:して|してください|せよ|する)?[。！!？?]*$/,'');
+  source=source.replace(/(?:の値|の答え|の結果|を求める|を計算する)[。！!？?]*$/,'').trim();
+  if(/[\u3040-\u30ff\u3400-\u9fff]/.test(source)){
+    const candidates=source.match(/[0-9A-Za-zπτ∞√∫∑+\-*\/^().,%!<>=\[\],\s\\{}]+/g)||[];
+    const usable=candidates.map(value=>value.trim()).filter(value=>value.length>0&&(/[0-9]/.test(value)||/[+\-*/^=()]/.test(value)||/^(?:pi|tau|e|sin|cos|tan|sqrt)\b/i.test(value)));
+    if(usable.length)source=usable.sort((a,b)=>b.length-a.length)[0];
+  }
+  if(/[\u3040-\u30ff\u3400-\u9fff]/.test(source)||!source.trim())error('日本語の指示と数式を分離できませんでした。数式だけを入力するか、式を明示してください。');
+  return source.trim();
+}
+
 function splitArgs(source) {
   const parts=[];let depth=0,start=0;
   for(let i=0;i<source.length;i+=1){
@@ -321,11 +338,20 @@ function splitArgs(source) {
 }
 function freeFormRequest(input) {
   const original=String(input??'').trim();
-  const latexDerivative=original.match(/^\\frac\s*\{\s*d\s*\}\s*\{\s*d([a-z][a-z0-9_]*)\s*\}\s*(.+)$/i);
+  const operation=/微分|導関数/.test(original)?'differentiate_symbolic':
+    (/積分|原始関数/.test(original)?'integrate_symbolic':
+    (/因数分解/.test(original)?'factor':
+    (/展開/.test(original)?'expand':
+    (/簡単化|整理/.test(original)?'simplify':
+    (/(?:方程式|連立).*(?:解いて|解を求め)|(?:解いて|解を求めて)/.test(original)?'solve':null)))));
+  const candidate=extractMathExpression(original);
+  const latexDerivative=candidate.match(/^\\frac\s*\{\s*d\s*\}\s*\{\s*d([a-z][a-z0-9_]*)\s*\}\s*(.+)$/i);
   if(latexDerivative)return {op:'differentiate_symbolic',expr:translateLatex(latexDerivative[2]),variable:latexDerivative[1]};
-  const latexIntegral=original.replace(/\\,/g,' ').match(/^\\int\s*_?\{?([+-]?(?:\d+(?:\.\d*)?|\.\d+))\}?\s*\^?\{?([+-]?(?:\d+(?:\.\d*)?|\.\d+))\}?\s*(.+?)\s*d([a-z][a-z0-9_]*)$/i);
+  const latexIntegral=candidate.replace(/\\,/g,' ').match(/^\\int\s*_?\{?([+-]?(?:\d+(?:\.\d*)?|\.\d+))\}?\s*\^?\{?([+-]?(?:\d+(?:\.\d*)?|\.\d+))\}?\s*(.+?)\s*d([a-z][a-z0-9_]*)$/i);
   if(latexIntegral)return {op:'integrate_numeric',expr:translateLatex(latexIntegral[3]),variable:latexIntegral[4],lower:Number(latexIntegral[1]),upper:Number(latexIntegral[2])};
-  const source=translateLatex(original);
+  const source=translateLatex(candidate);
+  if(operation==='differentiate_symbolic'||operation==='integrate_symbolic')return {op:operation,expr:source,variable:'x'};
+  if(operation)return {op:operation,expr:source,variable:'x'};
   const definite=source.match(/^(?:int|integrate|∫)_?([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s+(.+?)\s*d([a-z][a-z0-9_]*)$/i);
   if(definite)return {op:'integrate_numeric',expr:definite[3],variable:definite[4],lower:Number(definite[1]),upper:Number(definite[2])};
   const d=source.match(/^d(?:\^(\d+))?\/d([a-z][a-z0-9_]*)\^?(\d+)?\s*(?:\((.*)\)|(.*))$/i);
@@ -383,7 +409,8 @@ export function executeMathRequest(input) {
   for(const key of Object.keys(request)){
     if(!allowed.includes(key))error(op+'では'+key+'を指定できません');
   }
-  const expr=request.expr??request.expression;
+  const rawExpr=request.expr??request.expression;
+  const expr=typeof rawExpr==='string'?extractMathExpression(rawExpr):rawExpr;
   if(op==='evaluate'||op==='eval'){
     if(typeof expr!=='string')error('evaluateにはexprが必要です');
     const mode=['decimal','exact','high_precision'].includes(request.mode)?request.mode:'decimal';
@@ -434,7 +461,7 @@ export function evaluateExpression(expression,options={}) {
   return textValue(value);
 }
 export const NimMathEngineAPI=Object.freeze({
-  executeMathRequest,executeText:executeMathText,evaluateExpression,
+  executeMathRequest,executeText:executeMathText,evaluateExpression,extractMathExpression,
   compileExpression,integrateNumeric,solveExpression:solveEquation
 });
 if(typeof globalThis!=='undefined')globalThis.NimMathEngine=NimMathEngineAPI;

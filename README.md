@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v2.0.2`**.
+**Current app version: `v2.0.1`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -116,25 +116,27 @@ PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテ�
 - KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。
 
 
-## Nemotron Auto（v2.0.2）
+## Nemotron Auto（v2.1.0）
 
-Nemotron Autoは、Omni、Super VL、Ultraの必須3モデルがNVIDIA NIMの実際の `/v1/models` 一覧に存在するときに利用できます。Lightningは司令塔・高速回答用の優先モデル、Boltは任意の予備モデルです。Lightningがない場合はSuper VLが司令塔を代行します。
+Nemotron Autoは、Omni・Super VL・Ultraの必須3モデルがNVIDIA NIMの `/v1/models` に存在するときに利用できます。Lightningは高速回答・司令塔の優先モデル、Boltは任意の予備モデルです。Lightningがない場合はSuper VLが司令塔を代行します。
 
 | 役割 | NIMモデルID |
 |---|---|
-| 優先司令塔・高速回答（任意） | `nvidia/nemotron-3.5-lightning-30b-a3b` |
+| 高速回答・優先司令塔 | `nvidia/nemotron-3.5-lightning-30b-a3b` |
 | 任意の予備モデル | `nvidia/nemotron-3.5-bolt-e4b` |
 | マルチモーダル一次解析 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` |
 | 高精細ビジョン | `nvidia/nemotron-3.5-super-vl-120b-a12b` |
 | 最終統合 | `nvidia/nemotron-3-ultra-550b-a55b` |
 
 - 画像付きの依頼ではSuper VLで一次解析します。低信頼度・判読上の問題・複数画像などのときだけ、Super VLで最大2回追加確認します。音声・動画はOmniで処理します。画像カルテはテキストとして通常フローへ引き継ぎます。
-- 画像専用フェーズは最大3ステップ、音声・動画はOmniの1ステップ、通常の推論フェーズは別枠で最大5ステップです。画像・音声・動画が重なる場合は最大9ステップとなります。
+- 画像専用フェーズは最大3ステップ、通常の推論フェーズは別枠で最大5ステップです。画像がなければ従来どおり最大5ステップ。画像がある場合は最大8ステップとなります。
 - 画像の読み取りに不確実性が残る場合は未確定箇所を履歴へ明示し、最終回答で推測による補完を避けます。
-- タスク分類に応じて、軽い一問一答はLightning（思考オフ）、中程度の説明・分析・数学・コード処理はSuper VL、複雑な証明・複数条件・詳細設計はUltraを標準担当にします。Boltは任意モデルとして残しますが、通常ルートには使用しません。
-- Lightningが利用できない場合はSuper VLを司令塔として使います。Lightningの最終回答が失敗すればSuper VL、Super VLが失敗すればUltraへ切り替えます。Boltは標準経路から外し、任意の予備モデルとしてのみ扱います。
-- 普通の質問はタスク分類から最終モデルへ直接送信し、不要なLightning呼び出しを省略します。計算・時刻・URL取得・コード実行などツール利用が必要そうな依頼だけLightningがJSONで次のアクションを選択します。ツール重複実行を禁止し、1回答あたり最大3回に制限します。最終回答だけストリーミングします。
-- 思考量はモデル別の公式パラメータに合わせます。Lightningは `chat_template_kwargs.enable_thinking` と `reasoning_budget`、Omniはthinking toggle、Super VLとUltraはそれぞれの公式 `reasoning_effort` enumを使用します。回答が `finish_reason=length` で途中終了した場合は、許容上限内で一度だけ最大トークン数を増やして再試行し、それでも途中終了なら別モデルへフォールバックします。
+- タスク分類に応じて、軽い一問一答はLightning（思考オフ）、中程度の説明・分析・数学・コード処理はSuper VL、複雑な証明・複数条件・長文・詳細設計はUltraを標準担当にします。通常の質問では不要な司令塔呼び出しを省略し、計算・時刻・URL取得・コード実行などツール利用が必要な場合だけLightningを司令塔として呼び出します。
+- Lightningが使えない場合はSuper VLが司令塔を代行します。Boltは任意扱いで、なくてもAutoを利用できます。ツール要求は重複実行を防ぎ、最大3回に制限します。
+- Lightning（利用不可時はSuper VL）がJSONでツール利用など次のアクションを選択します。通常の文章タスクは分類結果から担当モデルへ直接送信し、無駄なモデル往復を減らします。最終回答だけストリーミングします。
+- Ultraの最終回答は高思考・大きめの出力枠から開始し、`finish_reason=length` または空回答の場合はUltraの思考量を下げて再試行し、それでも失敗したらSuper VLへ引き継ぎます。SSEの終了理由も記録します。会話履歴には長さ制限を設け、長文で入力枠を使い切らないようにします。
+- 数式ツールでは日本語の依頼文と数式を分離し、`expr`には式だけを渡します。日本語が残る入力は誤って計算せず、式を特定できないエラーとして返します。
+- 思考量はモデル別の公式パラメータに合わせます。Lightningは `chat_template_kwargs.enable_thinking` と `reasoning_budget`、Bolt/Omniはthinking toggle、Super VLとUltraはそれぞれの公式 `reasoning_effort` enumを使用します。
 - 画像はSuper VL、音声・動画はOmniにだけ渡します。解析完了後は元のマルチモーダルpayloadを再送せず、解析結果のテキストを通常担当モデルへ引き継ぎます。
 - `tool:calc` はMath.js 15.3.0とNerdamer 2.1.0を組み合わせた計算エンジンです。重いライブラリはメインスレッドへ読み込まず、Web Worker内でのみ初期化して画面描画と計算を分離します。Math.jsは式パーサー、標準数学関数、複素数、分数、BigNumber、行列、配列、単位換算、統計計算を担当し、Nerdamerは記号簡約・展開・因数分解・微分・積分・方程式・連立方程式・極限を担当します。
 - 数値積分は適応型Gauss–Kronrod 7/15法。推定誤差・関数評価回数・分割区間数を返します。数値微分は5点中心差分とRichardson外挿を使用します。
@@ -144,5 +146,5 @@ Nemotron Autoは、Omni、Super VL、Ultraの必須3モデルがNVIDIA NIMの実
 - `tool:time` はブラウザ日時、`tool:fetch_url` はCORSを許可するHTTPSページだけを読み込みます。汎用CORSプロキシは使いません。
 - `tool:js_eval` はネットワーク・DOM・ストレージAPIを制限したiframe/Worker環境で短時間だけ実行します。ただし、完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
 - ローカル音声・動画は小さいファイルをdata URLとしてOmniへ渡しますが、Hosted APIでの受け付け可否はモデル・エンドポイントによって異なるため未保証です。HTTPSメディアURLも利用できます。
-- すべてのモデルの回答に「実行過程・判断ログ」を表示します。使用モデル、思考量、処理の進行、ツール結果、フォールバック理由を確認できます。APIが返した推論サマリーは別枠で表示します。非公開の内部思考の逐語的な内容は取得・表示しません。
+- Autoと通常チャットの両方に処理過程・判断ログを表示します。使用モデル、思考量、処理段階、フォールバック理由、ツール結果を確認できます。非公開の内部思考の逐語的な内容は取得・表示しません。
 - Autoは複数モデルを複数回呼び出すため、通常の単一モデルチャットより応答時間とAPI利用量が増える場合があります。
