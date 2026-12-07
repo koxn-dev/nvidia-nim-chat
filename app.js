@@ -1,6 +1,8 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const UI_ICONS={trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>',copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',retry:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 1-2.3-5.7L20 9"/></svg>'};
+const NEMOTRON_AUTO_ID=globalThis.NimNemotronAuto.AUTO_ID;
+const NEMOTRON_IDS=globalThis.NimNemotronAuto.IDS;
 const STORE = 'nim-studio.v3';
 const OLD = 'nim-studio.v2';
 
@@ -118,6 +120,9 @@ function recordModelCheck(id,status) {
 function availableModels() {
   return state.models.filter((model)=>modelCheck(model.id)==='available');
 }
+function nemotronAutoAvailability() {
+  return NimNemotronAuto.stackAvailability(state.models);
+}
 function renderModelTestOptions() {
   const select=$('#modelTestSelect'),button=$('#modelTestButton');
   if(!select||!button)return;
@@ -149,38 +154,53 @@ function renderModelTestOptions() {
 function renderModelOptions(preferredSelection) {
   const previous=preferredSelection||el.model.value;
   const selectable=availableModels();
+  const autoReady=nemotronAutoAvailability().available;
   el.model.replaceChildren();
+  if(autoReady){
+    const autoGroup=document.createElement('optgroup');
+    autoGroup.label='Nemotron Multi-Agent';
+    const autoOption=document.createElement('option');
+    autoOption.value=NEMOTRON_AUTO_ID;
+    autoOption.className='auto-model-option';
+    autoOption.textContent='Nemotron Auto · 5モデル連携';
+    autoOption.title='Lightning司令塔がタスクを判断し、Bolt / Omni / Super VL / Ultraとローカルツールを連携します。';
+    autoGroup.append(autoOption);el.model.append(autoGroup);
+  }
   if(selectable.length){
-    const group=document.createElement('optgroup');
-    group.label='使用可能 · 動作確認済み';
+    const group=document.createElement('optgroup');group.label='使用可能 · 動作確認済み';
     selectable.forEach((model)=>{
       const option=document.createElement('option');
       const info=globalThis.NimModelCatalog?.get(model.id);
-      option.value=model.id;
-      option.textContent=info?info.selectLabel:model.id;
-      option.title=info?info.description+'\\nAPI ID: '+model.id:model.id;
-      group.append(option);
+      option.value=model.id;option.textContent=info?info.selectLabel:model.id;
+      option.title=info?info.description+'\\nAPI ID: '+model.id:model.id;group.append(option);
     });
     el.model.append(group);
-  }else{
-    const option=document.createElement('option');
-    option.value='';
-    option.textContent='使用可能なモデルがありません';
-    el.model.append(option);
   }
-  const selected=selectable.some((model)=>model.id===previous)?previous:(selectable[0]&&selectable[0].id)||'';
-  el.model.value=selected;
-  el.model.disabled=!selectable.length;
-  return selected;
+  if(!autoReady&&!selectable.length){
+    const option=document.createElement('option');option.value='';option.textContent='使用可能なモデルがありません';el.model.append(option);
+  }
+  const selected=previous===NEMOTRON_AUTO_ID&&autoReady?NEMOTRON_AUTO_ID:
+    (selectable.some((model)=>model.id===previous)?previous:(autoReady?NEMOTRON_AUTO_ID:(selectable[0]&&selectable[0].id)||''));
+  el.model.value=selected;el.model.disabled=!selected;return selected;
 }
-function selectedModel() { return state.models.find((m)=>m.id===el.model.value)||null; }
+function selectedModel() {
+  if(el.model.value===NEMOTRON_AUTO_ID)return null;
+  return state.models.find((m)=>m.id===el.model.value)||null;
+}
 function updateModelTooltip() {
-  const model=selectedModel();
-  const info=model&&globalThis.NimModelCatalog?.get(model.id);
+  if(el.model.value===NEMOTRON_AUTO_ID){
+    el.model.title='Nemotron Auto: Lightning / Bolt / Omni / Super VL / Ultraを連携';
+    return;
+  }
+  const model=selectedModel(),info=model&&globalThis.NimModelCatalog?.get(model.id);
   el.model.title=model?(info?info.displayName+'\\n'+info.description+'\\nAPI ID: '+model.id:model.id):'';
 }
 function updateCaps() {
   updateModelTooltip();
+  if(el.model.value===NEMOTRON_AUTO_ID){
+    el.compat.textContent='Nemotron Autoが各モデルの公式API仕様に合わせて思考量を動的に設定します。';
+    return;
+  }
   const model=selectedModel(),caps=capsFor(model),details=model?NimModelAdapter.describe(modelProfile(model.id)):[];
   const base=caps?'モデル一覧の対応情報を反映済み。':'初回のAPI応答からモデル固有の制約を学習します。';
   const learned=details.length?' 学習済み制約: '+details.join(' / ')+'.':'';
@@ -205,7 +225,7 @@ function renderHistory() {
     open.textContent=chat.title||'新しいチャット';open.title=open.textContent;
     open.addEventListener('click',()=>{
       if(state.busy)return;state.active=index;
-      if(chat.model&&modelCheck(chat.model)==='available')el.model.value=chat.model;
+      if(chat.model&&(chat.model===NEMOTRON_AUTO_ID?nemotronAutoAvailability().available:modelCheck(chat.model)==='available'))el.model.value=chat.model;
       updateCaps();renderHistory();renderChat();el.shell.classList.remove('sidebar-open');
     });
     const del=document.createElement('button');del.type='button';del.className='history-delete';del.innerHTML=UI_ICONS.trash;del.title='削除';del.setAttribute('aria-label','会話を削除');
@@ -331,6 +351,19 @@ function typesetMath(element) {
     const summary=document.createElement('summary');summary.textContent='推論サマリー（API提供）';
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
+  if(Array.isArray(message.orchestrationLogs)&&message.orchestrationLogs.length){
+    const details=document.createElement('details');details.className='orchestration-log';
+    details.open=!!message.orchestrationLogsOpen;
+    const summary=document.createElement('summary');summary.textContent='Nemotron Auto · 実行ログ ('+message.orchestrationLogs.length+')';
+    const entries=document.createElement('div');entries.className='orchestration-entries';
+    message.orchestrationLogs.forEach((entry)=>{
+      const line=document.createElement('div');line.className='orchestration-entry';
+      const label=document.createElement('strong');label.textContent=(entry.step?'Step '+entry.step+' · ':'')+(entry.model||'System')+(entry.effort?' · '+entry.effort:'');
+      const text=document.createElement('span');text.textContent=entry.summary||'処理を進めています。';
+      line.append(label,text);entries.append(line);
+    });
+    details.append(summary,entries);row.append(details);
+  }
   const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
   if (message.role !== 'assistant' || message.done) typesetMath(body);
   row.append(body);
@@ -367,16 +400,20 @@ function typesetMath(element) {
 }
 function renderComposerControls(chat=activeChat()) {
   const modelId=chat?.model||el.model.value||'';
-  const profile=globalThis.NimReasoning.get(modelId);
-  const select=el.reasoning;
+  const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
+  if(modelId===NEMOTRON_AUTO_ID){
+    select.replaceChildren(new Option('自動調整','default'));select.value='default';select.disabled=true;
+    $('#reasoningHint').textContent='各タスクの思考量をNemotron Autoが自動調整';
+    el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
+    return;
+  }
   const fallback=state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default';
   const previous=chat&&Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:fallback;
   select.replaceChildren(new Option('モデル既定','default'));
   profile.options.forEach((option)=>select.add(new Option(option.label,option.value)));
   const value=profile.options.some((option)=>option.value===previous)?previous:'default';
   if(chat&&previous!==value)chat.reasoningEffort=value;
-  select.value=value;
-  select.disabled=!modelId;
+  select.value=value;select.disabled=!modelId;
   $('#reasoningHint').textContent=profile.hint;
   el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
 }
@@ -480,14 +517,8 @@ function buildBody(chat) {
   }
   const extra=JSON.parse(state.prefs.extraJson||'{}');
   Object.keys(extra).forEach((key)=>{if(Object.prototype.hasOwnProperty.call(body,key))throw new Error('追加JSONで標準キー '+key+' を上書きできません');body[key]=extra[key];});
-  const reasoningProfile=NimReasoning.get(body.model);
   const effortValue=Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:(state.ui.defaultReasoningEffort||'default');
-  const reasoningOption=reasoningProfile.options.find((option)=>option.value===effortValue);
-  if(reasoningOption){
-    if(reasoningProfile.mode==='effort')body.reasoning_effort=reasoningOption.value;
-    else if(reasoningProfile.mode==='budget')body.reasoning_budget=reasoningOption.budget;
-    else if(reasoningProfile.mode==='toggle')body.chat_template_kwargs=Object.assign({},body.chat_template_kwargs||{},{enable_thinking:reasoningOption.enabled});
-  }
+  NimReasoning.apply(body,body.model,effortValue);
   state.warnings=[];
   const caps=capsFor(state.models.find((model)=>model.id===body.model)||selectedModel());
   if(caps){
@@ -512,7 +543,7 @@ function apiError(raw,status) {
   return 'HTTP '+status+': '+String(message).slice(0,700);
 }
 async function requestCompletion(body,signal) {
-  const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','reasoning_budget','parallel_tool_calls'];
+  const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','reasoning_budget','chat_template_kwargs','parallel_tool_calls'];
   const headers={Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'};
   const references=NimNvcf.getAssetReferences(body.messages||[]);
   if(references){
@@ -601,7 +632,198 @@ function addAssistant(chat) {
   try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
   return message;
 }
+
+function appendOrchestrationLog(message,step,model,effort,summary){
+  message.orchestrationLogs=Array.isArray(message.orchestrationLogs)?message.orchestrationLogs:[];
+  message.orchestrationLogs.push({step,model,effort,summary:String(summary||'処理を進めています。').slice(0,500)});
+  if(message.orchestrationLogs.length>30)message.orchestrationLogs.shift();
+  updateMessage(message);
+}
+function autoModelLabel(key){
+  return ({lightning:'Lightning 30B',bolt:'Bolt E4B',omni:'Omni 30B',vl:'Super VL 120B',ultra:'Ultra 550B'})[key]||String(key||'System');
+}
+function autoApplyEffort(body,key,effort){
+  const value=String(effort||'off');
+  if(key==='lightning'){
+    const budget={low:1024,medium:4096,high:8192}[value]||0;
+    body.chat_template_kwargs=Object.assign({},body.chat_template_kwargs||{},{enable_thinking:budget>0});
+    if(budget){body.reasoning_budget=budget;body.max_tokens=Math.max(body.max_tokens||0,budget+512);}
+  }else if(key==='bolt'||key==='omni'){
+    body.chat_template_kwargs=Object.assign({},body.chat_template_kwargs||{},{enable_thinking:value!=='off'});
+  }else if(key==='vl'){
+    body.reasoning_effort=value==='off'?'none':(value==='high'?'high':'low');
+  }else if(key==='ultra'){
+    body.reasoning_effort=value==='off'?'none':(value==='high'?'high':'medium');
+  }
+  return body;
+}
+function autoPriorContext(chat){
+  return chat.messages.slice(0,-2).filter(item=>item&&['user','assistant','tool'].includes(item.role)).slice(-10).map(item=>{
+    const label=item.role==='user'?'ユーザー':(item.role==='tool'?'ツール結果':'以前の回答');
+    const content=textOf(item.content);
+    return content?'['+label+']\n'+content.slice(0,3500):'';
+  }).filter(Boolean).join('\n\n').slice(-16000);
+}
+function autoMediaParts(message){
+  return Array.isArray(message&&message.content)?message.content.filter(part=>part&&['image_url','audio_url','video_url'].includes(part.type)):[];
+}
+async function prepareAutoMedia(message,parts){
+  const prepared=[],usedAttachments=new Set();
+  for(const part of parts){
+    let next=part;
+    const mediaType=part.type==='image_url'?'image':(part.type==='audio_url'?'audio':'video');
+    const media=part[part.type];
+    const url=media&&media.url;
+    if(mediaType==='image'&&typeof url==='string'&&url.includes(';asset_id,')){
+      const attachment=(message.attachments||[]).find(item=>item.kind==='image'&&item.blobId&&!usedAttachments.has(item.blobId));
+      if(!attachment)throw new Error('NVIDIA Asset画像の元ファイルをこのブラウザから取得できません。元画像を再添付してください。');
+      usedAttachments.add(attachment.blobId);
+      const blob=await NimFileLab.get(attachment.blobId);
+      if(!blob)throw new Error('画像の元ファイルがIndexedDBにありません。元画像を再添付してください。');
+      next={type:'image_url',image_url:{url:await compressImage(blob,480*1024)}};
+    }else if(mediaType==='image'&&typeof url==='string'&&url.startsWith('data:')&&url.length>900000){
+      const blob=await (await fetch(url)).blob();
+      next={type:'image_url',image_url:{url:await compressImage(blob,480*1024)}};
+    }
+    prepared.push(next);
+  }
+  return prepared;
+}
+async function callNemotronAgent(key,messages,effort,options={}){
+  const body={model:NEMOTRON_IDS[key],messages,stream:!!options.stream,max_tokens:options.maxTokens||1800,temperature:options.temperature===undefined?0.15:options.temperature};
+  autoApplyEffort(body,key,effort);
+  const response=await requestCompletion(body,state.controller.signal);
+  if(options.stream){
+    if((response.headers.get('content-type')||'').includes('text/event-stream'))await readSSE(response,options.message);
+    else applyJSON(options.message,await response.json());
+    return {text:textOf(options.message.content),usage:options.message.usage||null};
+  }
+  const temporary={role:'assistant',content:'',reasoningSummary:'',internalReasoning:'',tool_calls:[],toolResults:{},done:true};
+  if((response.headers.get('content-type')||'').includes('text/event-stream'))await readSSE(response,temporary);
+  else applyJSON(temporary,await response.json());
+  return {text:textOf(temporary.content),usage:temporary.usage||null};
+}
+function buildAutoRouterInput(userPrompt,history,step,maxSteps,mediaKinds){
+  return [
+    '現在のステップ: '+step+' / '+maxSteps,
+    '添付メディア種別: '+(mediaKinds.length?mediaKinds.join(', '):'なし'),
+    'ユーザーの依頼:',
+    userPrompt||'（文章なし。添付メディアの解析を依頼）',
+    history?'これまでの処理履歴:\n'+history:'処理履歴はまだありません。',
+    '今回の呼び出しで実行する次の1アクションだけを選んでください。JSON以外の文章は出力しないでください。'
+  ].join('\n\n');
+}
+async function runNemotronAuto(chat,message){
+  const availability=nemotronAutoAvailability();
+  if(!availability.available){message.done=true;message.error='Nemotron Autoには5つのNemotronモデルすべてが必要です。不足: '+availability.missing.join(', ');updateMessage(message);return;}
+  const start=performance.now();
+  state.busy=true;state.controller=new AbortController();
+  message.model='Nemotron Auto';message.content='';message.orchestrationLogs=[];message.reasoningSummary='';message.internalReasoning='';
+  el.send.textContent='■';el.send.title='生成を停止';
+  try{
+    const userMessage=[...chat.messages].reverse().find(item=>item&&item.role==='user');
+    if(!userMessage)throw new Error('処理対象のユーザーメッセージが見つかりません');
+    const userPrompt=textOf(userMessage.content);
+    const rawMedia=autoMediaParts(userMessage);
+    const mediaKinds=Array.from(new Set(rawMedia.map(part=>part.type==='image_url'?'image':(part.type==='audio_url'?'audio':'video'))));
+    const mediaParts=await prepareAutoMedia(userMessage,rawMedia);
+    const contextHistory=[],previous=autoPriorContext(chat);
+    if(previous)contextHistory.push(previous);
+    if(mediaParts.length)contextHistory.push('[System] '+mediaParts.length+'件のメディア添付があります。OmniまたはSuper VLで解析するまでテキスト専用モデルにメディアpayloadを渡してはいけません。');
+    let mediaAnalyzed=mediaParts.length===0,finalComplete=false;
+
+    for(let step=1;step<=NimNemotronAuto.MAX_STEPS;step++){
+      const routerInput=buildAutoRouterInput(userPrompt,contextHistory.join('\n\n'),step,NimNemotronAuto.MAX_STEPS,mediaKinds);
+      const routerResult=await callNemotronAgent('lightning',[
+        {role:'system',content:NimNemotronAuto.routerSystemPrompt()},
+        {role:'user',content:routerInput}
+      ],step===1?'off':'low',{maxTokens:step===1?1400:2200,temperature:0.1});
+      let decision;
+      try{decision=NimNemotronAuto.parseDecision(routerResult.text);}
+      catch(parseError){
+        appendOrchestrationLog(message,step,'Lightning','off','司令塔のJSONを解析できなかったため、Ultraに引き継ぎます。');
+        contextHistory.push('[Step '+step+' - Lightning JSON parse error]\n'+parseError.message+'\n'+String(routerResult.text||'').slice(0,2000));
+        break;
+      }
+
+      let action=decision.next_action,effort=decision.effort,instruction=decision.instruction;
+      if(!mediaAnalyzed){
+        if(mediaKinds.includes('audio'))action='omni';
+        else if(!['omni','vl'].includes(action))action='omni';
+        if(action==='omni'||action==='vl'){effort=action==='vl'?'medium':'low';instruction=instruction||'添付メディアの内容を客観的に解析してください。';}
+      }
+      if(step===NimNemotronAuto.MAX_STEPS&&action!=='ultra'&&!(action==='bolt'&&decision.is_final)){
+        appendOrchestrationLog(message,step,'Lightning',effort,'検証ステップの上限に達しました。Ultraに統合を引き継ぎます。');
+        contextHistory.push('[Step '+step+' - router]\n'+decision.thought+'\n最大ステップ到達');
+        break;
+      }
+      appendOrchestrationLog(message,step,'Lightning',step===1?'off':'low',decision.thought);
+      if(action==='ultra'||(decision.is_final&&action==='bolt')){
+        appendOrchestrationLog(message,step,autoModelLabel(action),effort,'最終回答を生成します。');
+        const finalInstruction=instruction||'これまでの調査・検証・ツール結果を統合し、ユーザーの依頼に日本語で明確に回答してください。確認できた事実と不確実な点を区別し、内部思考の逐語的な説明は出力しないでください。';
+        const finalMessages=[
+          {role:'system',content:'あなたはNemotron Autoの最終回答担当です。ユーザー依頼、過去の会話、各エージェントの結果およびツール結果を統合して、正確で読みやすい日本語の最終回答を作成してください。根拠がない内容は推測として明示し、中間出力を無条件で正しいとみなさないでください。内部思考の逐語的な説明は出力しないでください。'},
+          {role:'user',content:'ユーザーの依頼:\n'+(userPrompt||'添付メディアの解析')+'\n\n処理履歴:\n'+contextHistory.join('\n\n')+'\n\n最終回答への指示:\n'+finalInstruction}
+        ];
+        await callNemotronAgent(action,finalMessages,effort,{stream:true,maxTokens:action==='ultra'?(effort==='high'?12288:8192):2048,temperature:0.2,message});
+        finalComplete=true;break;
+      }
+      if(action.startsWith('tool:')){
+        try{
+          const toolResult=await NimOrchestratorTools.execute(action,instruction);
+          contextHistory.push('[Step '+step+' - '+action+' 実行結果]\n'+String(toolResult).slice(0,12000));
+          appendOrchestrationLog(message,step,action.replace('tool:','tool.'),'','ローカルツールを実行し、結果を履歴に追加しました。');
+        }catch(toolError){
+          if(toolError.name==='AbortError')throw toolError;
+          contextHistory.push('[Step '+step+' - '+action+' エラー]\n'+toolError.message);
+          appendOrchestrationLog(message,step,action.replace('tool:','tool.'),'','ツールの実行に失敗: '+toolError.message);
+        }
+        continue;
+      }
+      const agentMessages=[{role:'system',content:'あなたはNemotron Autoの中間処理エージェントです。instructionに指定された作業を実行し、確認した結果・手順・不確実な点を簡潔に返してください。後続エージェントに引き継ぐ資料を作成し、内部思考の逐語的な説明は出力しないでください。'}];
+      const contextText='ユーザーの依頼:\n'+(userPrompt||'添付メディアの解析')+'\n\nこれまでの処理履歴:\n'+contextHistory.join('\n\n')+'\n\n今回の指示:\n'+(instruction||'この依頼に必要な確認を行ってください。');
+      if((agentKeyIsVision(action))&&!mediaAnalyzed){
+        agentMessages.push({role:'user',content:[{type:'text',text:contextText+'\n\n'+NimNemotronAuto.mediaPrompt()},...mediaParts]});
+      }else{
+        agentMessages.push({role:'user',content:contextText});
+      }
+      try{
+        const result=await callNemotronAgent(action,agentMessages,effort,{stream:false,maxTokens:action==='lightning'?3600:6000,temperature:0.2});
+        contextHistory.push('[Step '+step+' - '+autoModelLabel(action)+' (effort: '+effort+') の出力]\n'+String(result.text||'（テキスト出力なし）').slice(0,12000));
+        if((action==='omni'||action==='vl')&&!mediaAnalyzed)mediaAnalyzed=true;
+        appendOrchestrationLog(message,step,autoModelLabel(action),effort,'処理結果を履歴に追加しました。');
+      }catch(agentError){
+        if(agentError.name==='AbortError')throw agentError;
+        contextHistory.push('[Step '+step+' - '+autoModelLabel(action)+' エラー]\n'+agentError.message);
+        appendOrchestrationLog(message,step,autoModelLabel(action),effort,'エラー: '+agentError.message);
+      }
+    }
+
+    if(!finalComplete){
+      appendOrchestrationLog(message,NimNemotronAuto.MAX_STEPS,'Ultra 550B','high','ステップ上限またはルーター異常のため、Ultraが全履歴を統合します。');
+      const fallbackMessages=[
+        {role:'system',content:'あなたはNemotron Autoの最終統合担当です。これまでの履歴を確認し、ユーザーの依頼へ正確に回答してください。矛盾した中間結果は指摘し、不明な点は断定しないでください。内部思考の逐語的な説明は出力しないでください。'},
+        {role:'user',content:'依頼:\n'+(userPrompt||'添付メディアの解析')+'\n\n全処理履歴:\n'+contextHistory.join('\n\n')+'\n\n中間結果を検証・統合し、わかりやすく最終回答してください。'}
+      ];
+      await callNemotronAgent('ultra',fallbackMessages,'high',{stream:true,maxTokens:12288,temperature:0.2,message});
+    }
+    message.done=true;message.elapsed=((performance.now()-start)/1000).toFixed(1);
+    if(!textOf(message.content))message.content='（最終回答が空でした）';
+    updateMessage(message);
+  }catch(error){
+    message.done=true;if(error.name==='AbortError')message.stopped=true;else message.error=error.message;
+    updateMessage(message);
+  }finally{
+    state.busy=false;state.controller=null;renderComposerControls(activeChat());
+    el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
+    el.send.title='送信';el.send.disabled=!state.config.key||!el.model.value;
+    persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
+  }
+}
+function agentKeyIsVision(action){return action==='omni'||action==='vl';}
+
 async function runAssistant(chat,message) {
+  if(chat.model===NEMOTRON_AUTO_ID){await runNemotronAuto(chat,message);return;}
   const selected=availableModels().find((model)=>model.id===el.model.value);
   if(!selected){
     message.done=true;
@@ -667,7 +889,7 @@ async function send() {
   if(state.busy){if(state.controller)state.controller.abort();return;}
   const text=el.prompt.value.trim();if(!text&&!state.draftAttachments.length)return;
   if(!state.config.key){openSettings();return;}
-  if(modelCheck(el.model.value)!=='available'){setStatus('動作確認済みの使用可能モデルを選択してください。');return;}
+  if(el.model.value!==NEMOTRON_AUTO_ID&&modelCheck(el.model.value)!=='available'){setStatus('動作確認済みの使用可能モデルを選択してください。');return;}
   let chat=activeChat();
   if(!chat){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[],reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',explainSummary:state.ui.defaultExplainSummary!==false});state.active=0;chat=activeChat();}
   chat.model=el.model.value;
@@ -702,7 +924,7 @@ function renderDraft() {
   state.draftAttachments.forEach((item,index)=>{
     const chip=document.createElement('div');chip.className='draft-attachment';
     if(item.preview){const image=document.createElement('img');image.src=item.preview;image.alt='';chip.append(image);}
-    else {const kind=document.createElement('b');kind.className='draft-file-kind';kind.textContent=item.kind==='pdf'?'PDF':'FILE';chip.append(kind);}
+    else {const kind=document.createElement('b');kind.className='draft-file-kind';kind.textContent=item.kind==='pdf'?'PDF':(item.kind==='audio'?'AUD':(item.kind==='video'?'VID':'FILE'));chip.append(kind);}
     const text=document.createElement('span');text.textContent=(item.name||item.kind)+' · '+formatBytes(item.size)+(item.analysis==='nvcf-asset'?' · NVIDIAへ送信済み':item.analysis==='stored-only'?' · モデル未送信':item.analysis==='extracted'?' · 解析可能':'');
     const remove=document.createElement('button');remove.type='button';remove.textContent='×';
     remove.addEventListener('click',()=>{state.draftAttachments.splice(index,1);renderDraft();});
@@ -816,6 +1038,16 @@ async function addFiles(files){
          detail='画像をモデルへ送信できませんでした: '+imageError.message;
        }
      }
+   }else if(file.type.startsWith('audio/')||file.type.startsWith('video/')){
+     kind=file.type.startsWith('audio/')?'audio':'video';
+     if(file.size<=1536*1024){
+       part={type:kind+'_url',[kind+'_url']:{url:await blobToDataUrl(file)}};
+       analysis='media-inline';
+       detail='Omni向けメディアを添付しました。対応状況はNIMのモデル・エンドポイント仕様に依存します。';
+     }else{
+       analysis='stored-only';
+       detail='音声・動画の直接添付は1.5 MiB以下に制限しています。小さいファイルかHTTPSメディアURLを使用してください。';
+     }
    }else{
      try{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}
      catch(parseError){kind='file';analysis='stored-only';detail='内容解析に失敗しましたが、元ファイルは保管しました: '+parseError.message;}
@@ -866,11 +1098,13 @@ async function loadModels() {
       'nvidia/nemotron-3.5-bolt-e4b',
       'minimaxai/minimax-m3.1-flash'
     ];
-    const preferred=preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
-    const selected=renderModelOptions(previous&&modelCheck(previous)==='available'?previous:(preferred||''));
+    const autoReady=nemotronAutoAvailability().available;
+    const preferred=autoReady?NEMOTRON_AUTO_ID:preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
+    const previousAvailable=previous===NEMOTRON_AUTO_ID?autoReady:(previous&&modelCheck(previous)==='available');
+    const selected=renderModelOptions(previousAvailable?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
     renderComposerControls(activeChat());updateModelSummary();el.connection.classList.add('ok');
-    enableComposer(!!selected);updateCaps();setStatus(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。',!!selected);
+    enableComposer(!!selected);updateCaps();setStatus(selected===NEMOTRON_AUTO_ID?'Nemotron Autoを利用できます。5モデルを連携して処理します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
 }
