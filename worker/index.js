@@ -5,12 +5,14 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:8000"
 ]);
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+const MAX_ASSET_BYTES = 25 * 1024 * 1024;
+const NVCF_ASSET_API = "https://api.nvcf.nvidia.com/v2/nvcf/assets";
 
 function corsHeaders(origin) {
   const headers = new Headers({
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, NVCF-INPUT-ASSET-REFERENCES",
     "Access-Control-Max-Age": "86400"
   });
   if (ALLOWED_ORIGINS.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
@@ -38,11 +40,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    const routeMethod = path === "/v1/models"
-      ? "GET"
+    const routeKind = path === "/v1/models"
+      ? "models"
       : path === "/v1/chat/completions"
-        ? "POST"
-        : null;
+        ? "chat"
+        : path === "/v1/assets/upload"
+          ? "asset"
+          : null;
+    const routeMethod = routeKind === "models" ? "GET" : routeKind ? "POST" : null;
     const origin = request.headers.get("Origin") || "";
 
     if (!routeMethod) {
@@ -67,7 +72,11 @@ export default {
     }
 
     const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-    const limiter = request.method === "POST" ? env.NIM_CHAT_LIMIT : env.NIM_MODELS_LIMIT;
+    const limiter = routeKind === "models"
+      ? env.NIM_MODELS_LIMIT
+      : routeKind === "asset"
+        ? env.NIM_ASSET_LIMIT
+        : env.NIM_CHAT_LIMIT;
     if (!limiter || typeof limiter.limit !== "function") {
       return jsonResponse({ error: { message: "Rate limiter is not configured." } }, 503, origin);
     }
@@ -89,6 +98,75 @@ export default {
     const authorization = request.headers.get("Authorization") || "";
     if (!/^Bearer\s+\S+$/i.test(authorization)) {
       return jsonResponse({ error: { message: "A Bearer NVIDIA API key is required." } }, 401, origin);
+    }
+
+    if (routeKind === "asset") {
+      const contentType = (request.headers.get("Content-Type") || "").toLowerCase().split(";")[0].trim();
+      const contentLength = Number(request.headers.get("Content-Length") || 0);
+      if (!["image/png", "image/jpeg"].includes(contentType)) {
+        return jsonResponse({ error: { message: "NVCFの直接アップロードはPNGまたはJPEG画像に対応しています。" } }, 415, origin);
+      }
+      if (!Number.isFinite(contentLength) || contentLength <= 0 || contentLength > MAX_ASSET_BYTES) {
+        return jsonResponse({ error: { message: "画像ファイルは25 MiB以下にしてください。" } }, 413, origin);
+      }
+      if (!request.body) {
+        return jsonResponse({ error: { message: "アップロードする画像データがありません。" } }, 400, origin);
+      }
+
+      const description = "NIM Studio image attachment";
+      try {
+        const assetResponse = await fetch(NVCF_ASSET_API, {
+          method: "POST",
+          headers: {
+            Authorization: authorization,
+            Accept: "application/json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ contentType, description })
+        });
+        if (!assetResponse.ok) {
+          const status = assetResponse.status === 401 || assetResponse.status === 403 ? assetResponse.status : 502;
+          return jsonResponse({
+            error: {
+              message: "NVIDIA Asset APIでアップロード準備に失敗しました (HTTP " +
+                assetResponse.status + ")。APIキーに invoke_function 権限があるか確認してください。"
+            }
+          }, status, origin);
+        }
+
+        const asset = await assetResponse.json();
+        const assetId = asset.assetId || asset.asset_id || asset.id;
+        const uploadUrl = asset.uploadUrl || asset.upload_url;
+        if (typeof assetId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assetId) ||
+            typeof uploadUrl !== "string") {
+          return jsonResponse({ error: { message: "NVIDIA Asset APIから必要なアップロード情報を取得できませんでした。" } }, 502, origin);
+        }
+
+        const signedUrl = new URL(uploadUrl);
+        if (signedUrl.protocol !== "https:" ||
+            !(signedUrl.hostname === "amazonaws.com" || signedUrl.hostname.endsWith(".amazonaws.com"))) {
+          return jsonResponse({ error: { message: "NVIDIA Asset APIが返したアップロード先を検証できませんでした。" } }, 502, origin);
+        }
+
+        const uploadResponse = await fetch(signedUrl.toString(), {
+          method: "PUT",
+          headers: {
+            "Content-Type": contentType,
+            "x-amz-meta-nvcf-asset-description": description
+          },
+          body: request.body
+        });
+        if (!uploadResponse.ok) {
+          return jsonResponse({ error: { message: "NVIDIAの一時アップロード先への転送に失敗しました (HTTP " + uploadResponse.status + ")。" } }, 502, origin);
+        }
+
+        return jsonResponse({ assetId, contentType, uploaded: true }, 201, origin);
+      } catch {
+        return jsonResponse({
+          error: { message: "NVCFへの画像アップロード中に通信エラーが発生しました。" }
+        }, 502, origin);
+      }
     }
 
     let requestBody;

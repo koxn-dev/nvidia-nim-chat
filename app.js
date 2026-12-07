@@ -227,7 +227,13 @@ function renderMedia(container,content) {
     if(part.type==='image_url'){url=part.image_url&&part.image_url.url;kind='image';}
     else if(part.type==='video_url'){url=part.video_url&&part.video_url.url;kind='video';}
     else if(part.type==='audio_url'){url=part.audio_url&&part.audio_url.url;kind='audio';}
-    if(kind==='image'&&url){const image=document.createElement('img');image.src=url;image.alt='添付画像';image.loading='lazy';wrap.append(image);}
+    if(kind==='image'&&url){
+      if(/;asset_id,/.test(url)){
+        const asset=document.createElement('span');asset.className='media-asset-label';asset.textContent='画像 · NVIDIA Asset';wrap.append(asset);
+      }else{
+        const image=document.createElement('img');image.src=url;image.alt='添付画像';image.loading='lazy';wrap.append(image);
+      }
+    }
     else if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=kind==='video'?'動画を開く ↗':'音声を開く ↗';wrap.append(link);}
   });
   if(wrap.childNodes.length)container.append(wrap);
@@ -458,9 +464,24 @@ function apiError(raw,status) {
 }
 async function requestCompletion(body,signal) {
   const optional=['stream_options','temperature','top_p','max_tokens','max_completion_tokens','frequency_penalty','presence_penalty','seed','stop','n','logprobs','top_logprobs','reasoning_effort','reasoning_budget','parallel_tool_calls'];
+  const headers={Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'};
+  const assetIds=new Set();
+  (body.messages||[]).forEach((message)=>{
+    const contents=Array.isArray(message.content)?message.content:[];
+    contents.forEach((part)=>{
+      const url=part&&part.type==='image_url'&&part.image_url&&part.image_url.url;
+      const match=typeof url==='string'&&url.match(/^data:image\/(?:png|jpeg);asset_id,([0-9a-f-]{36})$/i);
+      if(match)assetIds.add(match[1]);
+    });
+  });
+  if(assetIds.size){
+    const references=Array.from(assetIds).join(',');
+    if(references.length>370)throw new Error('この会話で参照するNVIDIA Asset画像が多すぎます。画像添付を含む過去の会話を分けてください。');
+    headers['NVCF-INPUT-ASSET-REFERENCES']=references;
+  }
   for(let attempt=0;attempt<9;attempt+=1){
     const response=await fetch(endpoint('chat/completions'),{
-      method:'POST',headers:{Authorization:'Bearer '+state.config.key,'Content-Type':'application/json',Accept:body.stream?'text/event-stream, application/json':'application/json'},
+      method:'POST',headers,
       body:JSON.stringify(body),signal
     });
     if(response.ok)return response;
@@ -642,32 +663,87 @@ function renderDraft() {
     const chip=document.createElement('div');chip.className='draft-attachment';
     if(item.preview){const image=document.createElement('img');image.src=item.preview;image.alt='';chip.append(image);}
     else {const kind=document.createElement('b');kind.className='draft-file-kind';kind.textContent=item.kind==='pdf'?'PDF':'FILE';chip.append(kind);}
-    const text=document.createElement('span');text.textContent=(item.name||item.kind)+' · '+formatBytes(item.size)+(item.analysis==='stored-only'?' · 元ファイルのみ':item.analysis==='extracted'?' · 解析可能':'');
+    const text=document.createElement('span');text.textContent=(item.name||item.kind)+' · '+formatBytes(item.size)+(item.analysis==='nvcf-asset'?' · NVIDIAへ送信済み':item.analysis==='stored-only'?' · 元ファイルのみ':item.analysis==='extracted'?' · 解析可能':'');
     const remove=document.createElement('button');remove.type='button';remove.textContent='×';
     remove.addEventListener('click',()=>{state.draftAttachments.splice(index,1);renderDraft();});
     chip.append(text,remove);el.draft.append(chip);
   });
 }
 async function compressImage(file) {
-  if(file.size>12*1024*1024)throw new Error('画像ファイルは12MB以下にしてください');
+  if(file.size>12*1024*1024)throw new Error('画像ファイルは12MB以下です。大きい画像はNVCF Asset APIで送信します');
   const bitmap=await createImageBitmap(file);const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
   const context=canvas.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
   context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
   const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>650000)throw new Error('圧縮後も大きすぎます');return data;
 }
+async function convertImageToJpeg(file) {
+  const bitmap=await createImageBitmap(file);
+  try {
+    const scale=Math.min(1,4096/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const context=canvas.getContext('2d');
+    if(!context)throw new Error('画像変換用Canvasを利用できません');
+    context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const blob=await new Promise((resolve)=>canvas.toBlob(resolve,'image/jpeg',0.9));
+    if(!blob)throw new Error('JPEGへの変換に失敗しました');
+    const name=(file.name||'image').replace(/\.[^.]+$/,'')+'.jpg';
+    return new File([blob],name,{type:'image/jpeg',lastModified:Date.now()});
+  } finally {bitmap.close?.();}
+}
+async function uploadNvcfImage(file) {
+  const response=await fetch(endpoint('assets/upload'),{
+    method:'POST',
+    headers:{Authorization:'Bearer '+state.config.key,'Content-Type':file.type},
+    body:file
+  });
+  if(!response.ok)throw new Error(apiError(await response.text(),response.status));
+  const result=await response.json();
+  if(!result.uploaded||typeof result.assetId!=='string')throw new Error('NVIDIA Asset APIから画像参照IDを取得できませんでした');
+  return result.assetId;
+}
 const MAX_FILE_COUNT=8,MAX_FILE_SIZE=25*1024*1024,MAX_TEXT_TOTAL_BYTES=1200*1024;
+const NVCF_INLINE_IMAGE_LIMIT=135*1024;
 async function addFiles(files){
  const items=Array.from(files||[]);
  if(state.draftAttachments.length+items.length>MAX_FILE_COUNT){setStatus('1メッセージにつき添付は最大8ファイルです');return;}
  let textBytes=state.draftAttachments.reduce((n,x)=>n+(x.textBytes||0),0);
  for(const file of items){let blobId='';
   try{
-   if(file.size>MAX_FILE_SIZE)throw Error('1ファイル25MB以下にしてください');
+   if(file.size>MAX_FILE_SIZE)throw Error('1ファイル25MiB以下にしてください');
    blobId=await NimFileLab.store(file);
    let kind='file',part=null,preview='',extracted='',analysis='stored-only',detail='';
-   if(file.type.startsWith('image/')){kind='image';try{preview=await compressImage(file);part={type:'image_url',image_url:{url:preview}};analysis='vision';}catch(err){detail='画像のモデル入力変換に失敗: '+err.message;}}
-   else{try{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}catch(parseError){kind='file';analysis='stored-only';detail='内容解析に失敗しましたが、元ファイルは保管しました: '+parseError.message;}}
+   if(file.type.startsWith('image/')){
+     kind='image';
+     try{
+       let uploadFile=file;
+       if(!['image/png','image/jpeg'].includes(String(file.type||'').toLowerCase()))uploadFile=await convertImageToJpeg(file);
+       if(file.size<=12*1024*1024){try{preview=await compressImage(file);}catch(_){}}
+       const needsAsset=uploadFile.size>NVCF_INLINE_IMAGE_LIMIT||!preview||preview.length>180000;
+       if(needsAsset){
+         const assetId=await uploadNvcfImage(uploadFile);
+         part={type:'image_url',image_url:{url:'data:'+uploadFile.type+';asset_id,'+assetId}};
+         analysis='nvcf-asset';detail='NVIDIA Asset APIへ画像を直接アップロード済み';
+       }else{
+         part={type:'image_url',image_url:{url:preview}};
+         analysis='vision';
+       }
+     }catch(imageError){
+       if(preview&&preview.length<=180000){
+         part={type:'image_url',image_url:{url:preview}};analysis='vision';
+         detail='NVCFアップロードを利用できなかったため、圧縮画像を添付しました: '+imageError.message;
+       }else{
+         analysis='stored-only';
+         detail='画像をモデルへ送信できませんでした。NVCFのinvoke_function権限と接続を確認してください: '+imageError.message;
+       }
+     }
+   }else{
+     try{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}
+     catch(parseError){kind='file';analysis='stored-only';detail='内容解析に失敗しましたが、元ファイルは保管しました: '+parseError.message;}
+   }
    if(extracted){const bytes=new TextEncoder().encode(extracted).length;if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES){extracted='';analysis='stored-only';detail='解析テキスト合計上限を超えたため元ファイルのみ添付';}else{textBytes+=bytes;part={type:'text',text:'[添付ファイル: '+file.name+' ('+(file.type||'形式不明')+') ]\n'+extracted};}}
    if(!part)part={type:'text',text:'[添付ファイル: '+file.name+'\n形式: '+(file.type||'不明')+'\nサイズ: '+formatBytes(file.size)+'\n元ファイルは保存済みですが、この形式の内容はモデル入力に変換できていません。]'};
    state.draftAttachments.push({kind,name:file.name,size:file.size,type:file.type||'application/octet-stream',blobId,preview,textBytes:extracted?new TextEncoder().encode(extracted).length:0,analysis,detail,part});

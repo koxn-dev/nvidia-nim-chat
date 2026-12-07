@@ -90,3 +90,14 @@ python -m http.server 8000
 ```
 
 その後 `http://localhost:8000` を開きます。
+
+
+## 画像ファイルの直接送信（v1.4.0）
+
+PNG/JPEG画像は、NVIDIA NIMの画像入力に対応するモデルで利用できます。小さい画像は従来どおりインライン画像として送信し、一定サイズを超える画像はCloudflare Worker経由でNVCF Asset APIへアップロードし、返されたAsset IDをChat Completionsの `NVCF-INPUT-ASSET-REFERENCES` ヘッダーと画像参照URIで渡します。ブラウザーから署名付きS3 URLへ直接接続せず、Workerがアップロードを中継します。
+
+- 直接アップロード対象: PNG/JPEG（1ファイル最大25 MiB）
+- アップロード回数制限: 1 IPあたり10回/分
+- APIキーにはNVCF Asset APIで必要な `invoke_function` 権限が必要です。
+- PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテキスト抽出し、抽出できない形式は元ファイルをローカルに保持します。NVCF Asset APIは任意のOfficeファイルをAIが読めるようにする汎用機能ではありません。
+- NVCF Assetの利用可否はモデル・エンドポイントの対応形式に依存します。会話に含まれるAsset画像参照が増えすぎると、NVIDIA側ヘッダー上限により送信できない場合があります。

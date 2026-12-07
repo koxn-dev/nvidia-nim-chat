@@ -16,10 +16,11 @@ function makeLimiter(success) {
     }
   };
 }
-function env({ chat = true, models = true } = {}) {
+function env({ chat = true, models = true, assets = true } = {}) {
   return {
     NIM_CHAT_LIMIT: makeLimiter(chat),
-    NIM_MODELS_LIMIT: makeLimiter(models)
+    NIM_MODELS_LIMIT: makeLimiter(models),
+    NIM_ASSET_LIMIT: makeLimiter(assets)
   };
 }
 function request(path, options = {}) {
@@ -48,6 +49,7 @@ test("models preflight answers CORS without calling upstream", async () => {
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), ORIGIN);
   assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/i);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /NVCF-INPUT-ASSET-REFERENCES/i);
   assert.equal(called, false);
 });
 
@@ -194,4 +196,67 @@ test("returns a clean 502 for upstream network failure", async () => {
   const body = await response.json();
   assert.match(body.error.message, /could not reach/i);
   assert.doesNotMatch(JSON.stringify(body), /sensitive low-level error/);
+});
+
+
+test("uploads an image through NVCF and returns only the asset ID", async () => {
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : input.url;
+    calls.push({ url, init });
+    if (url === "https://api.nvcf.nvidia.com/v2/nvcf/assets") {
+      assert.equal(init.method, "POST");
+      assert.equal(init.headers.Authorization, "Bearer test-key");
+      const body = JSON.parse(init.body);
+      assert.equal(body.contentType, "image/png");
+      assert.equal(body.description, "NIM Studio image attachment");
+      return Response.json({
+        assetId: "123e4567-e89b-12d3-a456-426614174000",
+        uploadUrl: "https://s3.us-east-1.amazonaws.com/example-bucket/presigned"
+      });
+    }
+    assert.equal(url, "https://s3.us-east-1.amazonaws.com/example-bucket/presigned");
+    assert.equal(init.method, "PUT");
+    assert.equal(init.headers["Content-Type"], "image/png");
+    assert.equal(init.headers["x-amz-meta-nvcf-asset-description"], "NIM Studio image attachment");
+    assert.equal(await new Response(init.body).text(), "png-bytes");
+    return new Response(null, { status: 200 });
+  };
+
+  const response = await worker.fetch(request("/v1/assets/upload", {
+    method: "POST",
+    headers: { Authorization: "Bearer test-key", "Content-Type": "image/png", "Content-Length": "9" },
+    body: "png-bytes"
+  }), env());
+
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.assetId, "123e4567-e89b-12d3-a456-426614174000");
+  assert.equal(body.uploaded, true);
+  assert.equal("uploadUrl" in body, false);
+  assert.equal(calls.length, 2);
+});
+
+test("rejects non-image NVCF uploads", async () => {
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error("unexpected"); };
+  const response = await worker.fetch(request("/v1/assets/upload", {
+    method: "POST",
+    headers: { Authorization: "Bearer test-key", "Content-Type": "application/pdf", "Content-Length": "12" },
+    body: "not-an-image"
+  }), env());
+  assert.equal(response.status, 415);
+  assert.equal(called, false);
+});
+
+test("asset uploads are rate limited", async () => {
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error("unexpected"); };
+  const response = await worker.fetch(request("/v1/assets/upload", {
+    method: "POST",
+    headers: { Authorization: "Bearer test-key", "Content-Type": "image/jpeg", "Content-Length": "3" },
+    body: "jpg"
+  }), env({ assets: false }));
+  assert.equal(response.status, 429);
+  assert.equal(called, false);
 });

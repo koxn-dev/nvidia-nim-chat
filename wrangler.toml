@@ -28,3 +28,11 @@ namespace_id = "91002002"
   [ratelimits.simple]
   limit = 60
   period = 60
+
+[[ratelimits]]
+name = "NIM_ASSET_LIMIT"
+namespace_id = "91002003"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
