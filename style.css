@@ -1062,3 +1062,73 @@ body { overscroll-behavior:none; }
 .api-reasoning-summary summary{color:#c5c5c5}
 @media(max-width:760px){.chat-controls{grid-column:1/-1;grid-row:1;gap:6px 8px;justify-content:flex-start;padding:2px 4px 8px}.chat-controls select{min-width:112px;max-width:140px}.chat-controls #reasoningHint{flex:0 1 auto;min-width:0}.explain-toggle{margin-left:auto}}
 @media(max-width:380px){.chat-controls{gap:5px}.chat-controls #reasoningHint{display:none}.chat-controls select{min-width:105px}}
+
+
+/* v1.5.0: math typesetting and Markdown readability */
+.message-body .markdown-math-block {
+  max-width: 100%;
+  margin: 15px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #465348 transparent;
+}
+.message-body .katex {
+  color: inherit;
+  font-size: 1.08em;
+}
+.message-body .katex-display {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid #303b32;
+  border-radius: 8px;
+  background: #151b16;
+  text-align: center;
+}
+.message-body .katex-display > .katex {
+  white-space: nowrap;
+}
+.message-body .markdown-math-block + p {
+  margin-top: 14px;
+}
+.message-body .markdown-code-block pre {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.message-body .markdown-table-wrap {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.message-body .markdown-table tbody tr:hover {
+  background: rgba(183, 211, 148, .045);
+}
+.message-body .markdown-table td {
+  line-height: 1.65;
+}
+.message-body ol > li::marker {
+  color: var(--accent);
+  font-weight: 650;
+}
+.message-body h1,
+.message-body h2,
+.message-body h3,
+.message-body h4 {
+  text-wrap: balance;
+}
+@media (max-width: 600px) {
+  .message-body .katex {
+    font-size: 1em;
+  }
+  .message-body .katex-display {
+    padding: 10px;
+    border-radius: 6px;
+  }
+  .message-body .markdown-math-block {
+    margin: 12px -2px;
+  }
+}

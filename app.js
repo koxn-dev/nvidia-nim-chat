@@ -272,6 +272,47 @@ function makeToolCard(message,call) {
   return card;
 }
 function buildMessage(message,chat) {
+function typesetMath(element) {
+  const renderMath = globalThis.renderMathInElement;
+  if (!element || typeof renderMath !== 'function') return;
+
+  // Convert likely single-dollar math to an unambiguous LaTeX delimiter.
+  // Currency-like text (for example "$5 and $10") is intentionally left alone.
+  try {
+    const walker = document.createTreeWalker(element, 4);
+    const textNodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (parent && parent.closest('code, pre, script, style, textarea, a, .katex')) continue;
+      textNodes.push(node);
+    }
+    textNodes.forEach((textNode) => {
+      const source = textNode.nodeValue || '';
+      textNode.nodeValue = source.replace(/(^|[^\\])\$(?!\s)([^\n$]{0,239}\S)\$(?!\d)/g, (match, prefix, formula) => {
+        if (!/[A-Za-z\\^_=+*/{}()[\]<>]/.test(formula.trim())) return match;
+        return prefix + '\\(' + formula + '\\)';
+      });
+    });
+
+    renderMath(element, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true }
+      ],
+      ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+      throwOnError: false,
+      strict: 'ignore',
+      trust: false,
+      maxExpand: 1000,
+      maxSize: 20
+    });
+  } catch (_) {
+    // Leave the original TeX visible if the optional CDN renderer is unavailable.
+  }
+}
+
   const row=document.createElement('article');row.className='message '+message.role;
   const head=document.createElement('div');head.className='message-head';
   const role=document.createElement('span');role.className='role-label';
@@ -284,7 +325,9 @@ function buildMessage(message,chat) {
     const summary=document.createElement('summary');summary.textContent='推論サマリー（API提供）';
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
-  const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));row.append(body);
+  const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
+  if (message.role !== 'assistant' || message.done) typesetMath(body);
+  row.append(body);
   if(message.role==='user'){renderMedia(row,message.content);renderAttachmentInfo(row,message.attachments);}
   if(Array.isArray(message.tool_calls))message.tool_calls.forEach((call)=>row.append(makeToolCard(message,call)));
   if(message.error){const error=document.createElement('p');error.className='error-text';error.textContent='エラー: '+message.error;row.append(error);}
@@ -301,7 +344,7 @@ function buildMessage(message,chat) {
   if(Array.isArray(message.alternatives)&&message.alternatives.length){
     const details=document.createElement('details');details.className='reasoning';
     const summary=document.createElement('summary');summary.textContent='ほかの生成候補 ('+message.alternatives.length+')';details.append(summary);
-    message.alternatives.forEach((choice,index)=>{const block=document.createElement('section');block.className='alternative-choice';const label=document.createElement('strong');label.textContent='候補 '+(index+2);const content=document.createElement('div');content.className='message-body';content.innerHTML=globalThis.NimMarkdown.renderMarkdown(choice.content||'');block.append(label,content);details.append(block);});
+    message.alternatives.forEach((choice,index)=>{const block=document.createElement('section');block.className='alternative-choice';const label=document.createElement('strong');label.textContent='候補 '+(index+2);const content=document.createElement('div');content.className='message-body';content.innerHTML=globalThis.NimMarkdown.renderMarkdown(choice.content||'');typesetMath(content);block.append(label,content);details.append(block);});
     row.append(details);
   }
   if(message.role==='assistant'&&message.done&&(!message.tool_calls||!message.tool_calls.length)){

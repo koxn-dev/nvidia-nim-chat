@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.3.3`**.
+**Current app version: `v1.5.0`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -92,7 +92,7 @@ python -m http.server 8000
 その後 `http://localhost:8000` を開きます。
 
 
-## 画像ファイルの直接送信（v1.4.3）
+## 画像ファイルの直接送信（v1.5.0）
 
 PNG/JPEG画像は、NVIDIA NIMの画像入力に対応するモデルで利用できます。小さい画像は従来どおりインライン画像として送信し、一定サイズを超える画像はCloudflare Worker経由でNVCF Asset APIへアップロードし、返されたAsset IDをChat Completionsの `NVCF-INPUT-ASSET-REFERENCES` ヘッダーと、公式形式の `<img src="data:image/jpeg;asset_id,{asset_id}" />` 文字列で渡します。ブラウザーから署名付きS3 URLへ直接接続せず、Workerがアップロードを中継します。
 
@@ -101,3 +101,14 @@ PNG/JPEG画像は、NVIDIA NIMの画像入力に対応するモデルで利用�
 - APIキーにはNVCF Asset APIで必要な `invoke_function` 権限が必要です。
 - PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテキスト抽出し、抽出できない形式は元ファイルをローカルに保持します。NVCF Asset APIは任意のOfficeファイルをAIが読めるようにする汎用機能ではありません。
 - NVCF Assetの利用可否はモデル・エンドポイントの対応形式に依存します。会話に含まれるAsset画像参照が増えすぎると、NVIDIA側ヘッダー上限により送信できない場合があります。
+
+
+## 数式・Markdown表示（v1.5.0）
+
+- KaTeX 0.19.1によるLaTeX数式の組版表示
+- インライン数式: $x^2$ または \(x^2\)
+- 別行数式: $$ ... $$ または \[ ... \]
+- コードブロック・インラインコード内の数式記号は変換しません。
+- 数式レンダラーを読み込めない環境では、元のLaTeX表記をそのまま表示します。
+- MarkdownのHTML無効化、リンクスキーム制限、コード内のエスケープ処理は維持しています。
+- KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。

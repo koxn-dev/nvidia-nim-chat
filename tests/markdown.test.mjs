@@ -69,3 +69,22 @@ test('download filename paths are reduced to a basename', () => {
   assert.match(html, /data-filename="main\.js"/);
   assert.ok(!html.includes('data-filename="..'));
 });
+
+
+test("renders display math in a dedicated block without Markdown paragraph wrapping", () => {
+  const html = renderMarkdown("Before\n\n$$\n\\frac{1}{2} + \\sqrt{4}\n$$\n\nAfter");
+  assert.match(html, /class="markdown-math-block"/);
+  assert.match(html, /\\\[\\frac\{1\}\{2\}/);
+  assert.match(html, /<p>Before<\/p>/);
+  assert.match(html, /<p>After<\/p>/);
+});
+
+test("keeps math delimiters inside inline and fenced code as literal code", () => {
+  const tick = String.fromCharCode(96);
+  const fence = tick.repeat(3);
+  const source = tick + "$x^2$" + tick + "\n\n" + fence + "tex\n\\frac{1}{2}\n$$\n" + fence;
+  const html = renderMarkdown(source);
+  assert.match(html, /<code class="markdown-inline-code">\$x\^2\$<\/code>/);
+  assert.match(html, /class="markdown-code-block"/);
+  assert.match(html, /\$\$/);
+});

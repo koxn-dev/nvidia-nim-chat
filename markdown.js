@@ -162,6 +162,7 @@
     return /^ {0,3}#{1,6}\s+/.test(line)
       || new RegExp('^ {0,3}(?:' + String.fromCharCode(96) + '{3,}|~{3,})').test(line)
       || isHorizontalRule(line)
+      || /^ {0,3}(?:\$\$|\\\[)/.test(line)
       || /^ {0,3}>/.test(line)
       || !!listMatch(line)
       || (line.includes('|') && index + 1 < lines.length && isTableSeparator(lines[index + 1]));
@@ -256,6 +257,40 @@
         if (index < lines.length) index += 1;
         const code = codeLines.join('\n');
         output.push('<div class="markdown-code-block"><div class="markdown-code-header"><span>' + escapeHtml(safeLanguage) + '</span><div class="code-actions"><button type="button" class="code-download" data-filename="' + escapeHtml(filename) + '" aria-label="ファイルとして保存">保存</button><button type="button" class="code-copy" aria-label="コードをコピー">コピー</button></div></div><pre><code class="language-' + escapeHtml(safeLanguage) + '">' + escapeHtml(code) + '</code></pre></div>');
+        continue;
+      }
+
+      const mathStart = line.match(/^ {0,3}(\$\$|\\\[)(.*)$/);
+      if (mathStart) {
+        const close = mathStart[1] === '$$' ? '$$' : '\\]';
+        const body = [];
+        const firstPart = mathStart[2] || '';
+        const firstClose = firstPart.indexOf(close);
+        let closed = false;
+        if (firstClose >= 0) {
+          if (firstPart.slice(0, firstClose).trim()) body.push(firstPart.slice(0, firstClose));
+          closed = true;
+          index += 1;
+        } else {
+          if (firstPart.trim()) body.push(firstPart);
+          index += 1;
+          while (index < lines.length) {
+            const closeAt = lines[index].indexOf(close);
+            if (closeAt >= 0) {
+              if (lines[index].slice(0, closeAt).trim()) body.push(lines[index].slice(0, closeAt));
+              index += 1;
+              closed = true;
+              break;
+            }
+            body.push(lines[index]);
+            index += 1;
+          }
+        }
+        if (closed) {
+          output.push('<div class="markdown-math-block">\\[' + escapeHtml(body.join('\n').trim()) + '\\]</div>');
+        } else {
+          output.push('<p>' + [line].concat(body).map(escapeHtml).join('<br>') + '</p>');
+        }
         continue;
       }
 
