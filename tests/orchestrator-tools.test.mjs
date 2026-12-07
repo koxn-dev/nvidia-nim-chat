@@ -39,3 +39,28 @@ test("tool:calc extracts Japanese instructions before parsing the formula",async
  assert.ok((await tools.execute("tool:calc","x^2を微分して")).includes("記号微分"));
  await assert.rejects(()=>tools.execute("tool:calc","これを計算して"),/数式|分離/);
 });
+
+test("auto tool calls use API-safe names and map to internal tool identifiers",()=>{
+ const calc=tools.normalizeAutoToolCall({id:"call_calc",function:{name:"calculate",arguments:'{"expression":"17*23"}'}});
+ assert.equal(calc.apiCall.function.name,"calculate");
+ assert.equal(calc.toolId,"tool:calc");
+ assert.equal(calc.value,"17*23");
+ assert.equal(calc.apiCall.id,"call_calc");
+ const time=tools.normalizeAutoToolCall({function:{name:"get_current_time",arguments:"{}"}},"auto_1_1");
+ assert.equal(time.toolId,"tool:time");
+ assert.equal(time.apiCall.id,"auto_1_1");
+ const url=tools.normalizeAutoToolCall({id:"call_url",function:{name:"fetch_url",arguments:{url:"https://example.com"}}});
+ assert.equal(url.toolId,"tool:fetch_url");
+ assert.equal(url.value,"https://example.com");
+ const js=tools.normalizeAutoToolCall({id:"call_js",function:{name:"run_javascript",arguments:'{"code":"1+1"}'}});
+ assert.equal(js.toolId,"tool:js_eval");
+ assert.equal(js.value,"1+1");
+});
+test("auto tool call validation rejects unsupported names and malformed arguments",()=>{
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"tool:calc",arguments:'{"expression":"2+2"}'}}),/許可されていない関数名/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:'{"expression":2}'}}),/必須引数/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:'{"expression":"2+2","extra":true}'}}),/未知のツール引数/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"fetch_url",arguments:"{"}}),/正しいJSON/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"get_current_time",arguments:'{"extra":true}'}}),/未知のツール引数/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:JSON.stringify({expression:"x".repeat(12001)})}}),/長すぎます/);
+});

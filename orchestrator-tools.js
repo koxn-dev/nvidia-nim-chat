@@ -93,5 +93,33 @@
   if(toolId==='tool:js_eval'){const result=await runJsSandbox(instruction);return result.ok?'実行ログ:\n'+(result.logs.join('\n')||'(console出力なし)')+'\n戻り値: '+result.result:'実行ログ:\n'+(result.logs.join('\n')||'(なし)')+'\nエラー: '+result.error;}
   throw new Error('許可されていないツールです');
  }
- root.NimOrchestratorTools=Object.freeze({tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,execute});
+ const AUTO_TOOL_CALLS=Object.freeze({
+  calculate:{toolId:'tool:calc',field:'expression',label:'計算ツール'},
+  get_current_time:{toolId:'tool:time',field:null,label:'日時ツール'},
+  fetch_url:{toolId:'tool:fetch_url',field:'url',label:'Web取得ツール'},
+  run_javascript:{toolId:'tool:js_eval',field:'code',label:'JavaScript実行ツール'}
+ });
+ function normalizeAutoToolCall(call,fallbackId){
+  const fn=call&&call.function?call.function:{},name=String(fn.name||'');
+  const spec=AUTO_TOOL_CALLS[name];
+  if(!spec)throw new Error('許可されていない関数名です: '+(name||'(空)'));
+  let args;
+  try{args=typeof fn.arguments==='string'?JSON.parse(fn.arguments||'{}'):fn.arguments;}
+  catch(_){throw new Error('ツール引数が正しいJSONではありません: '+name);}
+  if(!args||typeof args!=='object'||Array.isArray(args))throw new Error('ツール引数はJSONオブジェクトで指定してください');
+  const keys=Object.keys(args);
+  const allowed=spec.field?[spec.field]:[];
+  if(keys.some(key=>!allowed.includes(key)))throw new Error('未知のツール引数が含まれています: '+keys.filter(key=>!allowed.includes(key)).join(', '));
+  if(spec.field){
+   if(typeof args[spec.field]!=='string'||!args[spec.field].trim())throw new Error('必須引数 '+spec.field+' がありません');
+   if(args[spec.field].length>12000)throw new Error('ツール引数が長すぎます');
+  }
+  const id=String(call&&call.id||fallbackId||'').trim();
+  if(!id||id.length>128)throw new Error('ツール呼び出しIDが不正です');
+  return {
+   apiCall:{id,type:'function',function:{name,arguments:JSON.stringify(args)}},
+   toolId:spec.toolId,value:spec.field?args[spec.field]:'',label:spec.label
+  };
+ }
+ root.NimOrchestratorTools=Object.freeze({tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,execute});
 })(globalThis);

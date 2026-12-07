@@ -855,23 +855,13 @@ function buildAutoRouterInput(userPrompt,history,step,maxSteps,mediaKinds,overal
   ].join('\n\n');
 }
 const AUTO_AGENT_TOOLS=[
- {type:'function',function:{name:'tool:calc',description:'数式・方程式・微分・積分などを数学エンジンで計算する。引数expressionには数式または計算指示だけを入れる。',parameters:{type:'object',properties:{expression:{type:'string',description:'計算する式・数学的指示'}},required:['expression'],additionalProperties:false}}},
- {type:'function',function:{name:'tool:time',description:'現在の日時とタイムゾーンを取得する。',parameters:{type:'object',properties:{},additionalProperties:false}}},
- {type:'function',function:{name:'tool:fetch_url',description:'HTTPSの公開Webページを取得して本文テキストを読む。CORS非対応ページは取得できない。',parameters:{type:'object',properties:{url:{type:'string',description:'取得するHTTPS公開URL'}},required:['url'],additionalProperties:false}}},
- {type:'function',function:{name:'tool:js_eval',description:'ネットワーク・DOM・ストレージにアクセスできない隔離環境でJavaScriptを実行する。',parameters:{type:'object',properties:{code:{type:'string',description:'実行するJavaScriptコード'}},required:['code'],additionalProperties:false}}}
+ {type:'function',function:{name:'calculate',description:'数式・方程式・微分・積分などを数学エンジンで計算する。引数expressionには数式だけを入れる。',parameters:{type:'object',properties:{expression:{type:'string',description:'計算する数式または数学的指示'}},required:['expression'],additionalProperties:false}}},
+ {type:'function',function:{name:'get_current_time',description:'現在の日時とタイムゾーンを取得する。',parameters:{type:'object',properties:{},additionalProperties:false}}},
+ {type:'function',function:{name:'fetch_url',description:'HTTPSの公開Webページを取得して本文テキストを読む。CORS非対応ページは取得できない。',parameters:{type:'object',properties:{url:{type:'string',description:'取得するHTTPS公開URL'}},required:['url'],additionalProperties:false}}},
+ {type:'function',function:{name:'run_javascript',description:'ネットワーク・DOM・ストレージにアクセスできない隔離環境でJavaScriptを実行する。',parameters:{type:'object',properties:{code:{type:'string',description:'実行するJavaScriptコード'}},required:['code'],additionalProperties:false}}}
 ];
-async function executeAutoToolCall(call){
- const name=String(call&&call.function&&call.function.name||'');
- if(!AUTO_AGENT_TOOLS.some(tool=>tool.function.name===name))throw new Error('許可されていないツール名です: '+name);
- let args;try{args=JSON.parse(String(call.function.arguments||'{}'));}catch(_){throw new Error('ツール引数が正しいJSONではありません');}
- if(!args||typeof args!=='object'||Array.isArray(args))throw new Error('ツール引数はJSONオブジェクトで指定してください');
- const field=name==='tool:calc'?'expression':name==='tool:fetch_url'?'url':name==='tool:js_eval'?'code':null;
- if(field&&typeof args[field]!=='string')throw new Error('必須引数 '+field+' がありません');
- if(field&&args[field].length>12000)throw new Error('ツール引数が長すぎます');
- const allowed=field?[field]:[];
- if(Object.keys(args).some(key=>!allowed.includes(key)))throw new Error('未知のツール引数が含まれています');
- const value=name==='tool:calc'?args.expression:name==='tool:fetch_url'?args.url:name==='tool:js_eval'?args.code:'';
- const result=await NimOrchestratorTools.execute(name,value);
+async function executeAutoToolCall(normalizedCall){
+ const result=await NimOrchestratorTools.execute(normalizedCall.toolId,normalizedCall.value);
  return String(result).slice(0,16000);
 }
 async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log){
@@ -887,15 +877,16 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log){
    if(result.text)context.push('[ツールエージェント補足]\n'+result.text.slice(0,6000));
    break;
   }
-  if(calls.length>4-executed.length)throw new Error('ツール呼び出し上限（4回）に達しました');
-  messages.push({role:'assistant',content:result.text||null,tool_calls:calls.map(call=>({id:call.id,type:'function',function:call.function}))});
-  for(const call of calls){
-   const label=String(call.function&&call.function.name||'tool');
+  const normalizedCalls=calls.map((call,index)=>NimOrchestratorTools.normalizeAutoToolCall(call,'auto_'+(round+1)+'_'+(index+1)));
+  if(normalizedCalls.length>4-executed.length)throw new Error('ツール呼び出し上限（4回）に達しました');
+  messages.push({role:'assistant',content:result.text||null,tool_calls:normalizedCalls.map(call=>call.apiCall)});
+  for(const call of normalizedCalls){
+   const label=call.label;
    log('Tool · '+label,'','AIが選択したツールを実行しています。');
    let content;
    try{content=await executeAutoToolCall(call);executed.push({name:label,ok:true});}
    catch(error){content='ツール実行エラー: '+error.message;executed.push({name:label,ok:false,error:error.message});}
-   messages.push({role:'tool',tool_call_id:call.id,name:label,content});
+   messages.push({role:'tool',tool_call_id:call.apiCall.id,name:call.apiCall.function.name,content});
    log('Tool · '+label,'',content.startsWith('ツール実行エラー: ')?'実行失敗をモデルへ返しました。':'実行結果をモデルへ返しました。');
   }
  }
@@ -1019,7 +1010,7 @@ async function runNemotronAuto(chat,message){
       }catch(error){
         if(error.name==='AbortError')throw error;
         context.push('[AIツール処理の制限/失敗]\n'+error.message+'\n未実行のツール結果は推測せず、利用可能な情報だけで回答してください。');
-        log('AI Tool Router','', 'ツール処理を完了できなかったため、失敗を明示して回答モデルへ引き継ぎます。');
+        log('AI Tool Router','', 'ツール処理を完了できませんでした: '+error.message+'。失敗を記録して回答モデルへ引き継ぎます。');
       }
     }else{
       log('AI Tool Router','','画像入力の専用解析を優先し、汎用ツールループはスキップしました。');
