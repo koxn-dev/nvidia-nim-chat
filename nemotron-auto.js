@@ -184,6 +184,29 @@
   if(light)return {level:'simple',model:'lightning',effort:'off',reason:'短い一問一答なので高速なLightningを選択'};
   return {level:'medium',model:'vl',effort:'low',reason:'通常の説明・分析・数学・コード処理はSuper VLを標準にする'};
  }
+
+ function normalizeTaskProfile(profile,models){
+  const source=profile&&typeof profile==='object'?profile:{};
+  const levels=new Set(['simple','medium','visual','media','hard']);
+  const efforts=new Set(['off','low','medium','high']);
+  let level=levels.has(source.level)?source.level:'medium';
+  let model=['lightning','bolt','omni','vl','ultra'].includes(source.model)?source.model:'vl';
+  let effort=efforts.has(source.effort)?source.effort:'low';
+  let reason=typeof source.reason==='string'&&source.reason.trim()?source.reason.trim().slice(0,240):'タスク内容に合わせて担当モデルを選択しました。';
+  const available=new Set((Array.isArray(models)?models:[]).map(item=>String(item&&item.id||'')));
+  if(available.size){
+   const isAvailable=key=>Boolean(IDS[key]&&available.has(IDS[key]));
+   if(!isAvailable(model)){
+    const fallback=fallbackModel(model);
+    model=fallback&&isAvailable(fallback)?fallback:(isAvailable('vl')?'vl':(isAvailable('ultra')?'ultra':(isAvailable('lightning')?'lightning':model)));
+    reason+='（選択モデルが未接続のため利用可能なモデルへ変更）';
+   }
+  }
+  if(model==='vl'&&effort==='high')effort='medium';
+  if(model==='lightning')effort='off';
+  if(model==='ultra'&&effort==='off')effort='medium';
+  return {level,model,effort,reason};
+ }
  function applyRoutingPolicy(decision,profile,pendingKinds){
   const pending=new Set(Array.isArray(pendingKinds)?pendingKinds:[]);
   if(pending.has('audio')||pending.has('video'))return {...decision,next_action:'omni',effort:'low',is_final:false,instruction:decision.instruction||'未解析の音声・動画だけを解析し、内容を正確なテキストカルテにしてください。'};
@@ -221,5 +244,5 @@
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,shouldUseRouter,applyRoutingPolicy,fallbackModel});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
 })(globalThis);

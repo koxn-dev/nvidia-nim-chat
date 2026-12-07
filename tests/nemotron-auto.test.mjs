@@ -139,3 +139,18 @@ test("planner prompt separates formulas from Japanese instructions and emits one
  assert.match(auto.plannerSystemPrompt(),/日本語をexprへ絶対に混ぜず/);
  assert.match(auto.plannerSystemPrompt(),/1回の出力/);
 });
+
+test("normalizes task profiles and falls back when the preferred model is unavailable",()=>{
+ const all=auto.ORDER.map(key=>({id:auto.IDS[key]}));
+ assert.deepEqual(auto.normalizeTaskProfile({level:"medium",model:"vl",effort:"high",reason:"test"},all),{level:"medium",model:"vl",effort:"medium",reason:"test"});
+ const withoutLightning=all.filter(item=>item.id!==auto.IDS.lightning);
+ const quick=auto.normalizeTaskProfile(auto.classifyTask("こんにちは",[]),withoutLightning);
+ assert.equal(quick.model,"vl");
+ assert.equal(quick.effort,"low");
+ const hard=auto.normalizeTaskProfile(auto.classifyTask("数学的帰納法で一般項を厳密に証明して",[]),all);
+ assert.equal(hard.model,"ultra");
+ assert.equal(hard.effort,"high");
+});
+test("normalizes malformed task profiles safely",()=>{
+ assert.deepEqual(auto.normalizeTaskProfile(null,[]),{level:"medium",model:"vl",effort:"low",reason:"タスク内容に合わせて担当モデルを選択しました。"});
+});
