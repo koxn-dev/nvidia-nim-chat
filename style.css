@@ -1157,3 +1157,6 @@ body { overscroll-behavior:none; }
 .orchestration-entry span{overflow-wrap:anywhere}
 
 /* v1.7.1 — explicit structured-calculus router examples */
+
+/* v1.8.0 — image preflight logs and normal workflow share a continuous step counter */
+.orchestration-entry{scroll-margin-block:8px}

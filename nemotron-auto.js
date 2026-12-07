@@ -50,6 +50,7 @@
    'boltは挨拶・単純翻訳などの即答。最終回答ならis_final=true。',
    'omniは画像・音声・動画の一次解析。vlは画像・動画の図表・数式・コードの精密解析。lightningは論理検証。ultraは最終統合。',
    '未解析メディアがあるなら、必ずomniまたはvlを先に選ぶ。音声があればomni。',
+   '画像専用フェーズの解析カルテが履歴にある場合、通常フローへ合流し、そのカルテを使って推論・計算・検証する。解析済み画像を再びomni/vlに送らず、必要な場合はlightningまたはultraでテキスト情報を検証する。',
    'tool:calcのinstructionは必ずJSONオブジェクト文字列。自由形式の積分記法・LaTeX・コードを渡さない。',
    'tool:calcの対応形式: evaluate={op,expr,variable?,variables?}; integrate={op,expr,variable?,lower,upper,tolerance?}; integrate_symbolic={op,expr,variable?,lower?,upper?}; differentiate={op,expr,variable?,at,step?}; differentiate_symbolic={op,expr,variable?}; sum={op,expr,variable?,from,to,step?}。',
    'integrateは定積分の数値近似でlowerとupperが必須。integrate_symbolicとdifferentiate_symbolicは多項式のみ。differentiateはatでの数値近似。sumは整数範囲の有限和。',
@@ -65,7 +66,53 @@
  function mediaPrompt(){
   return ['【メディア解析】添付メディアを客観的に解析し、後続モデル向けの資料を作成。','見えている文字・数式・コード・表の数値・図の関係・音声内容・動画内の変化を具体的に記録。','読めない箇所は「判読不能」とし、推測で補わない。存在しない情報を創作しない。','出力は日本語を基本に必要に応じて原文も併記。'].join('\n');
  }
+
+ const MAX_IMAGE_STEPS=3;
+ function getStepPlan(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);const imageSteps=values.has('image')?MAX_IMAGE_STEPS:0;return {imageSteps,normalSteps:5,totalSteps:imageSteps+5,hasImage:values.has('image')};}
+ function extractJsonObject(raw){
+  const text=String(raw||'').trim(),start=text.indexOf('{');if(start<0)return null;
+  let depth=0,quoted=false,escaped=false,end=-1;
+  for(let i=start;i<text.length;i++){const c=text[i];if(quoted){if(escaped)escaped=false;else if(c.charCodeAt(0)===92)escaped=true;else if(c==='"')quoted=false;continue;}if(c==='"'){quoted=true;continue;}if(c==='{')depth++;else if(c==='}'&&--depth===0){end=i;break;}}
+  if(end<0)return null;try{const v=JSON.parse(text.slice(start,end+1));return v&&typeof v==='object'&&!Array.isArray(v)?v:null;}catch(_){return null;}
+ }
+ function boundedText(value,max){if(typeof value==='string')return value.trim().slice(0,max);if(Array.isArray(value))return value.filter(x=>typeof x==='string').map(x=>x.trim()).filter(Boolean).join('\n').slice(0,max);return '';}
+ function parseMediaReport(raw){
+  const text=String(raw||'').trim(),v=extractJsonObject(text);
+  if(!v||typeof v.status!=='string')return {valid:false,status:'needs_review',confidence:0,task_type:'unknown',summary:'画像解析結果を構造化できませんでした。',findings:text.slice(0,7000),issues:['解析結果が指定JSON形式ではありません'],uncertain_items:[],review_instruction:'画像を再確認し、読み取れた内容と判読不能な箇所を分けて報告してください。'};
+  const s=v.status.toLowerCase().replace(/[\s-]+/g,'_'),status=['clear','ok','readable','success'].includes(s)?'clear':(['unreadable','cannot_read','not_readable'].includes(s)?'unreadable':'needs_review');
+  let confidence=Number(v.confidence);if(!Number.isFinite(confidence))confidence=.65;else if(confidence>1&&confidence<=100)confidence/=100;confidence=Math.max(0,Math.min(1,confidence));
+  const t=String(v.task_type||v.content_type||'unknown').toLowerCase(),task_type=['text','math','diagram','chart','table','code','other'].includes(t)?t:'unknown';
+  const issues=(Array.isArray(v.issues)?v.issues:(v.issues?[v.issues]:[])).map(x=>String(x).trim()).filter(Boolean).slice(0,12);
+  const uncertain=(Array.isArray(v.uncertain_items)?v.uncertain_items:(Array.isArray(v.unresolved_items)?v.unresolved_items:[])).map(x=>String(x).trim()).filter(Boolean).slice(0,12);
+  return {valid:true,status,confidence,task_type,summary:boundedText(v.summary||v.overview,1000),findings:boundedText(v.findings||v.extracted_content||v.details,7000),issues,uncertain_items:uncertain,review_instruction:boundedText(v.review_instruction||v.next_review,1000)};
+ }
+ function shouldReviewMedia(report,reviewRound=0,imageCount=1){
+  if(!report||!report.valid||report.status!=='clear'||report.confidence<.82||report.issues.length||report.uncertain_items.length)return true;
+  if(reviewRound===0&&['math','diagram','chart','table','code'].includes(report.task_type))return true;
+  return reviewRound===0&&imageCount>1;
+ }
+ function imageAnalysisPrompt(stage,previous){
+  const rows=[
+   'あなたは画像の読み取り・検証を行う専門エージェントです。添付画像を実際に確認し、見える内容だけを報告してください。',
+   '次のJSONオブジェクトだけを返してください。Markdownコードフェンスや前後の文章は禁止です。',
+   '{"status":"clear|needs_review|unreadable","confidence":0.0,"task_type":"text|math|diagram|chart|table|code|other","summary":"全体の要約","findings":"読み取れた文章・式・数値・図の関係","issues":["画質・傾き・欠け・反射・小さい文字などの問題"],"uncertain_items":["判読に自信がない文字・数値・記号・図の箇所"],"review_instruction":"追加確認が必要な場合の具体的な指示"}',
+   'confidenceは0から1。読めなければ推測で補わない。数式や問題文では符号・小数点・指数・分数・単位・図中ラベル・設問番号を特に注意して確認。',
+   '問題を解くことよりも、画像に書かれている情報を正確に後続モデルへ引き継ぐことを優先。'
+  ];
+  if(stage==='review')rows.push('これは初回解析後の精密確認。前の解析を鵜呑みにせず、添付画像そのものと照合してください。前回レポート:\n'+JSON.stringify(previous||{}),'issuesとuncertain_itemsを一つずつ確認し、修正できた場合だけ確定。読めない場合は未確定のまま残す。');
+  else rows.push('初回解析です。画像全体のレイアウト、文字、数式、図表、設問の範囲を確認してください。');
+  return rows.join('\n');
+ }
+ function formatMediaReport(r){
+  if(!r)return '画像解析レポートがありません。';
+  const out=['状態: '+r.status,'信頼度: '+Math.round(r.confidence*100)+'%','内容種別: '+r.task_type,'概要: '+(r.summary||'なし'),'読み取り結果:\n'+(r.findings||'記載なし')];
+  if(r.issues.length)out.push('画像上の問題:\n- '+r.issues.join('\n- '));
+  if(r.uncertain_items.length)out.push('未確定箇所:\n- '+r.uncertain_items.join('\n- '));
+  if(r.review_instruction)out.push('追加確認:\n'+r.review_instruction);
+  return out.join('\n');
+ }
+
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);return values.has('audio')||values.has('image')||values.has('video')?'omni':null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio'))return 'omni';return action==='omni'||action==='vl'?action:'omni';}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,ACTIONS,EFFORTS,MAX_STEPS:5,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,ACTIONS,EFFORTS,MAX_STEPS:5,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport});
 })(globalThis);

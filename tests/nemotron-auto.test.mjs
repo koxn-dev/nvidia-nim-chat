@@ -22,3 +22,26 @@ test("router prompt specifies structured math operations and symbolic scope",()=
  assert.match(auto.routerSystemPrompt(),/多項式のみ/);
  assert.match(auto.routerSystemPrompt(),/定積分のJSON例/);
 });
+
+test("image-specific step plan adds up to three steps before the normal five-step workflow",()=>{
+ assert.deepEqual(auto.getStepPlan([]),{imageSteps:0,normalSteps:5,totalSteps:5,hasImage:false});
+ assert.deepEqual(auto.getStepPlan(["image"]),{imageSteps:3,normalSteps:5,totalSteps:8,hasImage:true});
+ assert.deepEqual(auto.getStepPlan(["audio"]),{imageSteps:0,normalSteps:5,totalSteps:5,hasImage:false});
+});
+test("skips extra image review for clean text, but reviews problem and math images",()=>{
+ const plain=auto.parseMediaReport(JSON.stringify({status:"clear",confidence:.95,task_type:"text",findings:"text",issues:[],uncertain_items:[]}));
+ assert.equal(auto.shouldReviewMedia(plain,0,1),false);
+ const math=auto.parseMediaReport(JSON.stringify({status:"clear",confidence:.98,task_type:"math",findings:"x^2",issues:[],uncertain_items:[]}));
+ assert.equal(auto.shouldReviewMedia(math,0,1),true);
+ assert.equal(auto.shouldReviewMedia(math,1,1),false);
+});
+test("unreadable and malformed image reports request repeated review",()=>{
+ const report=auto.parseMediaReport(JSON.stringify({status:"needs_review",confidence:.4,task_type:"math",issues:["blur"],uncertain_items:["x or ×"]}));
+ assert.equal(auto.shouldReviewMedia(report,1,1),true);
+ const malformed=auto.parseMediaReport("cannot read this image");
+ assert.equal(malformed.valid,false);assert.equal(auto.shouldReviewMedia(malformed,1,1),true);
+});
+test("image analysis prompts request structured objective reports",()=>{
+ assert.match(auto.imageAnalysisPrompt("primary"),/JSONオブジェクト/);
+ assert.match(auto.imageAnalysisPrompt("review",{issues:["blur"]}),/画像そのものと照合/);
+});
