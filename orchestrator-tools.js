@@ -1,57 +1,7 @@
 'use strict';
 (function(root){
- const MAX_CALC_CHARS=500,MAX_CALC_TOKENS=256;
- function tokenize(source){
-  const input=String(source||'').trim();if(!input||input.length>MAX_CALC_CHARS)throw new Error('数式は1〜500文字で入力してください');
-  const tokens=[];let i=0;
-  while(i<input.length){
-   if(' \t\r\n'.includes(input[i])){i++;continue;}
-   const rest=input.slice(i);
-   const number=rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
-   if(number){tokens.push({type:'number',value:Number(number[0])});i+=number[0].length;continue;}
-   const name=rest.match(/^[A-Za-z_][A-Za-z0-9_]*/);
-   if(name){tokens.push({type:'name',value:name[0].toLowerCase()});i+=name[0].length;continue;}
-   const ch=input[i];if('+-*/%^(),'.includes(ch)){tokens.push({type:ch,value:ch});i++;continue;}
-   throw new Error('使用できない文字があります: '+ch);
-  }
-  if(tokens.length>MAX_CALC_TOKENS)throw new Error('数式が長すぎます');tokens.push({type:'eof',value:''});return tokens;
- }
- const FUNCS={abs:[Math.abs,1,1],sqrt:[Math.sqrt,1,1],sin:[Math.sin,1,1],cos:[Math.cos,1,1],tan:[Math.tan,1,1],asin:[Math.asin,1,1],acos:[Math.acos,1,1],atan:[Math.atan,1,1],ln:[Math.log,1,1],log:[Math.log10,1,1],log10:[Math.log10,1,1],exp:[Math.exp,1,1],floor:[Math.floor,1,1],ceil:[Math.ceil,1,1],round:[Math.round,1,1],min:[Math.min,1,16],max:[Math.max,1,16],pow:[Math.pow,2,2]};
- const PRECEDENCE={'+':10,'-':10,'*':20,'/':20,'%':20,'^':30};
- function evaluateExpression(source){
-  const tokens=tokenize(source);let position=0;const peek=()=>tokens[position],take=()=>tokens[position++];
-  function primary(depth){
-   if(depth>40)throw new Error('数式が複雑すぎます');const token=take();
-   if(token.type==='number')return token.value;
-   if(token.type==='+'||token.type==='-'){const value=parse(25,depth+1);return token.type==='-'?-value:value;}
-   if(token.type==='('){const value=parse(0,depth+1);if(take().type!==')')throw new Error('閉じ括弧 ) が不足しています');return value;}
-   if(token.type==='name'){
-    if(token.value==='pi')return Math.PI;if(token.value==='e')return Math.E;
-    const fn=FUNCS[token.value];if(!fn)throw new Error('未対応の関数または定数です: '+token.value);
-    if(take().type!=='(')throw new Error(token.value+'() の括弧が必要です');
-    const args=[];if(peek().type!==')'){do{args.push(parse(0,depth+1));if(peek().type!==',')break;take();}while(true);}
-    if(take().type!==')')throw new Error('関数の閉じ括弧 ) が不足しています');
-    if(args.length<fn[1]||args.length>fn[2])throw new Error(token.value+'() の引数の数が不正です');
-    return fn[0](...args);
-   }
-   throw new Error('数式の途中に予期しない記号があります');
-  }
-  function parse(min,depth){
-   let left=primary(depth);
-   while(true){
-    const operator=peek().type,prec=PRECEDENCE[operator];if(prec===undefined||prec<min)break;take();
-    const right=parse(prec+(operator==='^'?0:1),depth+1);
-    if(operator==='+')left+=right;else if(operator==='-')left-=right;else if(operator==='*')left*=right;
-    else if(operator==='/'){if(right===0)throw new Error('0では割れません');left/=right;}
-    else if(operator==='%'){if(right===0)throw new Error('0で割った余りは計算できません');left%=right;}
-    else if(operator==='^'){if(Math.abs(right)>1000)throw new Error('指数が大きすぎます');left=Math.pow(left,right);}
-    if(!Number.isFinite(left)||Math.abs(left)>1e100)throw new Error('計算結果が数値の範囲を超えました');
-   }
-   return left;
-  }
-  const result=parse(0,0);if(peek().type!=='eof')throw new Error('数式の末尾に余分な文字があります');
-  if(!Number.isFinite(result))throw new Error('計算結果が有限の数値ではありません');return result;
- }
+ function tokenize(source){return root.NimMathEngine.tokenize(source);}
+ function evaluateExpression(source){return root.NimMathEngine.evaluateExpression(source);}
  function getCurrentTime(){
   const now=new Date(),timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
   const local=new Intl.DateTimeFormat('ja-JP',{dateStyle:'full',timeStyle:'long',timeZone:timezone}).format(now);
@@ -133,7 +83,7 @@
   });
  }
  async function execute(toolId,instruction){
-  if(toolId==='tool:calc')return '計算結果: '+evaluateExpression(instruction)+'\n数式: '+String(instruction).trim();
+  if(toolId==='tool:calc')return root.NimMathEngine.executeText(instruction);
   if(toolId==='tool:time')return getCurrentTime();
   if(toolId==='tool:fetch_url')return fetchUrl(instruction);
   if(toolId==='tool:js_eval'){const result=await runJsSandbox(instruction);return result.ok?'実行ログ:\n'+(result.logs.join('\n')||'(console出力なし)')+'\n戻り値: '+result.result:'実行ログ:\n'+(result.logs.join('\n')||'(なし)')+'\nエラー: '+result.error;}

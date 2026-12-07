@@ -15,3 +15,9 @@ test("forces unprocessed media through Omni or VL before text-only agents and to
   assert.equal(auto.enforceMediaAction("vl",["audio"],false),"omni");
   assert.equal(auto.enforceMediaAction("bolt",["image"],true),"bolt");
 });
+
+test("router prompt specifies structured math operations and symbolic scope",()=>{
+ assert.match(auto.routerSystemPrompt(),/JSONオブジェクト文字列/);
+ assert.match(auto.routerSystemPrompt(),/integrate_symbolic/);
+ assert.match(auto.routerSystemPrompt(),/多項式のみ/);
+});

@@ -1152,3 +1152,6 @@ body { overscroll-behavior:none; }
 .model-area #model optgroup[label="Nemotron Multi-Agent"]{font-weight:700}
 .auto-model-option{font-weight:700}
 @media(max-width:600px){.orchestration-log{margin:9px 0}.orchestration-entry{font-size:10px;gap:4px 7px}}
+
+/* v1.7.0 — math tool result readability */
+.orchestration-entry span{overflow-wrap:anywhere}

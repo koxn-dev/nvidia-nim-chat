@@ -735,6 +735,7 @@ async function runNemotronAuto(chat,message){
     if(previous)contextHistory.push(previous);
     if(mediaParts.length)contextHistory.push('[System] '+mediaParts.length+'件のメディア添付があります。OmniまたはSuper VLで解析するまでテキスト専用モデルにメディアpayloadを渡してはいけません。');
     let mediaAnalyzed=mediaParts.length===0,finalComplete=false;
+    let consecutiveCalcFailures=0;
 
     for(let step=1;step<=NimNemotronAuto.MAX_STEPS;step++){
       const routerInput=buildAutoRouterInput(userPrompt,contextHistory.join('\n\n'),step,NimNemotronAuto.MAX_STEPS,mediaKinds);
@@ -776,12 +777,18 @@ async function runNemotronAuto(chat,message){
       if(action.startsWith('tool:')){
         try{
           const toolResult=await NimOrchestratorTools.execute(action,instruction);
-          contextHistory.push('[Step '+step+' - '+action+' 実行結果]\n'+String(toolResult).slice(0,12000));
-          appendOrchestrationLog(message,step,action.replace('tool:','tool.'),'','ローカルツールを実行し、結果を履歴に追加しました。');
+          if(action==='tool:calc')consecutiveCalcFailures=0;
+          contextHistory.push('[Step '+step+' - '+action+' 実行結果]\\n'+String(toolResult).slice(0,12000));
+          appendOrchestrationLog(message,step,action.replace('tool:','tool.'),'',action==='tool:calc'?'計算エンジンが結果と誤差情報を返しました。':'ローカルツールを実行し、結果を履歴に追加しました。');
         }catch(toolError){
           if(toolError.name==='AbortError')throw toolError;
-          contextHistory.push('[Step '+step+' - '+action+' エラー]\n'+toolError.message);
+          if(action==='tool:calc')consecutiveCalcFailures+=1;
+          contextHistory.push('[Step '+step+' - '+action+' エラー]\\n'+toolError.message);
           appendOrchestrationLog(message,step,action.replace('tool:','tool.'),'','ツールの実行に失敗: '+toolError.message);
+          if(action==='tool:calc'&&consecutiveCalcFailures>=2){
+            appendOrchestrationLog(message,step,'Lightning','','計算エラーが2回続いたため、再試行を止めAIによる検討へ切り替えます。');
+            break;
+          }
         }
         continue;
       }
