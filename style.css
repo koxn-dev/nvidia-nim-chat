@@ -1206,3 +1206,12 @@ body { overscroll-behavior:none; }
   animation: none !important;
   transition: none !important;
 }
+
+/* v2.0.2 — unified process log across Auto and direct chat */
+.orchestration-note {
+  display:block;
+  margin:8px 0 10px;
+  color:#999;
+  font-size:11px;
+  line-height:1.6;
+}

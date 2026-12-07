@@ -34,7 +34,7 @@
       order: 5,
       displayName: 'Nemotron 3.5 Bolt E4B',
       selectLabel: 'Nemotron 3.5 Bolt E4B · 軽量・ツール対応',
-      description: '小型テキストモデル。公開モデルカードではカスタマイズ・追加学習が主な用途。Autoでは軽い一問一答の高速候補に限定し、失敗時はSuper VLへフォールバック。'
+      description: '小型テキストモデル。追加学習・カスタマイズ向けの任意予備モデル。Nemotron Autoの標準ルートでは使用しません。'
     },
     {
       id: 'minimaxai/minimax-m3.1-flash',
