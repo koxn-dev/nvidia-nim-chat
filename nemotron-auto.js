@@ -203,6 +203,7 @@
    }
   }
   if(model==='vl'&&effort==='high')effort='medium';
+  if(model==='vl'&&effort==='off')effort='low';
   if(model==='lightning')effort='off';
   if(model==='ultra'&&effort==='off')effort='medium';
   return {level,model,effort,reason};
