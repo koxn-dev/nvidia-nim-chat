@@ -53,7 +53,7 @@ test("rejects asset reference headers exceeding NVIDIA's 370 character limit", (
   const messages = Array.from({ length: 11 }, (_, index) => ({
     role: "user",
     content: [{ type: "image_url", image_url: { url:
-      `data:image/jpeg;asset_id,123e4567-e89b-12d3-a456-42661417400${index}` } }]
+      `data:image/jpeg;asset_id,123e4567-e89b-12d3-a456-4266141740${index.toString(16).padStart(2, "0")}` } }]
   }));
   assert.throws(() => getAssetReferences(messages), /多すぎます/);
 });
