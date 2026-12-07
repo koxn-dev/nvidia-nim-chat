@@ -857,6 +857,7 @@ async function runNemotronAuto(chat,message){
   const availability=nemotronAutoAvailability();
   if(!availability.available){message.done=true;message.error='Nemotron Autoで利用できる回答モデル（Lightning / Super VL / Ultra）がありません。モデル一覧を更新してください。';updateMessage(message);return;}
   const started=performance.now();state.busy=true;state.controller=new AbortController();
+  let metrics={apiCalls:0,apiDurationMs:0,inputTokens:0,outputTokens:0,models:{}},calcDurationMs=0;
   message.model='Nemotron Auto';message.content='';message.orchestrationLogs=[];message.reasoningSummary='';message.internalReasoning='';
   el.send.textContent='■';el.send.title='生成を停止';
   try{
@@ -868,8 +869,7 @@ async function runNemotronAuto(chat,message){
     const mediaKinds=Array.from(new Set(rawMedia.map(item=>item.part.type==='image_url'?'image':(item.part.type==='audio_url'?'audio':'video'))));
     const profile=NimNemotronAuto.normalizeTaskProfile(NimNemotronAuto.classifyTask(prompt,mediaKinds),state.models);
     const context=[autoPriorContext(chat)].filter(Boolean);
-    let step=0,calcResults=[],calcSucceeded=false,calcDurationMs=0;
-    const metrics={apiCalls:0,apiDurationMs:0,inputTokens:0,outputTokens:0,models:{}};
+    let step=0,calcResults=[],calcSucceeded=false;
     const invokeAuto=async(...args)=>{
       const startedAt=performance.now(),requestedModel=args[0];metrics.apiCalls++;
       try{
@@ -984,7 +984,7 @@ async function runNemotronAuto(chat,message){
     if(!completed)throw lastError||new Error('最終回答を生成できませんでした');
     message.done=true;message.elapsed=((performance.now()-started)/1000).toFixed(1);updateMessage(message);
   }catch(error){
-    message.autoMetrics={apiCalls:metrics?.apiCalls||0,apiDurationMs:Math.round(metrics?.apiDurationMs||0),inputTokens:metrics?.inputTokens||0,outputTokens:metrics?.outputTokens||0,calcDurationMs:calcDurationMs||0,elapsedMs:Math.round(performance.now()-started),workerStats:typeof NimMathWorker.stats==='function'?NimMathWorker.stats():null};
+    message.autoMetrics={apiCalls:metrics.apiCalls,apiDurationMs:Math.round(metrics.apiDurationMs),inputTokens:metrics.inputTokens,outputTokens:metrics.outputTokens,calcDurationMs,elapsedMs:Math.round(performance.now()-started),workerStats:typeof NimMathWorker.stats==='function'?NimMathWorker.stats():null};
     message.done=true;if(error.name==='AbortError')message.stopped=true;else message.error=error.message;updateMessage(message);
   }finally{
     state.busy=false;state.controller=null;renderComposerControls(activeChat());

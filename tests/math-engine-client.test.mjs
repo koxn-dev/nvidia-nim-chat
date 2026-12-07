@@ -41,11 +41,16 @@ test("handles empty batches and rejects oversized batches",async()=>{
  await assert.rejects(pool.executeBatch(Array(9).fill({op:"evaluate",expr:"1"})),/最大8件/);
 });
 
-test("stop rejects pending work and allows a fresh worker to be created",async()=>{
+test("stop rejects active and queued work and allows a fresh worker to be created",async()=>{
  const pending=pool.execute("slow");
+ const batch=pool.executeBatch(Array(6).fill({op:"evaluate",expr:"slow"}));
  pool.stop();
  await assert.rejects(pending,/停止/);
+ const outcomes=await batch;
+ assert.equal(outcomes.length,6);
+ assert.equal(outcomes.every(item=>!item.ok&&/停止/.test(item.error)),true);
  assert.equal(pool.stats().workers,0);
+ assert.equal(pool.stats().queued,0);
  const result=await pool.execute("2+3");
  assert.equal(result,"2+3");
  assert.equal(constructed,3);
