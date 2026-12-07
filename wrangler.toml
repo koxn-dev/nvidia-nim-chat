@@ -18,7 +18,7 @@ name = "NIM_CHAT_LIMIT"
 namespace_id = "91002001"
 
   [ratelimits.simple]
-  limit = 30
+  limit = 160
   period = 60
 
 [[ratelimits]]

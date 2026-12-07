@@ -36,6 +36,28 @@
     worker.onmessageerror=()=>stopWorker('計算Workerとのデータ通信に失敗しました');
     return worker;
   }
+  function executeBatch(tasks){
+    if(!Array.isArray(tasks))return Promise.reject(new Error('計算タスクは配列で指定してください'));
+    if(tasks.length>8)return Promise.reject(new Error('一括計算は最大8件です'));
+    if(tasks.length===0)return Promise.resolve([]);
+    const results=new Array(tasks.length);let cursor=0;
+    const concurrency=Math.min(4,tasks.length);
+    async function runOne(index){return new Promise(resolve=>{
+      let instance,settled=false,timer;
+      const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);if(instance)instance.terminate();resolve(value);};
+      try{
+        if(typeof Worker==='undefined')throw new Error('Web Workerを利用できません');
+        instance=new Worker(new URL('./math-worker.js',document.baseURI),{name:'NIM Studio Math Batch '+index});
+        timer=setTimeout(()=>finish({ok:false,error:'計算時間の上限（15秒）を超えました'}),REQUEST_TIMEOUT);
+        instance.onmessage=event=>{const data=event.data||{};finish(data.ok?{ok:true,result:String(data.result||'')}:{ok:false,error:String(data.error||'計算に失敗しました')});};
+        instance.onerror=event=>finish({ok:false,error:'計算Workerエラー: '+String(event&&event.message||'不明')});
+        instance.onmessageerror=()=>finish({ok:false,error:'計算Workerとの通信に失敗しました'});
+        instance.postMessage({id:index,task:tasks[index]});
+      }catch(error){finish({ok:false,error:String(error&&error.message||error)});}
+    });}
+    async function runner(){while(true){const index=cursor++;if(index>=tasks.length)return;results[index]=await runOne(index);}}
+    return Promise.all(Array.from({length:concurrency},()=>runner())).then(()=>results);
+  }
   function execute(input){
     return new Promise((resolve,reject)=>{
       let active;
@@ -55,5 +77,5 @@
       }
     });
   }
-  root.NimMathWorker=Object.freeze({execute,stop:()=>stopWorker('計算Workerを停止しました')});
+  root.NimMathWorker=Object.freeze({execute,executeBatch,stop:()=>stopWorker('計算Workerを停止しました')});
 })(globalThis);

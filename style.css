@@ -1215,3 +1215,6 @@ body { overscroll-behavior:none; }
   font-size:11px;
   line-height:1.6;
 }
+
+/* v2.1.0 API key pool */
+#keyPool{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;min-height:76px;resize:vertical}

@@ -79,3 +79,12 @@ test("Japanese instructions are separated from mathematical expressions",()=>{
  assert.throws(()=>executeMathText("これを計算して"),/数式|分離/);
  assert.throws(()=>evaluateExpression("2+2を計算して"),/日本語/);
 });
+
+test("validates structured calc tasks and rejects Japanese, unknown LaTeX and function definitions",()=>{
+ assert.deepEqual(NimMathEngine.validateCalcTask({op:"evaluate",expr:"2+2"}),{op:"evaluate",expr:"2+2"});
+ assert.equal(NimMathEngine.validateCalcTask({op:"integrate",expr:"sin(x)",var:"x",min:0,max:1}).op,"integrate_numeric");
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"2+2 を計算して"}),/日本語|全角/);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"\\diamond(x)"}),/LaTeX/);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"I(k)=k^2"}),/関数定義/);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"factor",expr:"x=2"}),/等式/);
+});

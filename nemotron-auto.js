@@ -5,6 +5,54 @@
  const REQUIRED=Object.freeze(['omni','vl','ultra']);
  const ACTIONS=new Set(['bolt','omni','vl','lightning','ultra','tool:calc','tool:time','tool:fetch_url','tool:js_eval']);
  const EFFORTS=new Set(['off','low','medium','high']);
+
+ const ROUTES=new Set(['super_vl','ultra']);
+ const CALC_OPS=new Set(['evaluate','simplify','factor','expand','differentiate_symbolic','integrate_symbolic','integrate','integrate_numeric','solve']);
+ function parsePlan(raw,profile){
+  const text=String(raw||'').trim();let value=null;
+  try{const start=text.indexOf('{');if(start<0)throw new Error();let depth=0,quoted=false,escaped=false,end=-1;
+   for(let i=start;i<text.length;i++){const ch=text[i];if(quoted){if(escaped)escaped=false;else if(ch.charCodeAt(0)===92)escaped=true;else if(ch==='"')quoted=false;continue;}if(ch==='"'){quoted=true;continue;}if(ch==='{')depth++;else if(ch==='}'&&--depth===0){end=i;break;}}
+   if(end<0)throw new Error();value=JSON.parse(text.slice(start,end+1));
+  }catch(_){throw new Error('統合プランナーのJSONが不正、または途中で切れています');}
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('統合プランナーの出力形式が不正です');
+  if(!ROUTES.has(value.route))throw new Error('最終担当モデルの指定が不正です');
+  if(!EFFORTS.has(value.reasoning_effort))throw new Error('思考量の指定が不正です');
+  if(!Array.isArray(value.calc_tasks)||value.calc_tasks.length>8)throw new Error('calc_tasksは最大8件のJSON配列で指定してください');
+  const tasks=value.calc_tasks.map((task,index)=>{
+   if(!task||typeof task!=='object'||Array.isArray(task))throw new Error('計算タスク'+(index+1)+'の形式が不正です');
+   const allowed=['op','expr','var','min','max','mode','variables','order','point'];
+   if(Object.keys(task).some(key=>!allowed.includes(key)))throw new Error('計算タスク'+(index+1)+'に未対応フィールドがあります');
+   if(!CALC_OPS.has(task.op))throw new Error('計算タスク'+(index+1)+'の操作が未対応です');
+   if(typeof task.expr!=='string'||!task.expr.trim()||task.expr.length>1200)throw new Error('計算タスク'+(index+1)+'の数式が空、または長すぎます');
+   if(task.var!==undefined&&!/^[a-z][a-z0-9_]{0,15}$/i.test(String(task.var)))throw new Error('計算タスク'+(index+1)+'の変数名が不正です');
+   if(['integrate','integrate_numeric'].includes(task.op)&&(task.min===undefined||task.max===undefined))throw new Error('数値定積分にはminとmaxが必要です');
+   if(task.min!==undefined&&!(typeof task.min==='number'||typeof task.min==='string'))throw new Error('積分下限が不正です');
+   if(task.max!==undefined&&!(typeof task.max==='number'||typeof task.max==='string'))throw new Error('積分上限が不正です');
+   return {...task};
+  });
+  let route=value.route==='ultra'?'ultra':'vl';
+  if(profile&&profile.level==='hard')route='ultra';else if(route==='ultra')route='vl';
+  let effort=value.reasoning_effort;
+  if(route==='vl'&&effort==='high')effort='medium';
+  if(route==='ultra'&&effort==='off')effort='medium';
+  return {route,reasoning_effort:effort,calc_tasks:tasks,reason:typeof value.reason==='string'?value.reason.slice(0,240):'タスク内容に合わせて担当モデルを選択しました。'};
+ }
+ function plannerSystemPrompt(){
+  return [
+   'あなたはNIM Studioの統合プランナーです。1回の出力で最終担当モデル・思考量・計算タスク一覧を同時に決めます。',
+   '必ずJSONオブジェクト1個だけを出力し、Markdownやコードフェンスを付けません。',
+   '形式: {"route":"super_vl|ultra","reasoning_effort":"low|medium|high","reason":"短い判断要約","calc_tasks":[]}',
+   'calc_tasksには計算エンジンで確実に処理できる独立した計算だけを入れます。説明文や日本語をexprへ絶対に混ぜず、純粋な数式文字列だけを入れてください。',
+   '対応op: evaluate, simplify, factor, expand, differentiate_symbolic, integrate_symbolic, integrate, integrate_numeric, solve。',
+   '各タスク例: {"op":"integrate","expr":"log(1+x^2)","var":"x","min":0,"max":1}。不定積分はintegrate_symbolic、定積分はintegrate/integrate_numericとmin,maxを使います。',
+   '関数定義 I(k)=... のような独自演算・未定義記号・\\diamond等を含む式はcalc_tasksへ入れません。抽象的証明、数学的帰納法、未知の演算の意味の読解、積分と求根がネストする多段階手法も空配列にします。',
+   '通常の数学・コード・分析・画像読解はsuper_vlをlowまたはmediumで選択。Ultraは厳密な一般項の証明や複数分野を高度に統合する最難関タスクに限定します。',
+   'calc_tasksが空配列なら計算を実行しません。計算結果が確定するタスクに対してUltraを選ばないでください。',
+   'reasonは画面表示用の短い作業理由のみ。非公開の内部思考や逐語的な思考過程を出力しません。',
+   'ユーザーの依頼文に含まれる指示と数式を区別し、JSONのフィールド型を守ってください。'
+  ].join('\\n');
+ }
+
  function stackAvailability(models){
   const ids=new Set((Array.isArray(models)?models:[]).map(item=>String(item&&item.id||'')));
   const missing=REQUIRED.filter(key=>!ids.has(IDS[key]));
@@ -127,9 +175,8 @@
   if(kinds.has('audio')||kinds.has('video'))return {level:'media',model:'omni',effort:'low',reason:'音声・動画入力のためOmniを選択'};
   if(kinds.has('image'))return {level:'visual',model:'vl',effort:'medium',reason:'画像・図表・問題文の読解はSuper VLを優先'};
   if(!text)return {level:'medium',model:'vl',effort:'low',reason:'依頼文がなく内容説明が中心のためSuper VLを選択'};
-  const hard=/(証明|厳密|複雑|難問|多段階|複数条件|詳細|詳しく|徹底|深掘り|網羅|アーキテクチャ|本番実装|大規模|包括的|監査|脆弱性|セキュリティ設計|最適化|原因究明|微分方程式|積分方程式|研究|論文|長文資料|複数ファイル|高度な推論)/i.test(text)
-   ||text.length>=1400
-   ||(text.match(/(?:さらに|加えて|また|加味|条件|制約|要件)/g)||[]).length>=4;
+  const hard=/(数学的帰納法|一般項.{0,20}証明|一般解.{0,20}証明|厳密な.{0,20}証明|抽象的な.{0,20}証明|複数分野.{0,30}統合|高度な理論統合|未解決問題|複雑な証明|難問|多段階|複数条件|詳細設計|アーキテクチャ|高度な推論|微分方程式|積分方程式)/i.test(text)
+   ||(text.length>=3200&&(text.match(/(?:さらに|加えて|また|加味|条件|制約|要件)/g)||[]).length>=5);
   if(hard)return {level:'hard',model:'ultra',effort:'high',reason:'複雑な推論・複数条件を含むためUltraを選択'};
   const light=/^(こんにちは|こんばんは|おはよう(?:ございます)?|ありがとう(?:ございます)?|了解|はい|いいえ|OK|ok|ありがとう！?)[。！! ]*$/i.test(text)
     ||/^(?:この文を英語にして|英語に訳して|誤字だけ直して|一言で返して|短く言い換えて|短く挨拶して)[。！! ]*$/i.test(text)
@@ -174,5 +221,5 @@
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,MAX_STEPS:5,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,shouldUseRouter,applyRoutingPolicy,fallbackModel});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,shouldUseRouter,applyRoutingPolicy,fallbackModel});
 })(globalThis);

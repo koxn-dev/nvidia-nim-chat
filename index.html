@@ -115,7 +115,9 @@
       <section class="settings-section">
         <h3>接続</h3>
         <label>API Base URL<input id="base" type="url" value="https://nim-studio-proxy.study-eval-demo.workers.dev/v1" required></label>
-        <label>NVIDIA API Key<input id="key" type="password" placeholder="nvapi-…" autocomplete="off" required></label>
+        <label>メイン NVIDIA API Key<input id="key" type="password" placeholder="nvapi-…" autocomplete="off" required></label>
+        <label>追加 API Keys（任意・最大3本）<textarea id="keyPool" rows="3" placeholder="nvapi-… を1行に1本ずつ入力" autocomplete="off" spellcheck="false"></textarea></label>
+        <p class="help">HTTP 429が返った場合は、設定した別のキーへ自動で切り替えます。キーはこのブラウザのローカル保存領域に保存され、GitHubへは送信されません。共有端末では追加キーを登録しないでください。</p>
         <p class="help">通常は変更不要です。NVIDIA APIへの通信はCloudflare Worker経由で中継します。APIキーは<a href="https://build.nvidia.com/" target="_blank" rel="noopener noreferrer">NVIDIA API Catalog</a>で発行します。</p>
       </section>
 

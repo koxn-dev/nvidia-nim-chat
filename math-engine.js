@@ -367,6 +367,39 @@ function freeFormRequest(input) {
   }
   return {op:'evaluate',expr:source};
 }
+
+export function validateCalcTask(task) {
+  if(!task||typeof task!=='object'||Array.isArray(task))error('計算タスクはJSONオブジェクトで指定してください');
+  const op=String(task.op||'').toLowerCase();
+  const allowed=['op','expr','var'];
+  if(['integrate','integrate_numeric'].includes(op))allowed.push('min','max');
+  if(op==='evaluate')allowed.push('mode','variables');
+  if(op==='differentiate_symbolic')allowed.push('order');
+  if(Object.keys(task).some(key=>!allowed.includes(key)))error('計算タスクに未対応フィールドがあります');
+  const map={integrate:'integrate_numeric',integrate_numeric:'integrate_numeric',evaluate:'evaluate',simplify:'simplify',factor:'factor',expand:'expand',differentiate_symbolic:'differentiate_symbolic',integrate_symbolic:'integrate_symbolic',solve:'solve'};
+  if(!map[op])error('計算タスクの操作が未対応です: '+op);
+  if(typeof task.expr!=='string')error('計算タスクのexprは文字列で指定してください');
+  const raw=task.expr.trim();
+  if(/[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(raw))error('数式に日本語・全角文字が混ざっています。数式だけを指定してください');
+  const commands=raw.match(/\\[A-Za-z]+/g)||[];
+  const allowedLatex=/^\\(?:left|right|displaystyle|textstyle|cdot|times|div|int|pi|tau|infty|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|mathrm|operatorname|frac|dfrac|tfrac|quad|qquad)$/;
+  for(const command of commands)if(!allowedLatex.test(command))error('未対応のLaTeX記号です: '+command);
+  if(/^[A-Za-z][A-Za-z0-9_]*\s*\([^()]*\)\s*=/.test(raw))error('関数定義形式の式は計算ツールで扱えません。推論モデルへ引き継いでください');
+  if(op!=='solve'&&/(^|[^<>=])=([^=]|$)/.test(raw))error('等式を含む式はsolve以外では扱えません');
+  const expr=validateExpression(raw,1200),variable=String(task.var||'x');
+  if(!/^[a-z][a-z0-9_]{0,15}$/i.test(variable))error('変数名が不正です');
+  if(['integrate','integrate_numeric'].includes(op)){
+    if(task.min===undefined||task.max===undefined)error('定積分にはminとmaxが必要です');
+    return {op:'integrate_numeric',expr,variable,lower:task.min,upper:task.max};
+  }
+  const request={op:map[op],expr};
+  if(op!=='evaluate')request.variable=variable;
+  if(op==='evaluate'&&task.mode!==undefined)request.mode=task.mode;
+  if(op==='evaluate'&&task.variables!==undefined)request.variables=task.variables;
+  if(op==='differentiate_symbolic'&&task.order!==undefined)request.order=task.order;
+  return request;
+}
+
 function parseRequest(input) {
   if(typeof input!=='string')return input;
   const text=input.trim();
@@ -461,7 +494,7 @@ export function evaluateExpression(expression,options={}) {
   return textValue(value);
 }
 export const NimMathEngineAPI=Object.freeze({
-  executeMathRequest,executeText:executeMathText,evaluateExpression,extractMathExpression,
+  executeMathRequest,executeText:executeMathText,evaluateExpression,extractMathExpression,validateCalcTask,
   compileExpression,integrateNumeric,solveExpression:solveEquation
 });
 if(typeof globalThis!=='undefined')globalThis.NimMathEngine=NimMathEngineAPI;

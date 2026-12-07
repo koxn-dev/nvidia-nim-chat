@@ -118,3 +118,23 @@ test("ordinary chat skips router calls while deterministic tool intents use it",
 test("long or multi-constraint prompts are escalated to Ultra",()=>{
  assert.equal(auto.classifyTask("この設計について詳しく教えて。".repeat(80),[]).model,"ultra");
 });
+
+test("planner parses one structured route and calculation list",()=>{
+ const plan=auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",reason:"通常数学",calc_tasks:[{op:"integrate",expr:"log(1+x^2)",var:"x",min:0,max:1}]}),auto.classifyTask("積分して",[]));
+ assert.equal(plan.route,"vl");assert.equal(plan.reasoning_effort,"low");assert.equal(plan.calc_tasks.length,1);assert.equal(plan.calc_tasks[0].min,0);
+});
+test("planner limits Ultra to hard tasks and reduces routine high effort",()=>{
+ const routine=auto.parsePlan('{"route":"ultra","reasoning_effort":"high","calc_tasks":[]}',auto.classifyTask("普通の数学を説明して",[]));
+ assert.equal(routine.route,"vl");assert.equal(routine.reasoning_effort,"medium");
+ const hard=auto.parsePlan('{"route":"super_vl","reasoning_effort":"medium","calc_tasks":[]}',auto.classifyTask("数学的帰納法で一般項を厳密に証明して",[]));
+ assert.equal(hard.route,"ultra");
+});
+test("planner rejects malformed calc tasks and more than eight tasks",()=>{
+ assert.throws(()=>auto.parsePlan('{"route":"super_vl","reasoning_effort":"low","calc_tasks":[{"op":"evaluate","expr":"2+2","extra":"bad"}]}',auto.classifyTask("計算",[])));
+ assert.throws(()=>auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",calc_tasks:Array(9).fill({op:"evaluate",expr:"2+2"})}),auto.classifyTask("計算",[])));
+});
+test("planner prompt separates formulas from Japanese instructions and emits one JSON plan",()=>{
+ assert.match(auto.plannerSystemPrompt(),/calc_tasks/);
+ assert.match(auto.plannerSystemPrompt(),/日本語をexprへ絶対に混ぜず/);
+ assert.match(auto.plannerSystemPrompt(),/1回の出力/);
+});

@@ -13,7 +13,8 @@ function corsHeaders(origin) {
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, NVCF-INPUT-ASSET-REFERENCES",
-    "Access-Control-Max-Age": "86400"
+    "Access-Control-Max-Age": "86400",
+    "Access-Control-Expose-Headers": "Retry-After, X-NIM-Rate-Limit"
   });
   if (ALLOWED_ORIGINS.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
   return headers;
@@ -118,7 +119,7 @@ export default {
           { error: { message: "Rate limit exceeded. Please retry in about one minute." } },
           429,
           origin,
-          { "Retry-After": "60" }
+          { "Retry-After": "60", "X-NIM-Rate-Limit": "worker" }
         );
       }
     } catch {
