@@ -15,7 +15,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install pinned math dependencies
+        run: npm install --no-audit --no-fund --package-lock=false
+      - name: Build math engine and isolated Worker
+        run: npm run build:math
       - run: node --check app.js
+      - run: node --check math-engine.js
+      - run: node --check math-worker.js
+      - run: node --check math-engine-client.js
+      - run: node --check orchestrator-tools.js
       - run: node --check markdown.js
       - run: npm test
       - name: Smoke-test deployed Worker

@@ -18,6 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned math dependencies
+        run: npm install --no-audit --no-fund --package-lock=false
+      - name: Build math engine and isolated Worker
+        run: npm run build:math
+      - name: Remove development dependencies from deployment artifact
+        run: rm -rf node_modules
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -297,7 +297,6 @@ function makeToolCard(message,call) {
   if(!done){const button=document.createElement('button');button.type='button';button.className='tool-result-button';button.textContent='実行結果を入力';button.addEventListener('click',()=>provideToolResult(message,call));card.append(button);}
   return card;
 }
-function buildMessage(message,chat) {
 function typesetMath(element) {
   const renderMath = globalThis.renderMathInElement;
   if (!element || typeof renderMath !== 'function') return;
@@ -339,7 +338,67 @@ function typesetMath(element) {
   }
 }
 
-  const row=document.createElement('article');row.className='message '+message.role;
+
+let autoFollowMessages = true;
+const STREAM_RENDER_INTERVAL = 52;
+
+function isMessagesNearBottom(threshold = 96) {
+  if (!el.messages) return true;
+  const remaining = el.messages.scrollHeight - el.messages.clientHeight - el.messages.scrollTop;
+  return remaining <= threshold;
+}
+let userPausedAutoFollow = false;
+function pauseAutoFollow() {
+  userPausedAutoFollow = true;
+  autoFollowMessages = false;
+}
+function updateAutoFollowFromScroll() {
+  if (userPausedAutoFollow) {
+    if (isMessagesNearBottom(24)) { userPausedAutoFollow = false; autoFollowMessages = true; }
+    else { autoFollowMessages = false; }
+    return;
+  }
+  autoFollowMessages = isMessagesNearBottom(72);
+}
+function scrollMessagesToBottom(force = false) {
+  if (force) { userPausedAutoFollow = false; autoFollowMessages = true; }
+  if (!autoFollowMessages || !el.messages) return;
+  el.messages.scrollTop = el.messages.scrollHeight;
+}
+function setTransientMessageValue(message, key, value) {
+  try {
+    if (Object.prototype.hasOwnProperty.call(message, key)) message[key] = value;
+    else Object.defineProperty(message, key, { value, writable: true, configurable: true, enumerable: false });
+  } catch (_) {}
+}
+function flushStreamingMessage(message) {
+  if (message._streamRenderTimer) clearTimeout(message._streamRenderTimer);
+  setTransientMessageValue(message, '_streamRenderTimer', null);
+  const node = message._node;
+  const body = node && node._bodyElement;
+  if (!node || !body || !node.isConnected) return;
+  const container = el.messages;
+  const wasFollowing = autoFollowMessages && isMessagesNearBottom();
+  const previousTop = container.scrollTop;
+  body.innerHTML = globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
+  typesetMath(body);
+  if (wasFollowing) {
+    autoFollowMessages = true;
+    scrollMessagesToBottom();
+  } else {
+    container.scrollTop = previousTop;
+    autoFollowMessages = false;
+  }
+}
+function scheduleStreamingMessage(message) {
+  if (message._streamRenderTimer) return;
+  const timer = setTimeout(() => flushStreamingMessage(message), STREAM_RENDER_INTERVAL);
+  setTransientMessageValue(message, '_streamRenderTimer', timer);
+}
+
+
+function buildMessage(message,chat) {
+  const row=document.createElement('article');row.className='message '+message.role+(message.role==='assistant'&&!message.done?' is-streaming':'')+(message._node?' is-updating':'');
   const head=document.createElement('div');head.className='message-head';
   const role=document.createElement('span');role.className='role-label';
   role.textContent=message.role==='user'?'あなた':(message.role==='tool'?'ツール結果':'AIアシスタント');head.append(role);
@@ -366,6 +425,7 @@ function typesetMath(element) {
     details.append(summary,entries);row.append(details);
   }
   const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
+  Object.defineProperty(row,'_bodyElement',{value:body,writable:true,configurable:true,enumerable:false});
   if (message.role !== 'assistant' || message.done) typesetMath(body);
   row.append(body);
   if(message.role==='user'){renderMedia(row,message.content);renderAttachmentInfo(row,message.attachments);}
@@ -429,12 +489,22 @@ function renderChat() {
     const node=buildMessage(message,chat);el.messages.append(node);
     try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
   });
-  el.messages.scrollTop=el.messages.scrollHeight;
+  scrollMessagesToBottom(true);
 }
 function updateMessage(message) {
   if(!message._node)return;
+  const container=el.messages;
+  const wasFollowing=autoFollowMessages&&isMessagesNearBottom();
+  const previousTop=container.scrollTop;
   const node=buildMessage(message,activeChat());message._node.replaceWith(node);
   try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
+  if(wasFollowing) {
+    autoFollowMessages=true;
+    scrollMessagesToBottom();
+  } else {
+    container.scrollTop=previousTop;
+    autoFollowMessages=false;
+  }
 }
 function openSettings() {
   $('#base').value=state.config.base;$('#key').value=state.config.key;renderModelTestOptions();$('#systemPrompt').value=state.prefs.systemPrompt;
@@ -618,7 +688,7 @@ async function readSSE(response,message) {
         if(index===0)applyChoice(message,choice);
         else{message.alternatives=message.alternatives||[];const n=index-1;if(!message.alternatives[n])message.alternatives[n]={content:''};applyChoice(message.alternatives[n],choice);}
       });
-      updateMessage(message);el.messages.scrollTop=el.messages.scrollHeight;
+      scheduleStreamingMessage(message);
     }catch(_){}
   }
   while(!finished){
@@ -626,11 +696,13 @@ async function readSSE(response,message) {
     buffer+=decoder.decode(part.value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop()||'';lines.forEach(parseLine);
   }
   if(buffer.trim())parseLine(buffer);
+  flushStreamingMessage(message);
 }
 function addAssistant(chat) {
   const message={role:'assistant',content:'',model:chat.model,reasoningSummary:'',internalReasoning:'',tool_calls:[],toolResults:{},done:false};
   chat.messages.push(message);const node=buildMessage(message,chat);el.messages.append(node);
   try{Object.defineProperty(message,'_node',{value:node,writable:true,configurable:true,enumerable:false});}catch(_){}
+  scrollMessagesToBottom();
   return message;
 }
 
@@ -955,7 +1027,7 @@ async function runNemotronAuto(chat,message){
     state.busy=false;state.controller=null;renderComposerControls(activeChat());
     el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
     el.send.title='送信';el.send.disabled=!state.config.key||!el.model.value;
-    persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
+    persist();renderHistory();
   }
 }
 function agentKeyIsVision(action){return action==='omni'||action==='vl';}
@@ -986,7 +1058,7 @@ async function runAssistant(chat,message) {
     updateMessage(message);
   }finally{
     state.busy=false;state.controller=null;renderComposerControls(activeChat());el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';el.send.title='送信';
-    el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();el.messages.scrollTop=el.messages.scrollHeight;
+    el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();
   }
 }
 async function verifySelectedModel() {
@@ -1268,6 +1340,10 @@ async function importHistory(file) {
 }
 
 function wire() {
+  el.messages.addEventListener('scroll',updateAutoFollowFromScroll,{passive:true});
+  el.messages.addEventListener('wheel',(event)=>{if(event.deltaY<0)pauseAutoFollow();},{passive:true});
+  el.messages.addEventListener('touchstart',pauseAutoFollow,{passive:true});
+  el.messages.addEventListener('keydown',(event)=>{if(['PageUp','ArrowUp','Home'].includes(event.key))pauseAutoFollow();},{passive:true});
   el.messages.addEventListener('click',(event)=>{
     const download=event.target.closest('.code-download');
     if(download){

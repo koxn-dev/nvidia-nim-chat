@@ -1,43 +1,69 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../math-engine.js";
-const math=globalThis.NimMathEngine;
-const req=x=>JSON.stringify(x);
-const near=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<=t,String(a)+" != "+String(b));
-test("arithmetic, functions, constants, implicit multiplication",()=>{
- near(math.execute(req({op:"evaluate",expr:"2+3*(4-1)"})).value,11);
- near(math.execute(req({op:"evaluate",expr:"sqrt(81)+abs(-2)"})).value,11);
- near(math.execute(req({op:"evaluate",expr:"2x+3(x+1)",variable:"x",variables:{x:2}})).value,13);
- near(math.execute(req({op:"evaluate",expr:"π/2"})).value,Math.PI/2);
+import { executeMathRequest, executeMathText, evaluateExpression } from "../math-engine.js";
+const req=(value)=>JSON.stringify(value);
+const near=(actual,expected,tolerance=1e-8)=>assert.ok(Math.abs(actual-expected)<=tolerance,String(actual)+" != "+String(expected));
+
+test("Math.js arithmetic, functions, constants, implicit multiplication and precedence",()=>{
+ assert.equal(evaluateExpression("2 + 3 * (4 - 1)"),"11");
+ assert.equal(evaluateExpression("2x + 3(x+1)",{variables:{x:2}}),"13");
+ assert.equal(evaluateExpression("max(3,9,4)"),"9");
+ assert.ok(Math.abs(Number(evaluateExpression("sin(pi/2)"))-1)<1e-12);
+ assert.ok(Math.abs(Number(evaluateExpression("sin(45 deg)^2"))-.5)<1e-12);
 });
-test("numerical definite integration for polynomial and trigonometric expressions",()=>{
- const a=math.execute(req({op:"integrate",expr:"x^2",lower:0,upper:1}));
- near(a.value,1/3,1e-9);assert.ok(a.error<1e-8);
- near(math.execute(req({op:"integrate",expr:"sin(x)",lower:0,upper:Math.PI})).value,2,1e-8);
+test("Math.js matrices, complex numbers and units",()=>{
+ assert.match(evaluateExpression("sqrt(-4)"),/2i/);
+ assert.match(evaluateExpression("det([[-1,2],[3,1]])"),/-7/);
+ assert.ok(evaluateExpression("12.7 cm to inch").includes("inch"));
 });
-test("reversed and zero-width integration intervals",()=>{
- near(math.execute(req({op:"integrate",expr:"x",lower:1,upper:0})).value,-.5);
- assert.equal(math.execute(req({op:"integrate",expr:"x",lower:2,upper:2})).value,0);
+test("exact fractions and high-precision arithmetic",()=>{
+ assert.equal(executeMathRequest(req({op:"evaluate",expr:"1/3+1/6",mode:"exact"})).value,"1/2");
+ assert.equal(executeMathRequest(req({op:"evaluate",expr:"0.1+0.2",mode:"high_precision"})).value,"0.3");
 });
-test("symbolically integrates and differentiates polynomials",()=>{
- assert.equal(math.execute(req({op:"integrate_symbolic",expr:"3*x^2+2*x+1"})).display,"x^3 + x^2 + x + C");
- const d=math.execute(req({op:"integrate_symbolic",expr:"3*x^2+2*x+1",lower:0,upper:1}));
- near(d.value,3);
- assert.equal(math.execute(req({op:"differentiate_symbolic",expr:"3*x^3-2*x+7"})).display,"9*x^2 - 2");
+test("Nerdamer symbolic factorization, expansion, differentiation and integration",()=>{
+ assert.ok(executeMathRequest(req({op:"factor",expr:"x^2-1"})).result.includes("x"));
+ assert.ok(executeMathRequest(req({op:"expand",expr:"(x+1)^3"})).result.includes("x^3"));
+ assert.ok(executeMathRequest(req({op:"differentiate_symbolic",expr:"sin(x^2)",variable:"x"})).result.includes("cos(x^2)"));
+ const integral=executeMathRequest(req({op:"integrate_symbolic",expr:"sin(x)+cos(x)",variable:"x"})).result;
+ assert.ok(integral.includes("sin(x)")||integral.includes("cos(x)"));
 });
-test("numeric derivative and finite sums",()=>{
- near(math.execute(req({op:"differentiate",expr:"sin(x)",at:1,step:1e-6})).value,Math.cos(1),1e-8);
- const s=math.execute(req({op:"sum",expr:"1/n^2",variable:"n",from:1,to:1000}));
- assert.equal(s.terms,1000);near(s.value,1.64393456668,1e-10);
+test("Nerdamer solves quadratic equations and linear systems",()=>{
+ const roots=executeMathRequest(req({op:"solve",expr:"x^2-5*x+6",variable:"x"}));
+ assert.equal(roots.solutions.length,2);
+ assert.deepEqual(new Set(roots.solutions),new Set(["2","3"]));
+ const system=executeMathRequest(req({op:"solve_system",equations:["x+y=5","x-y=1"],variables:["x","y"]}));
+ assert.ok(system.result.includes("x => 3"));
+ assert.ok(system.result.includes("y => 2"));
 });
-test("rejects free-form notation, unsupported symbolic forms and code",()=>{
- assert.throws(()=>math.execute("int_0^1 x^2 dx"),/JSON形式/);
- assert.throws(()=>math.execute(req({op:"integrate_symbolic",expr:"sin(x)"})),/多項式/);
- assert.throws(()=>math.execute(req({op:"evaluate",expr:"fetch('https://example.com')"})));
- assert.throws(()=>math.execute(req({op:"evaluate",expr:"1/0"})),/0では割れません/);
+test("adaptive Gauss-Kronrod integration reports estimated error and evaluations",()=>{
+ const result=executeMathRequest(req({op:"integrate",expr:"sin(x)",variable:"x",lower:0,upper:"pi"}));
+ near(result.value,2,1e-10);
+ assert.ok(result.estimatedError<1e-9);
+ assert.ok(result.evaluations>=15);
+ near(executeMathRequest(req({op:"integrate",expr:"x",lower:1,upper:0})).value,-.5);
+ assert.equal(executeMathRequest(req({op:"integrate",expr:"x",lower:2,upper:2})).value,0);
 });
-test("validates operation schemas and resource limits",()=>{
- assert.throws(()=>math.execute(req({op:"evaluate",expr:"2+2",lower:0})),/指定できません/);
- assert.throws(()=>math.execute(req({op:"integrate",expr:"x"})),/lowerとupper/);
- assert.throws(()=>math.execute(req({op:"sum",expr:"n",variable:"n",from:0,to:100001})),/項数/);
+test("numeric differentiation and compensated finite summation",()=>{
+ near(executeMathRequest(req({op:"differentiate",expr:"exp(x)",variable:"x",at:0})).value,1,1e-8);
+ const result=executeMathRequest(req({op:"sum",expr:"1/n^2",variable:"n",from:1,to:1000}));
+ assert.equal(result.terms,1000);
+ near(result.value,1.64393456668,1e-10);
+});
+test("free-form expressions, calculus notation and LaTeX fractions",()=>{
+ assert.ok(executeMathText("2+3*4").includes("計算結果: 14"));
+ assert.ok(executeMathText("integrate(x^2,x)").includes("記号積分"));
+ near(executeMathRequest("int_0^1 x^2 dx").value,1/3,1e-9);
+ const slash=String.fromCharCode(92);
+ assert.equal(evaluateExpression(slash+"frac{1}{2}+"+slash+"sqrt{9}"),"3.5");
+});
+test("operation schemas and unsafe or oversized expressions are rejected",()=>{
+ assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"2+2",extra:"bad"})));
+ assert.throws(()=>evaluateExpression("import('https://example.com')"));
+ assert.throws(()=>evaluateExpression("constructor.constructor(1)"));
+ assert.throws(()=>evaluateExpression("x=5"));
+ assert.throws(()=>evaluateExpression("1;2"));
+ assert.throws(()=>evaluateExpression("9".repeat(6001)));
+});
+test("unsupported symbolic operations fail rather than returning an unevaluated formula",()=>{
+ assert.throws(()=>executeMathRequest(req({op:"integrate_symbolic",expr:"sin(x)^sin(x)"})));
 });

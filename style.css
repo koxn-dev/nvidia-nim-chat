@@ -15,7 +15,7 @@ a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
 .model-area{display:flex;align-items:center;gap:9px;min-width:0}.status-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px #b8f36b66}
 select{background:#1b231d;color:var(--text);border:1px solid #364137;border-radius:8px;padding:8px 32px 8px 10px;max-width:min(56vw,520px);min-width:0}
 #model{font-size:13px}.topbar-right{margin-left:auto;display:flex;align-items:center;gap:17px}.connection{font-size:11px;color:var(--muted);white-space:nowrap}.connection.ok{color:var(--accent)}.docs-link{font-size:11px;color:#9eae9f;white-space:nowrap}.icon-button{border:0;background:none;color:#a8b5a9;padding:7px 9px;border-radius:7px;font-size:18px}.icon-button:hover{background:#202820;color:var(--text)}.mobile-menu{display:none}
-.messages{flex:1;overflow:auto;padding:36px clamp(18px,7vw,105px) 28px;scroll-behavior:smooth}
+.messages{flex:1;overflow:auto;padding:36px clamp(18px,7vw,105px) 28px;scroll-behavior:auto}
 .welcome{max-width:680px;margin:8vh auto 0}.welcome-symbol{color:var(--accent);font-size:38px}.welcome h1{font-size:clamp(42px,6vw,74px);line-height:1.02;letter-spacing:-.065em;margin:12px 0}.welcome h1 em{font-style:normal;color:var(--accent)}.welcome-copy{color:var(--muted);max-width:440px}.welcome .primary-button{margin-top:22px}
 .primary-button{border:0;border-radius:9px;background:var(--accent);color:#182015;padding:11px 16px;font-weight:750}.primary-button:hover{background:var(--accent2)}
 .message{max-width:900px;margin:0 auto 29px;min-width:0}.message-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}.role-label{font-size:10px;letter-spacing:.12em;color:#9aaa9c;font-weight:700}.model-label{font-size:10px;color:#6f7d72}.message-body{line-height:1.82;overflow-wrap:anywhere}.message.user .message-body{background:#1b241e;border:1px solid #303c32;border-radius:12px;padding:14px 16px}.message.assistant .message-body{padding:2px 0}.message-body p{margin:0 0 12px}.message-body p:last-child{margin-bottom:0}.message-body pre{white-space:pre-wrap;overflow:auto;background:#0c100d;border:1px solid #303b31;border-radius:8px;padding:13px;color:#d4e5d5}.message-body code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em;background:#202a22;padding:2px 5px;border-radius:4px}.message-body pre code{background:none;padding:0}.message-body a{color:var(--accent2);text-decoration:underline}
@@ -1163,3 +1163,34 @@ body { overscroll-behavior:none; }
 
 /* v1.9.0 — adaptive model routing log */
 .orchestration-entry strong{min-width:max-content}
+
+
+/* v2.0.0 — incremental streaming, stable math layout, user-controlled scroll */
+.messages {
+  scroll-behavior: auto !important;
+  overscroll-behavior-y: contain;
+}
+.message.is-streaming,
+.message.is-updating {
+  animation: none !important;
+}
+.message-body {
+  min-height: 0;
+}
+.message-body .markdown-inline-math {
+  white-space: normal;
+}
+.message-body .katex {
+  font-variant-ligatures: none;
+}
+.message-body .markdown-math-block {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+@media (prefers-reduced-motion: reduce) {
+  .message { animation: none !important; }
+  .sidebar, .sidebar-backdrop { transition: none !important; }
+}
+
+/* v2.0.0 — math libraries, worker isolation and stable streaming */

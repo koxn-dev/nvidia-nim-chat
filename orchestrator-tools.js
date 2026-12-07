@@ -1,7 +1,7 @@
 'use strict';
 (function(root){
- function tokenize(source){return root.NimMathEngine.tokenize(source);}
- function evaluateExpression(source){return root.NimMathEngine.evaluateExpression(source);}
+ function tokenize(source){return root.NimMathEngine.compileExpression(source).node;}
+ function evaluateExpression(source){const value=root.NimMathEngine.evaluateExpression(source);const numeric=Number(value);return typeof value==='string'&&value.trim()!==''&&Number.isFinite(numeric)?numeric:value;}
  function getCurrentTime(){
   const now=new Date(),timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
   const local=new Intl.DateTimeFormat('ja-JP',{dateStyle:'full',timeStyle:'long',timeZone:timezone}).format(now);
@@ -83,7 +83,11 @@
   });
  }
  async function execute(toolId,instruction){
-  if(toolId==='tool:calc')return root.NimMathEngine.executeText(instruction);
+  if(toolId==='tool:calc'){
+   if(root.NimMathWorker&&typeof root.NimMathWorker.execute==='function')return await root.NimMathWorker.execute(instruction);
+   if(root.NimMathEngine&&typeof root.NimMathEngine.executeText==='function')return root.NimMathEngine.executeText(instruction);
+   throw new Error('数学エンジンが読み込まれていません。ページを再読み込みしてください。');
+  }
   if(toolId==='tool:time')return getCurrentTime();
   if(toolId==='tool:fetch_url')return fetchUrl(instruction);
   if(toolId==='tool:js_eval'){const result=await runJsSandbox(instruction);return result.ok?'実行ログ:\n'+(result.logs.join('\n')||'(console出力なし)')+'\n戻り値: '+result.result:'実行ログ:\n'+(result.logs.join('\n')||'(なし)')+'\nエラー: '+result.error;}
