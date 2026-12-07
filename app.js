@@ -937,7 +937,7 @@ async function runNemotronAuto(chat,message){
     };
     const log=(model,effort,status)=>appendOrchestrationLog(message,++step,model,effort,status);
     let plan={route:profile.model==='ultra'?'ultra':'super_vl',reasoning_effort:profile.effort==='high'?'high':(profile.effort==='medium'?'medium':'low'),calc_tasks:[],reason:profile.reason};
-    const calcIntent=NimNemotronAuto.shouldUseRouter(prompt)&&/(計算|算出|求めて|解いて|微分|積分|因数分解|方程式|連立|統計|平均|分散|標準偏差|平方根|行列|\\b\\d+(?:\\.\\d+)?\\s*[+*\\/\\^×÷-]\\s*\\d)/i.test(prompt);
+     const calcIntent=NimNemotronAuto.shouldUseRouter(prompt)&&/(計算|算出|求めて|解いて|微分|積分|因数分解|方程式|連立|統計|平均|分散|標準偏差|平方根|行列|\b\d+(?:\.\d+)?\s*[+*\/\^×÷-]\s*\d)/i.test(prompt);
     const lightningAvailable=state.models.some(item=>item.id===NEMOTRON_IDS.lightning);
     if(calcIntent&&lightningAvailable){
       log('Lightning 30B','low','計算が必要な依頼のため、計算タスクだけを1回で抽出します。');
@@ -947,6 +947,11 @@ async function runNemotronAuto(chat,message){
           {role:'user',content:'ユーザーの依頼:\\n'+prompt.slice(0,9000)+'\\n\\n添付メディア種別: '+(mediaKinds.join(', ')||'なし')+'\\n\\n会話の要点:\\n'+autoHistoryText(context,9000)+'\\n\\n初期分類: '+profile.level+' / '+profile.model+' / '+profile.effort+'\\n計算タスクを厳格なJSONで抽出してください。'}
         ],'low',{stream:false,maxTokens:3000,temperature:0.1});
         plan=NimNemotronAuto.parsePlan(planner.text,profile);
+        if(!plan.calc_tasks.length){
+          const recovered=NimNemotronAuto.fallbackCalcTasks(prompt);
+          if(recovered.length){plan={...plan,calc_tasks:recovered};log('Auto Calc Recovery','low','プランナーが空配列を返したため、依頼文から安全に抽出できる式をローカル検出して計算経路を復旧しました。');}
+          else log('Lightning 30B','low','依頼文から実行可能な数式を確定できないため、計算は行わず推論モデルへ引き継ぎます。');
+        }
         log('Lightning 30B','low','計算計画確定: '+plan.calc_tasks.length+'件。最終担当はローカル分類を優先します。');
       }catch(error){
         if(error.name==='AbortError')throw error;
@@ -955,7 +960,9 @@ async function runNemotronAuto(chat,message){
         log('Lightning 30B','low','計画を検証できないため計算を実行せず、推論モデルへ引き継ぎます。');
       }
     }else if(calcIntent){
-      log('Auto local planner','low','Lightning未接続のため計算タスク抽出をスキップし、推論モデルに直接引き継ぎます。');
+      const recovered=NimNemotronAuto.fallbackCalcTasks(prompt);
+      if(recovered.length){plan={...plan,calc_tasks:recovered};log('Auto Calc Recovery','low','Lightning未接続のため、依頼文から安全に抽出できる式をローカル検出して計算します。');}
+      else log('Auto local planner','low','Lightning未接続かつ実行可能な式を確定できないため、計算は行わず推論モデルへ引き継ぎます。');
     }else{
       log('Auto Router','',profile.reason+'。不要なプランナー呼び出しを省略します。');
     }

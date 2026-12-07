@@ -169,3 +169,11 @@ test("media models are optional and only required for their media type",()=>{
  assert.equal(auto.stackAvailability([{id:auto.IDS.vl}]).mediaAvailable,false);
  assert.equal(auto.stackAvailability([{id:auto.IDS.omni},{id:auto.IDS.vl}]).available,true);
 });
+
+test('recovers deterministic calculation tasks when planner returns an empty list',()=>{
+ assert.deepEqual(auto.fallbackCalcTasks('17*23を計算して'),[{op:'evaluate',expr:'17*23'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('2+3*4の値を求めて'),[{op:'evaluate',expr:'2+3*4'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('x^2を微分して'),[{op:'differentiate_symbolic',expr:'x^2',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('x^3の積分を求めて'),[{op:'integrate_symbolic',expr:'x^3',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('こんにちは'),[]);
+});

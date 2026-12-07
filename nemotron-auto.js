@@ -37,6 +37,15 @@
   if(route==='ultra'&&effort==='off')effort='medium';
   return {route,reasoning_effort:effort,calc_tasks:tasks,reason:typeof value.reason==='string'?value.reason.slice(0,240):'タスク内容に合わせて担当モデルを選択しました。'};
  }
+ function fallbackCalcTasks(prompt){
+  const text=String(prompt||'').trim();if(!text)return [];
+  const clean=text.replace(/[，。！!？?]/g,' ').replace(/\s+/g,' ').trim();
+  const numeric=clean.match(/(?:^|[^A-Za-z0-9_.])((?:\d+(?:\.\d+)?|\.\d+)\s*(?:[+*×÷/%^]|[-−])\s*(?:\d+(?:\.\d+)?|\.\d+)(?:\s*(?:[+*×÷/%^]|[-−])\s*(?:\d+(?:\.\d+)?|\.\d+))*)(?![A-Za-z0-9_.])/);
+  if(numeric&&/(計算|算出|求め|いくつ|値|evaluate)/i.test(clean))return [{op:'evaluate',expr:numeric[1].replace(/×/g,'*').replace(/÷/g,'/')}];
+  const symbolic=clean.match(/([0-9A-Za-z_()+\-*/^.,\s]+?)\s*(?:を|の)?\s*(微分|導関数|積分|原始関数)/);
+  if(symbolic){const expr=symbolic[1].trim().replace(/[、,]+$/,'');if(expr&&/^[0-9A-Za-z_()+\-*/^.,\s]+$/.test(expr))return [{op:symbolic[2]==='微分'||symbolic[2]==='導関数'?'differentiate_symbolic':'integrate_symbolic',expr,var:'x'}];}
+  return [];
+ }
  function plannerSystemPrompt(){
   return [
    'あなたはNIM Studioの統合プランナーです。1回の出力で最終担当モデル・思考量・計算タスク一覧を同時に決めます。',
@@ -246,5 +255,5 @@
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
 })(globalThis);
