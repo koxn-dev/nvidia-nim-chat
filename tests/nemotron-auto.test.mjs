@@ -115,8 +115,9 @@ test("ordinary chat skips router calls while deterministic tool intents use it",
  assert.equal(auto.shouldUseRouter("https://example.com を読んで要約して"),true);
  assert.equal(auto.shouldUseRouter("このコードを実行して"),true);
 });
-test("long or multi-constraint prompts are escalated to Ultra",()=>{
- assert.equal(auto.classifyTask("この設計について詳しく教えて。".repeat(80),[]).model,"ultra");
+test("verbosity alone does not trigger Ultra, but rigorous proof does",()=>{
+ assert.equal(auto.classifyTask("この設計について詳しく教えて。".repeat(80),[]).model,"vl");
+ assert.equal(auto.classifyTask("数学的帰納法で一般項を厳密に証明して",[]).model,"ultra");
 });
 
 test("planner parses one structured route and calculation list",()=>{
