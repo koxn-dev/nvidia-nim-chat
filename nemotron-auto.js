@@ -127,7 +127,7 @@
   if(kinds.has('audio')||kinds.has('video'))return {level:'media',model:'omni',effort:'low',reason:'音声・動画入力のためOmniを選択'};
   if(kinds.has('image'))return {level:'visual',model:'vl',effort:'medium',reason:'画像・図表・問題文の読解はSuper VLを優先'};
   if(!text)return {level:'medium',model:'vl',effort:'low',reason:'依頼文がなく内容説明が中心のためSuper VLを選択'};
-  const hard=/(証明|厳密|複雑|難問|多段階|複数条件|詳細設計|アーキテクチャ|本番実装|大規模|包括的|監査|脆弱性|セキュリティ設計|最適化|原因究明|微分方程式|積分方程式|研究|論文|長文資料|複数ファイル|高度な推論)/i.test(text)
+  const hard=/(証明|厳密|複雑|難問|多段階|複数条件|詳細|詳しく|徹底|深掘り|網羅|アーキテクチャ|本番実装|大規模|包括的|監査|脆弱性|セキュリティ設計|最適化|原因究明|微分方程式|積分方程式|研究|論文|長文資料|複数ファイル|高度な推論)/i.test(text)
    ||text.length>=1400
    ||(text.match(/(?:さらに|加えて|また|加味|条件|制約|要件)/g)||[]).length>=4;
   if(hard)return {level:'hard',model:'ultra',effort:'high',reason:'複雑な推論・複数条件を含むためUltraを選択'};
