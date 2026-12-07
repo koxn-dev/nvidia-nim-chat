@@ -54,7 +54,7 @@
    'tool:calcの対応形式: evaluate={op,expr,variable?,variables?}; integrate={op,expr,variable?,lower,upper,tolerance?}; integrate_symbolic={op,expr,variable?,lower?,upper?}; differentiate={op,expr,variable?,at,step?}; differentiate_symbolic={op,expr,variable?}; sum={op,expr,variable?,from,to,step?}。',
    'integrateは定積分の数値近似でlowerとupperが必須。integrate_symbolicとdifferentiate_symbolicは多項式のみ。differentiateはatでの数値近似。sumは整数範囲の有限和。',
    '未対応の記号積分・極限・無限級数をtool:calcで解こうとしない。一般的な記号積分はlightningまたはultraに担当させる。計算エラー後は原因を確認して1回だけ修正し、同じ失敗を繰り返さない。',
-   'tool:timeのinstructionは空文字。tool:fetch_urlはhttps URLのみ。tool:js_evalはJavaScriptコードのみ。'
+   'tool:timeのinstructionは空文字。tool:fetch_urlはhttps URLのみ。tool:js_evalはJavaScriptコードのみ。',
    '必要な検証を行い、十分な情報が揃ったらultraでis_final=true。簡単な質問のみboltで最終回答可能。',
    '最大ステップ数に近づいたら新しい検証を増やさずultraへ引き継ぐ。',
    '形式例: {"thought":"解析します","next_action":"omni","effort":"low","instruction":"添付画像の内容を抽出","is_final":false}',
