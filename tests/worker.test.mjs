@@ -225,7 +225,7 @@ test("uploads an image through NVCF and returns only the asset ID", async () => 
 
   const response = await worker.fetch(request("/v1/assets/upload", {
     method: "POST",
-    headers: { Authorization: "Bearer test-key", "Content-Type": "image/png", "Content-Length": "9" },
+    headers: { Authorization: "Bearer test-key", "Content-Type": "image/png" },
     body: "png-bytes"
   }), env());
 
@@ -233,6 +233,7 @@ test("uploads an image through NVCF and returns only the asset ID", async () => 
   const body = await response.json();
   assert.equal(body.assetId, "123e4567-e89b-12d3-a456-426614174000");
   assert.equal(body.uploaded, true);
+  assert.equal(body.size, 9);
   assert.equal("uploadUrl" in body, false);
   assert.equal(calls.length, 2);
 });

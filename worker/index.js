@@ -36,6 +36,36 @@ function mergeVary(headers, value) {
   headers.set("Vary", Array.from(values).join(", "));
 }
 
+
+async function readRequestBodyLimited(stream, maxBytes) {
+  const reader = stream.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (!part.value) continue;
+      totalBytes += part.value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel("Request body exceeds the upload limit.").catch(() => {});
+        return { tooLarge: true, bytes: null };
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (totalBytes === 0) return { tooLarge: false, bytes: new Uint8Array(0) };
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { tooLarge: false, bytes };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -102,14 +132,31 @@ export default {
 
     if (routeKind === "asset") {
       const contentType = (request.headers.get("Content-Type") || "").toLowerCase().split(";")[0].trim();
-      const contentLength = Number(request.headers.get("Content-Length") || 0);
+      const contentLengthHeader = request.headers.get("Content-Length");
       if (!["image/png", "image/jpeg"].includes(contentType)) {
         return jsonResponse({ error: { message: "NVCFの直接アップロードはPNGまたはJPEG画像に対応しています。" } }, 415, origin);
       }
-      if (!Number.isFinite(contentLength) || contentLength <= 0 || contentLength > MAX_ASSET_BYTES) {
-        return jsonResponse({ error: { message: "画像ファイルは25 MiB以下にしてください。" } }, 413, origin);
+      if (contentLengthHeader !== null) {
+        const declaredLength = Number(contentLengthHeader);
+        if (!Number.isSafeInteger(declaredLength) || declaredLength < 0 || declaredLength > MAX_ASSET_BYTES) {
+          return jsonResponse({ error: { message: "画像ファイルは25 MiB以下にしてください。" } }, 413, origin);
+        }
       }
       if (!request.body) {
+        return jsonResponse({ error: { message: "アップロードする画像データがありません。" } }, 400, origin);
+      }
+
+      let uploadBytes;
+      try {
+        const received = await readRequestBodyLimited(request.body, MAX_ASSET_BYTES);
+        if (received.tooLarge) {
+          return jsonResponse({ error: { message: "画像ファイルは25 MiB以下にしてください。" } }, 413, origin);
+        }
+        uploadBytes = received.bytes;
+      } catch {
+        return jsonResponse({ error: { message: "アップロードする画像データを読み取れませんでした。" } }, 400, origin);
+      }
+      if (!uploadBytes || uploadBytes.byteLength === 0) {
         return jsonResponse({ error: { message: "アップロードする画像データがありません。" } }, 400, origin);
       }
 
@@ -155,13 +202,13 @@ export default {
             "Content-Type": contentType,
             "x-amz-meta-nvcf-asset-description": description
           },
-          body: request.body
+          body: uploadBytes
         });
         if (!uploadResponse.ok) {
           return jsonResponse({ error: { message: "NVIDIAの一時アップロード先への転送に失敗しました (HTTP " + uploadResponse.status + ")。" } }, 502, origin);
         }
 
-        return jsonResponse({ assetId, contentType, uploaded: true }, 201, origin);
+        return jsonResponse({ assetId, contentType, uploaded: true, size: uploadBytes.byteLength }, 201, origin);
       } catch {
         return jsonResponse({
           error: { message: "NVCFへの画像アップロード中に通信エラーが発生しました。" }

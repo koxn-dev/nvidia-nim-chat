@@ -92,18 +92,20 @@ python -m http.server 8000
 その後 `http://localhost:8000` を開きます。
 
 
-## 画像ファイルの直接送信（v1.5.0）
+## 画像ファイルの送信（v1.5.1）
 
-PNG/JPEG画像は、NVIDIA NIMの画像入力に対応するモデルで利用できます。小さい画像は従来どおりインライン画像として送信し、一定サイズを超える画像はCloudflare Worker経由でNVCF Asset APIへアップロードし、返されたAsset IDをChat Completionsの `NVCF-INPUT-ASSET-REFERENCES` ヘッダーと、公式形式の `<img src="data:image/jpeg;asset_id,{asset_id}" />` 文字列で渡します。ブラウザーから署名付きS3 URLへ直接接続せず、Workerがアップロードを中継します。
+画像の送信方式はモデルの公式API仕様に合わせて選択します。
 
-- 直接アップロード対象: PNG/JPEG（1ファイル最大25 MiB）
-- アップロード回数制限: 1 IPあたり10回/分
-- APIキーにはNVCF Asset APIで必要な `invoke_function` 権限が必要です。
-- PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテキスト抽出し、抽出できない形式は元ファイルをローカルに保持します。NVCF Asset APIは任意のOfficeファイルをAIが読めるようにする汎用機能ではありません。
-- NVCF Assetの利用可否はモデル・エンドポイントの対応形式に依存します。会話に含まれるAsset画像参照が増えすぎると、NVIDIA側ヘッダー上限により送信できない場合があります。
+- **Kimi K3.1 Pro**: `image_url` のBase64データURIで送信します。NVCF Asset IDヘッダーはこのモデルのAPI仕様に記載されていないため使用しません。
+- **Kimi K2.5**: 180 KiB以下はBase64で直接送信し、それを超える画像はNVCF Asset APIと `NVCF-INPUT-ASSET-REFERENCES` で送信します。
+- その他のモデル: 公式仕様でAsset参照対応が確認できていないため、圧縮したBase64画像を使用します。
+- 直接アップロードはPNG/JPEG、最大25 MiB。WorkerはContent-Lengthの有無に依存せず実データ量を検証します。
+- 画像圧縮は画質・解像度を段階的に調整します。モデルへ送信できなかった場合は、添付欄に理由を表示します。
+- Asset APIを利用する場合は、APIキーに `invoke_function` 権限が必要です。
 
+PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテキスト抽出し、抽出できない形式は元ファイルをローカルに保持します。
 
-## 数式・Markdown表示（v1.5.0）
+## 数式・Markdown表示（v1.5.1）
 
 - KaTeX 0.19.1によるLaTeX数式の組版表示
 - インライン数式: $x^2$ または \(x^2\)

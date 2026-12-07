@@ -1132,3 +1132,9 @@ body { overscroll-behavior:none; }
     margin: 12px -2px;
   }
 }
+
+/* v1.5.1 — visible image attachment diagnostics */
+.draft-attachment.has-warning,.message-attachment:has(.message-attachment-detail){border-color:#79514a}
+.draft-attachment-detail,.message-attachment-detail{white-space:normal;overflow-wrap:anywhere;line-height:1.4;color:#e6a49d;font-size:9px}
+.draft-attachment-detail{flex:1 0 100%;margin-left:43px;max-width:260px}
+.message-attachment-detail{flex:1 0 100%;min-width:100%}
