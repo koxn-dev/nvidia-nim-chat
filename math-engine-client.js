@@ -1,81 +1,100 @@
 'use strict';
 (function(root){
-  let worker=null;
-  let sequence=0;
-  const pending=new Map();
+  const MAX_WORKERS=2;
   const REQUEST_TIMEOUT=15000;
-  function rejectPending(message){
-    for(const [id,item] of pending){
-      clearTimeout(item.timer);
-      item.reject(new Error(message));
-      pending.delete(id);
+  let sequence=0;
+  const slots=[];
+  const queue=[];
+  const pending=new Map();
+  let completed=0,failed=0,totalDurationMs=0,maxObservedConcurrency=0;
+  function createSlot(index){
+    const slot={index,worker:null,busy:false,job:null};
+    slots[index]=slot;
+    return slot;
+  }
+  function terminateSlot(slot){
+    if(slot.worker){
+      slot.worker.onmessage=null;slot.worker.onerror=null;slot.worker.onmessageerror=null;
+      slot.worker.terminate();slot.worker=null;
     }
   }
-  function stopWorker(reason){
-    if(worker){
-      worker.onmessage=null;
-      worker.onerror=null;
-      worker.terminate();
-      worker=null;
-    }
-    rejectPending(reason||'計算Workerが停止しました');
+  function settle(slot,job,error,result){
+    if(!job||job.settled)return;
+    job.settled=true;clearTimeout(job.timer);pending.delete(job.id);
+    slot.busy=false;slot.job=null;
+    const elapsed=performance.now()-job.startedAt;totalDurationMs+=elapsed;
+    if(error){failed++;job.reject(error);}else{completed++;job.resolve(result);}
+    dispatch();
   }
-  function getWorker(){
-    if(worker)return worker;
+  function ensureWorker(slot){
+    if(slot.worker)return slot.worker;
     if(typeof Worker==='undefined')throw new Error('このブラウザでは計算Workerを利用できません');
-    worker=new Worker(new URL('./math-worker.js',document.baseURI),{name:'NIM Studio Math Engine'});
-    worker.onmessage=(event)=>{
-      const data=event.data||{},item=pending.get(data.id);
-      if(!item)return;
-      pending.delete(data.id);
-      clearTimeout(item.timer);
-      if(data.ok)item.resolve(String(data.result||''));
-      else item.reject(new Error(data.error||'計算に失敗しました'));
+    slot.worker=new Worker(new URL('./math-worker.js',document.baseURI),{name:'NIM Studio Math Pool '+slot.index});
+    slot.worker.onmessage=event=>{
+      const data=event.data||{},job=pending.get(data.id);
+      if(!job||slot.job!==job)return;
+      if(data.ok)settle(slot,job,null,String(data.result||''));
+      else settle(slot,job,new Error(data.error||'計算に失敗しました'));
     };
-    worker.onerror=(event)=>stopWorker(event&&event.message?'計算Workerエラー: '+event.message:'計算Workerを起動できませんでした');
-    worker.onmessageerror=()=>stopWorker('計算Workerとのデータ通信に失敗しました');
-    return worker;
+    const crash=event=>{
+      const job=slot.job;
+      terminateSlot(slot);
+      if(job)settle(slot,job,new Error(event&&event.message?'計算Workerエラー: '+event.message:'計算Workerが停止しました'));
+      dispatch();
+    };
+    slot.worker.onerror=crash;
+    slot.worker.onmessageerror=()=>crash({message:'計算Workerとのデータ通信に失敗しました'});
+    return slot.worker;
   }
-  function executeBatch(tasks){
-    if(!Array.isArray(tasks))return Promise.reject(new Error('計算タスクは配列で指定してください'));
-    if(tasks.length>8)return Promise.reject(new Error('一括計算は最大8件です'));
-    if(tasks.length===0)return Promise.resolve([]);
-    const results=new Array(tasks.length);let cursor=0;
-    const concurrency=Math.min(4,tasks.length);
-    async function runOne(index){return new Promise(resolve=>{
-      let instance,settled=false,timer;
-      const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);if(instance)instance.terminate();resolve(value);};
+  function dispatch(){
+    for(const slot of slots){
+      if(!slot||slot.busy||!queue.length)continue;
+      const job=queue.shift();slot.busy=true;slot.job=job;job.startedAt=performance.now();
+      maxObservedConcurrency=Math.max(maxObservedConcurrency,slots.filter(item=>item&&item.busy).length);
       try{
-        if(typeof Worker==='undefined')throw new Error('Web Workerを利用できません');
-        instance=new Worker(new URL('./math-worker.js',document.baseURI),{name:'NIM Studio Math Batch '+index});
-        timer=setTimeout(()=>finish({ok:false,error:'計算時間の上限（15秒）を超えました'}),REQUEST_TIMEOUT);
-        instance.onmessage=event=>{const data=event.data||{};finish(data.ok?{ok:true,result:String(data.result||'')}:{ok:false,error:String(data.error||'計算に失敗しました')});};
-        instance.onerror=event=>finish({ok:false,error:'計算Workerエラー: '+String(event&&event.message||'不明')});
-        instance.onmessageerror=()=>finish({ok:false,error:'計算Workerとの通信に失敗しました'});
-        instance.postMessage({id:index,task:tasks[index]});
-      }catch(error){finish({ok:false,error:String(error&&error.message||error)});}
-    });}
-    async function runner(){while(true){const index=cursor++;if(index>=tasks.length)return;results[index]=await runOne(index);}}
-    return Promise.all(Array.from({length:concurrency},()=>runner())).then(()=>results);
-  }
-  function execute(input){
-    return new Promise((resolve,reject)=>{
-      let active;
-      try{active=getWorker();}catch(error){reject(error);return;}
-      const id=++sequence;
-      const timer=setTimeout(()=>{
-        const timeoutError=new Error('計算時間の上限（15秒）を超えました。式を簡単にするか、区間を分割してください。');
-        stopWorker('計算時間の上限を超えたためWorkerを終了しました');
-        reject(timeoutError);
-      },REQUEST_TIMEOUT);
-      pending.set(id,{resolve,reject,timer});
-      try{active.postMessage({id,input});}
-      catch(error){
-        pending.delete(id);
-        clearTimeout(timer);
-        reject(new Error('計算指示をWorkerへ送れません: '+String(error&&error.message||error)));
+        const active=ensureWorker(slot);
+        job.timer=setTimeout(()=>{
+          terminateSlot(slot);
+          settle(slot,job,new Error('計算時間の上限（15秒）を超えました'));
+        },REQUEST_TIMEOUT);
+        pending.set(job.id,job);
+        active.postMessage(job.payload);
+      }catch(error){
+        terminateSlot(slot);
+        settle(slot,job,error instanceof Error?error:new Error(String(error)));
       }
+    }
+  }
+  function enqueue(payload){
+    return new Promise((resolve,reject)=>{
+      const job={id:++sequence,payload,resolve,reject,startedAt:0,timer:null,settled:false};
+      job.payload={...payload,id:job.id};
+      queue.push(job);dispatch();
     });
   }
-  root.NimMathWorker=Object.freeze({execute,executeBatch,stop:()=>stopWorker('計算Workerを停止しました')});
+  function execute(input){return enqueue({input}).catch(error=>{throw error;});}
+  async function executeBatch(tasks){
+    if(!Array.isArray(tasks))throw new Error('計算タスクは配列で指定してください');
+    if(tasks.length>8)throw new Error('一括計算は最大8件です');
+    if(tasks.length===0)return [];
+    return Promise.all(tasks.map(async task=>{
+      try{return {ok:true,result:await enqueue({task})};}
+      catch(error){return {ok:false,error:String(error&&error.message||error)};}
+    }));
+  }
+  function stop(){
+    for(const slot of slots){
+      if(!slot)continue;
+      const job=slot.job;
+      terminateSlot(slot);
+      if(job)settle(slot,job,new Error('計算Workerを停止しました'));
+      slot.busy=false;slot.job=null;
+    }
+    while(queue.length){const job=queue.shift();job.reject(new Error('計算Workerを停止しました'));}
+  }
+  function stats(){
+    return Object.freeze({workers:slots.filter(Boolean).length,busy:slots.filter(slot=>slot&&slot.busy).length,queued:queue.length,completed,failed,maxObservedConcurrency,totalDurationMs:Math.round(totalDurationMs)});
+  }
+  for(let i=0;i<MAX_WORKERS;i++)createSlot(i);
+  root.NimMathWorker=Object.freeze({execute,executeBatch,stop,stats});
 })(globalThis);

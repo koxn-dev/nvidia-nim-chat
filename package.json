@@ -1,7 +1,7 @@
 {
   "name": "nim-studio",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.3.0",
   "type": "module",
   "scripts": {
     "build:math": "esbuild math-engine.js --bundle --platform=browser --format=iife --target=es2020 --minify --outfile=math-engine.bundle.js",
