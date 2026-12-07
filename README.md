@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v1.5.0`**.
+**Current app version: `v1.6.0`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -114,3 +114,24 @@ PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテ�
 - 数式レンダラーを読み込めない環境では、元のLaTeX表記をそのまま表示します。
 - MarkdownのHTML無効化、リンクスキーム制限、コード内のエスケープ処理は維持しています。
 - KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。
+
+
+## Nemotron Auto（v1.6.0）
+
+Nemotron Autoは、以下5モデルがNVIDIA NIMの実際の `/v1/models` 一覧にすべて存在するときだけモデル選択欄に表示されます。
+
+| 役割 | NIMモデルID |
+|---|---|
+| 司令塔 | `nvidia/nemotron-3.5-lightning-30b-a3b` |
+| 即答 | `nvidia/nemotron-3.5-bolt-e4b` |
+| マルチモーダル一次解析 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` |
+| 高精細ビジョン | `nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| 最終統合 | `nvidia/nemotron-3-ultra-550b-a55b` |
+
+- LightningがJSONで次のアクション・使用モデル・思考量を選択し、最大5ステップで処理します。途中の呼び出しは非ストリーミング、最終回答だけストリーミングします。
+- 思考量はモデル別の公式パラメータに合わせます。Lightningは `chat_template_kwargs.enable_thinking` と `reasoning_budget`、Bolt/Omniはthinking toggle、Super VLとUltraはそれぞれの公式 `reasoning_effort` enumを使用します。
+- 画像・音声・動画はOmniまたはSuper VLにだけ渡します。後続のテキストモデルには解析結果のテキストを渡し、マルチモーダルpayloadは渡しません。
+- `tool:calc` は専用数式パーサー、`tool:time` はブラウザ日時、`tool:fetch_url` はCORSを許可するHTTPSページだけを読み込みます。汎用CORSプロキシは使いません。
+- `tool:js_eval` はネットワーク・DOM・ストレージを制限したiframe/Worker環境で短時間だけ実行します。これは完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
+- 画面に表示するのはモデルが生成した短い作業状況ログです。内部思考の逐語的な内容は取得・表示しません。
+- Autoは複数モデルを複数回呼び出すため、通常の単一モデルチャットより応答時間とAPI利用量が増える場合があります。
