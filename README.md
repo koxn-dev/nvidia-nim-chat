@@ -116,7 +116,7 @@ PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテ�
 - KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。
 
 
-## Nemotron Auto（v1.7.0）
+## Nemotron Auto（v1.7.1）
 
 Nemotron Autoは、以下5モデルがNVIDIA NIMの実際の `/v1/models` 一覧にすべて存在するときだけモデル選択欄に表示されます。
 

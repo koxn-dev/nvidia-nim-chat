@@ -20,4 +20,5 @@ test("router prompt specifies structured math operations and symbolic scope",()=
  assert.match(auto.routerSystemPrompt(),/JSONオブジェクト文字列/);
  assert.match(auto.routerSystemPrompt(),/integrate_symbolic/);
  assert.match(auto.routerSystemPrompt(),/多項式のみ/);
+ assert.match(auto.routerSystemPrompt(),/定積分のJSON例/);
 });

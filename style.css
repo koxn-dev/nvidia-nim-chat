@@ -1155,3 +1155,5 @@ body { overscroll-behavior:none; }
 
 /* v1.7.0 — math tool result readability */
 .orchestration-entry span{overflow-wrap:anywhere}
+
+/* v1.7.1 — explicit structured-calculus router examples */

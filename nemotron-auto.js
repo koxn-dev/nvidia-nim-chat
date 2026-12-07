@@ -53,6 +53,7 @@
    'tool:calcのinstructionは必ずJSONオブジェクト文字列。自由形式の積分記法・LaTeX・コードを渡さない。',
    'tool:calcの対応形式: evaluate={op,expr,variable?,variables?}; integrate={op,expr,variable?,lower,upper,tolerance?}; integrate_symbolic={op,expr,variable?,lower?,upper?}; differentiate={op,expr,variable?,at,step?}; differentiate_symbolic={op,expr,variable?}; sum={op,expr,variable?,from,to,step?}。',
    'integrateは定積分の数値近似でlowerとupperが必須。integrate_symbolicとdifferentiate_symbolicは多項式のみ。differentiateはatでの数値近似。sumは整数範囲の有限和。',
+   '定積分のJSON例: {"op":"integrate","expr":"x^2","variable":"x","lower":0,"upper":1}。exprには被積分関数だけを入れ、積分記号・上下限・dx・LaTeXの\\fracなどは含めない。',
    '未対応の記号積分・極限・無限級数をtool:calcで解こうとしない。一般的な記号積分はlightningまたはultraに担当させる。計算エラー後は原因を確認して1回だけ修正し、同じ失敗を繰り返さない。',
    'tool:timeのinstructionは空文字。tool:fetch_urlはhttps URLのみ。tool:js_evalはJavaScriptコードのみ。',
    '必要な検証を行い、十分な情報が揃ったらultraでis_final=true。簡単な質問のみboltで最終回答可能。',
