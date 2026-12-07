@@ -42,7 +42,9 @@ test("handles empty batches and rejects oversized batches",async()=>{
 });
 
 test("stop rejects pending work and allows a fresh worker to be created",async()=>{
+ const pending=pool.execute("slow");
  pool.stop();
+ await assert.rejects(pending,/停止/);
  assert.equal(pool.stats().workers,0);
  const result=await pool.execute("2+3");
  assert.equal(result,"2+3");

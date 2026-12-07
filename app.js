@@ -868,7 +868,24 @@ async function runNemotronAuto(chat,message){
     const mediaKinds=Array.from(new Set(rawMedia.map(item=>item.part.type==='image_url'?'image':(item.part.type==='audio_url'?'audio':'video'))));
     const profile=NimNemotronAuto.normalizeTaskProfile(NimNemotronAuto.classifyTask(prompt,mediaKinds),state.models);
     const context=[autoPriorContext(chat)].filter(Boolean);
-    let step=0,calcResults=[],calcSucceeded=false,calcDurationMs=0;\n    const metrics={apiCalls:0,apiDurationMs:0,inputTokens:0,outputTokens:0,models:{}};\n    const invokeAuto=async(...args)=>{const t=performance.now();metrics.apiCalls++;const result=await callNemotronAgent(...args);const duration=performance.now()-t;metrics.apiDurationMs+=duration;const key=result.model||args[0];metrics.models[key]=(metrics.models[key]||0)+1;if(result.usage){metrics.inputTokens+=Number(result.usage.prompt_tokens||result.usage.input_tokens||0);metrics.outputTokens+=Number(result.usage.completion_tokens||result.usage.output_tokens||0);}return {...result,requestDurationMs:Math.round(duration)};};
+    let step=0,calcResults=[],calcSucceeded=false,calcDurationMs=0;
+    const metrics={apiCalls:0,apiDurationMs:0,inputTokens:0,outputTokens:0,models:{}};
+    const invokeAuto=async(...args)=>{
+      const startedAt=performance.now(),requestedModel=args[0];metrics.apiCalls++;
+      try{
+        const result=await callNemotronAgent(...args),duration=performance.now()-startedAt;
+        metrics.apiDurationMs+=duration;
+        const key=result.model||requestedModel;metrics.models[key]=(metrics.models[key]||0)+1;
+        if(result.usage){
+          metrics.inputTokens+=Number(result.usage.prompt_tokens||result.usage.input_tokens||0);
+          metrics.outputTokens+=Number(result.usage.completion_tokens||result.usage.output_tokens||0);
+        }
+        return {...result,requestDurationMs:Math.round(duration)};
+      }catch(error){
+        metrics.apiDurationMs+=performance.now()-startedAt;
+        throw error;
+      }
+    };
     const log=(model,effort,status)=>appendOrchestrationLog(message,++step,model,effort,status);
     let plan={route:profile.model==='ultra'?'ultra':'super_vl',reasoning_effort:profile.effort==='high'?'high':(profile.effort==='medium'?'medium':'low'),calc_tasks:[],reason:profile.reason};
     const calcIntent=NimNemotronAuto.shouldUseRouter(prompt)&&/(計算|算出|求めて|解いて|微分|積分|因数分解|方程式|連立|統計|平均|分散|標準偏差|平方根|行列|\\b\\d+(?:\\.\\d+)?\\s*[+*\\/\\^×÷-]\\s*\\d)/i.test(prompt);
@@ -913,7 +930,9 @@ async function runNemotronAuto(chat,message){
 
     if(plan.calc_tasks.length){
       log('Math Worker Pool','',plan.calc_tasks.length+'件を検証し、最大2並列で計算します。');
-      const calcStarted=performance.now();\n      const results=await NimMathWorker.executeBatch(plan.calc_tasks);\n      calcDurationMs=Math.round(performance.now()-calcStarted);
+      const calcStarted=performance.now();
+      const results=await NimMathWorker.executeBatch(plan.calc_tasks);
+      calcDurationMs=Math.round(performance.now()-calcStarted);
       results.forEach((result,index)=>{const task=plan.calc_tasks[index];calcResults.push({task,error:result.ok?'':result.error,result:result.ok?result.result:''});});
       calcSucceeded=results.length>0&&results.every(result=>result.ok);
       context.push('[一括計算結果]\\n'+calcResults.map((item,index)=>(index+1)+'. '+JSON.stringify(item.task)+'\\n'+(item.error?'事前検証/計算エラー: '+item.error:item.result)).join('\\n\\n'));
@@ -953,7 +972,8 @@ async function runNemotronAuto(chat,message){
         if(!String(result.text||'').trim())throw new Error('空の回答でした（finish_reason='+(result.finishReason||'不明')+'）');
         if(result.finishReason==='length')throw new Error('出力上限に到達しました。思考量を下げて再試行します。');
         log(autoModelLabel(candidate.key),candidate.effort,'最終回答を取得しました。'+(result.finishReason?' finish_reason: '+result.finishReason+'.':''));
-        completed=true;message.autoMetrics={...metrics,calcDurationMs,elapsedMs:Math.round(performance.now()-started),workerStats:typeof NimMathWorker.stats==='function'?NimMathWorker.stats():null};\n        log('Auto Metrics','',`API ${metrics.apiCalls}回 / API待ち時間 ${Math.round(metrics.apiDurationMs)}ms / 計算 ${calcDurationMs}ms / 入力 ${metrics.inputTokens} tokens / 出力 ${metrics.outputTokens} tokens`);break;
+        completed=true;message.autoMetrics={...metrics,calcDurationMs,elapsedMs:Math.round(performance.now()-started),workerStats:typeof NimMathWorker.stats==='function'?NimMathWorker.stats():null};
+        log('Auto Metrics','',`API ${metrics.apiCalls}回 / API待ち時間 ${Math.round(metrics.apiDurationMs)}ms / 計算 ${calcDurationMs}ms / 入力 ${metrics.inputTokens} tokens / 出力 ${metrics.outputTokens} tokens`);break;
       }catch(error){
         if(error.name==='AbortError')throw error;
         lastError=error;message.content='';message.reasoningSummary='';
@@ -964,6 +984,7 @@ async function runNemotronAuto(chat,message){
     if(!completed)throw lastError||new Error('最終回答を生成できませんでした');
     message.done=true;message.elapsed=((performance.now()-started)/1000).toFixed(1);updateMessage(message);
   }catch(error){
+    message.autoMetrics={apiCalls:metrics?.apiCalls||0,apiDurationMs:Math.round(metrics?.apiDurationMs||0),inputTokens:metrics?.inputTokens||0,outputTokens:metrics?.outputTokens||0,calcDurationMs:calcDurationMs||0,elapsedMs:Math.round(performance.now()-started),workerStats:typeof NimMathWorker.stats==='function'?NimMathWorker.stats():null};
     message.done=true;if(error.name==='AbortError')message.stopped=true;else message.error=error.message;updateMessage(message);
   }finally{
     state.busy=false;state.controller=null;renderComposerControls(activeChat());

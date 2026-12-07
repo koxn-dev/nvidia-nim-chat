@@ -1,12 +1,16 @@
 'use strict';
 (function(root){
   const MAX_WORKERS=2;
+  const MAX_QUEUED_JOBS=32;
   const REQUEST_TIMEOUT=15000;
-  let sequence=0;\n  let stopped=false;
+  let sequence=0;
+  let stopped=false;
+  let dispatching=false;
   const slots=[];
   const queue=[];
   const pending=new Map();
   let completed=0,failed=0,totalDurationMs=0,maxObservedConcurrency=0;
+
   function createSlot(index){
     const slot={index,worker:null,busy:false,job:null};
     slots[index]=slot;
@@ -14,16 +18,23 @@
   }
   function terminateSlot(slot){
     if(slot.worker){
-      slot.worker.onmessage=null;slot.worker.onerror=null;slot.worker.onmessageerror=null;
-      slot.worker.terminate();slot.worker=null;
+      slot.worker.onmessage=null;
+      slot.worker.onerror=null;
+      slot.worker.onmessageerror=null;
+      slot.worker.terminate();
+      slot.worker=null;
     }
   }
   function settle(slot,job,error,result){
     if(!job||job.settled)return;
-    job.settled=true;clearTimeout(job.timer);pending.delete(job.id);
-    slot.busy=false;slot.job=null;
-    const elapsed=performance.now()-job.startedAt;totalDurationMs+=elapsed;
-    if(error){failed++;job.reject(error);}else{completed++;job.resolve(result);}
+    job.settled=true;
+    clearTimeout(job.timer);
+    pending.delete(job.id);
+    slot.busy=false;
+    slot.job=null;
+    totalDurationMs+=performance.now()-job.startedAt;
+    if(error){failed++;job.reject(error);}
+    else{completed++;job.resolve(result);}
     dispatch();
   }
   function ensureWorker(slot){
@@ -40,39 +51,59 @@
       const job=slot.job;
       terminateSlot(slot);
       if(job)settle(slot,job,new Error(event&&event.message?'計算Workerエラー: '+event.message:'計算Workerが停止しました'));
-      dispatch();
+      else dispatch();
     };
     slot.worker.onerror=crash;
     slot.worker.onmessageerror=()=>crash({message:'計算Workerとのデータ通信に失敗しました'});
     return slot.worker;
   }
   function dispatch(){
-    for(const slot of slots){
-      if(!slot||slot.busy||!queue.length)continue;
-      const job=queue.shift();slot.busy=true;slot.job=job;job.startedAt=performance.now();
-      maxObservedConcurrency=Math.max(maxObservedConcurrency,slots.filter(item=>item&&item.busy).length);
-      try{
-        const active=ensureWorker(slot);
-        job.timer=setTimeout(()=>{
-          terminateSlot(slot);
-          settle(slot,job,new Error('計算時間の上限（15秒）を超えました'));
-        },REQUEST_TIMEOUT);
-        pending.set(job.id,job);
-        active.postMessage(job.payload);
-      }catch(error){
-        terminateSlot(slot);
-        settle(slot,job,error instanceof Error?error:new Error(String(error)));
+    if(stopped||dispatching)return;
+    dispatching=true;
+    try{
+      let progressed=true;
+      while(progressed&&!stopped&&queue.length){
+        progressed=false;
+        for(const slot of slots){
+          if(!slot||slot.busy||!queue.length)continue;
+          const job=queue.shift();
+          progressed=true;
+          slot.busy=true;
+          slot.job=job;
+          job.startedAt=performance.now();
+          maxObservedConcurrency=Math.max(maxObservedConcurrency,slots.filter(item=>item&&item.busy).length);
+          try{
+            const active=ensureWorker(slot);
+            job.timer=setTimeout(()=>{
+              terminateSlot(slot);
+              settle(slot,job,new Error('計算時間の上限（15秒）を超えました'));
+            },REQUEST_TIMEOUT);
+            pending.set(job.id,job);
+            active.postMessage(job.payload);
+          }catch(error){
+            terminateSlot(slot);
+            settle(slot,job,error instanceof Error?error:new Error(String(error)));
+          }
+        }
       }
+    }finally{
+      dispatching=false;
     }
   }
   function enqueue(payload){
     return new Promise((resolve,reject)=>{
-      stopped=false;\n      const job={id:++sequence,payload,resolve,reject,startedAt:0,timer:null,settled:false};
-      job.payload={...payload,id:job.id};
-      queue.push(job);dispatch();
+      if(queue.length>=MAX_QUEUED_JOBS){
+        failed++;
+        reject(new Error('計算キューが混雑しています。少し待ってから再試行してください。'));
+        return;
+      }
+      stopped=false;
+      const job={id:++sequence,payload:{...payload,id:sequence},resolve,reject,startedAt:0,timer:null,settled:false};
+      queue.push(job);
+      dispatch();
     });
   }
-  function execute(input){return enqueue({input}).catch(error=>{throw error;});}
+  function execute(input){return enqueue({input});}
   async function executeBatch(tasks){
     if(!Array.isArray(tasks))throw new Error('計算タスクは配列で指定してください');
     if(tasks.length>8)throw new Error('一括計算は最大8件です');
@@ -88,13 +119,36 @@
       if(!slot)continue;
       const job=slot.job;
       terminateSlot(slot);
-      if(job&&!job.settled){job.settled=true;clearTimeout(job.timer);pending.delete(job.id);failed++;job.reject(new Error('計算Workerを停止しました'));}
-      slot.busy=false;slot.job=null;
+      slot.busy=false;
+      slot.job=null;
+      if(job&&!job.settled){
+        job.settled=true;
+        clearTimeout(job.timer);
+        pending.delete(job.id);
+        failed++;
+        job.reject(new Error('計算Workerを停止しました'));
+      }
     }
-    while(queue.length){const job=queue.shift();failed++;job.reject(new Error('計算Workerを停止しました'));}
+    while(queue.length){
+      const job=queue.shift();
+      if(job.settled)continue;
+      job.settled=true;
+      failed++;
+      job.reject(new Error('計算Workerを停止しました'));
+    }
+    pending.clear();
   }
   function stats(){
-    return Object.freeze({workers:slots.filter(slot=>slot&&slot.worker).length,poolSize:slots.length,busy:slots.filter(slot=>slot&&slot.busy).length,queued:queue.length,completed,failed,maxObservedConcurrency,totalDurationMs:Math.round(totalDurationMs)});
+    return Object.freeze({
+      workers:slots.filter(slot=>slot&&slot.worker).length,
+      poolSize:slots.length,
+      busy:slots.filter(slot=>slot&&slot.busy).length,
+      queued:queue.length,
+      completed,
+      failed,
+      maxObservedConcurrency,
+      totalDurationMs:Math.round(totalDurationMs)
+    });
   }
   for(let i=0;i<MAX_WORKERS;i++)createSlot(i);
   root.NimMathWorker=Object.freeze({execute,executeBatch,stop,stats});
