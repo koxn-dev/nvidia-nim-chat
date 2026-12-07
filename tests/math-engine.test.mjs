@@ -53,6 +53,7 @@ test("free-form expressions, calculus notation and LaTeX fractions",()=>{
  assert.ok(executeMathText("2+3*4").includes("計算結果: 14"));
  assert.ok(executeMathText("integrate(x^2,x)").includes("記号積分"));
  near(executeMathRequest("int_0^1 x^2 dx").value,1/3,1e-9);
+ near(executeMathRequest(String.fromCharCode(92)+"int_{0}^{1} x^2 dx").value,1/3,1e-9);
  const slash=String.fromCharCode(92);
  assert.equal(evaluateExpression(slash+"frac{1}{2}+"+slash+"sqrt{9}"),"3.5");
 });

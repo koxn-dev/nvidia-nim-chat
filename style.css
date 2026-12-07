@@ -1194,3 +1194,15 @@ body { overscroll-behavior:none; }
 }
 
 /* v2.0.0 — math libraries, worker isolation and stable streaming */
+
+
+/* v2.0.1 — keep the reading position stable while streamed content grows */
+.messages {
+  overflow-anchor: none;
+  scroll-behavior: auto !important;
+}
+.message.is-streaming,
+.message.is-updating {
+  animation: none !important;
+  transition: none !important;
+}

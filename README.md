@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v2.0.0`**.
+**Current app version: `v2.0.1`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -116,7 +116,7 @@ PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテ�
 - KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。
 
 
-## Nemotron Auto（v2.0.0）
+## Nemotron Auto（v2.0.1）
 
 Nemotron Autoは、以下5モデルがNVIDIA NIMの実際の `/v1/models` 一覧にすべて存在するときだけモデル選択欄に表示されます。
 
@@ -136,7 +136,7 @@ Nemotron Autoは、以下5モデルがNVIDIA NIMの実際の `/v1/models` 一覧
 - LightningがJSONで次のアクション・使用モデル・思考量を選択します。途中の呼び出しは非ストリーミング、最終回答だけストリーミングします。
 - 思考量はモデル別の公式パラメータに合わせます。Lightningは `chat_template_kwargs.enable_thinking` と `reasoning_budget`、Bolt/Omniはthinking toggle、Super VLとUltraはそれぞれの公式 `reasoning_effort` enumを使用します。
 - 画像はSuper VL、音声・動画はOmniにだけ渡します。解析完了後は元のマルチモーダルpayloadを再送せず、解析結果のテキストを通常担当モデルへ引き継ぎます。
-- `tool:calc` はMath.js 15.3.0とNerdamer 2.1.0を組み合わせた計算エンジンです。Math.jsは式パーサー、標準数学関数、複素数、分数、BigNumber、行列、配列、単位換算、統計計算を担当し、Nerdamerは記号簡約・展開・因数分解・微分・積分・方程式・連立方程式・極限を担当します。
+- `tool:calc` はMath.js 15.3.0とNerdamer 2.1.0を組み合わせた計算エンジンです。重いライブラリはメインスレッドへ読み込まず、Web Worker内でのみ初期化して画面描画と計算を分離します。Math.jsは式パーサー、標準数学関数、複素数、分数、BigNumber、行列、配列、単位換算、統計計算を担当し、Nerdamerは記号簡約・展開・因数分解・微分・積分・方程式・連立方程式・極限を担当します。
 - 数値積分は適応型Gauss–Kronrod 7/15法。推定誤差・関数評価回数・分割区間数を返します。数値微分は5点中心差分とRichardson外挿を使用します。
 - 計算モードはdecimal / exact（分数優先）/ high_precision（64桁BigNumber）。BigNumberモードはライブラリが対応する算術演算を中心に使用し、超越関数まで一律に64桁保証するものではありません。
 - JSON指示に加え、`sin(pi/2)`、`integrate(x^2,x)`、`d/dx (x^3)`、簡単なLaTeX分数・平方根などの自由形式入力も受け付けます。記号計算で解けないときは未対応エラーとして返し、架空の式を作りません。

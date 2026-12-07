@@ -300,6 +300,7 @@ function makeToolCard(message,call) {
 function typesetMath(element) {
   const renderMath = globalThis.renderMathInElement;
   if (!element || typeof renderMath !== 'function') return;
+  if (!element.querySelector('.markdown-inline-math, .markdown-math-block')) return;
 
   // Convert likely single-dollar math to an unambiguous LaTeX delimiter.
   // Currency-like text (for example "$5 and $10") is intentionally left alone.
