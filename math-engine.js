@@ -209,6 +209,7 @@ function gk15(fn,a,b,counter){
     kronrod+=WK[i]*pair;
     if(i===1)gauss+=WG[0]*pair;
     else if(i===3)gauss+=WG[1]*pair;
+    else if(i===5)gauss+=WG[2]*pair;
   }
   return {a,b,value:kronrod*half,error:Math.abs((kronrod-gauss)*half),depth:0};
 }
