@@ -2,7 +2,7 @@
 (function(root){
  const IDS=Object.freeze({lightning:'nvidia/nemotron-3.5-lightning-30b-a3b',bolt:'nvidia/nemotron-3.5-bolt-e4b',omni:'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',vl:'nvidia/nemotron-3.5-super-vl-120b-a12b',ultra:'nvidia/nemotron-3-ultra-550b-a55b'});
  const ORDER=Object.freeze(['lightning','bolt','omni','vl','ultra']);
- const REQUIRED=Object.freeze(['omni','vl','ultra']);
+ const REQUIRED=Object.freeze([]);
  const ACTIONS=new Set(['bolt','omni','vl','lightning','ultra','tool:calc','tool:time','tool:fetch_url','tool:js_eval']);
  const EFFORTS=new Set(['off','low','medium','high']);
 
@@ -55,9 +55,10 @@
 
  function stackAvailability(models){
   const ids=new Set((Array.isArray(models)?models:[]).map(item=>String(item&&item.id||'')));
-  const missing=REQUIRED.filter(key=>!ids.has(IDS[key]));
-  const optionalMissing=ORDER.filter(key=>!REQUIRED.includes(key)&&!ids.has(IDS[key]));
-  return {available:missing.length===0,missing,optionalMissing,ids:ORDER.map(key=>IDS[key])};
+  const textAvailable=['lightning','vl','ultra'].some(key=>ids.has(IDS[key]));
+  const missing=textAvailable?[]:['lightning|vl|ultra'];
+  const optionalMissing=ORDER.filter(key=>!ids.has(IDS[key]));
+  return {available:textAvailable,missing,optionalMissing,ids:ORDER.map(key=>IDS[key]),textAvailable,mediaAvailable:ids.has(IDS.omni),lightningAvailable:ids.has(IDS.lightning),vlAvailable:ids.has(IDS.vl),ultraAvailable:ids.has(IDS.ultra)};
  }
  function parseDecision(raw){
   let text=String(raw||'').trim();

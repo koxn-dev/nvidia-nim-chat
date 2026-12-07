@@ -2,14 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../nemotron-auto.js";
 const auto=globalThis.NimNemotronAuto;
-test("requires core models while Lightning and Bolt are optional",()=>{
- const complete=auto.stackAvailability(auto.ORDER.map(k=>({id:auto.IDS[k]})));
- assert.equal(complete.available,true);
- const core=auto.stackAvailability(auto.REQUIRED.map(k=>({id:auto.IDS[k]})));
- assert.equal(core.available,true);
- assert.deepEqual(core.missing,[]);
- assert.deepEqual(core.optionalMissing,["lightning","bolt"]);
- assert.deepEqual(auto.stackAvailability([{id:auto.IDS.lightning}]).missing,["omni","vl","ultra"]);
+test("Auto starts with any text-capable model; Omni and Ultra are optional",()=>{
+ const all=auto.ORDER.map(k=>({id:auto.IDS[k]}));
+ assert.equal(auto.stackAvailability(all).available,true);
+ const vlOnly=auto.stackAvailability([{id:auto.IDS.vl}]);
+ assert.equal(vlOnly.available,true);
+ assert.deepEqual(vlOnly.missing,[]);
+ assert.equal(vlOnly.mediaAvailable,false);
+ assert.equal(vlOnly.ultraAvailable,false);
+ assert.equal(auto.stackAvailability([{id:auto.IDS.lightning}]).available,true);
+ assert.equal(auto.stackAvailability([{id:auto.IDS.omni}]).available,false);
+ assert.equal(auto.stackAvailability([]).available,false);
 });
 test("parses valid router JSON",()=>{const d=auto.parseDecision('{"thought":"解析します","next_action":"omni","effort":"low","instruction":"画像を解析","is_final":false}');assert.equal(d.next_action,"omni");});
 test("rejects invalid action and invalid final tool route but accepts Lightning final",()=>{assert.throws(()=>auto.parseDecision('{"thought":"x","next_action":"eval","effort":"high","instruction":"","is_final":false}'));assert.throws(()=>auto.parseDecision('{"thought":"x","next_action":"tool:calc","effort":"low","instruction":"2+2","is_final":true}'));assert.equal(auto.parseDecision('{"thought":"即答","next_action":"lightning","effort":"off","instruction":"回答","is_final":true}').next_action,"lightning");});
@@ -153,4 +156,16 @@ test("normalizes task profiles and falls back when the preferred model is unavai
 });
 test("normalizes malformed task profiles safely",()=>{
  assert.deepEqual(auto.normalizeTaskProfile(null,[]),{level:"medium",model:"vl",effort:"low",reason:"タスク内容に合わせて担当モデルを選択しました。"});
+});
+
+test("ordinary tasks route directly without requiring a planner",()=>{
+ assert.equal(auto.classifyTask("こんにちは",[]).model,"lightning");
+ assert.equal(auto.classifyTask("光合成について説明して",[]).model,"vl");
+ assert.equal(auto.classifyTask("数学的帰納法で一般項を厳密に証明して",[]).model,"ultra");
+ assert.equal(auto.shouldUseRouter("こんにちは"),false);
+ assert.equal(auto.shouldUseRouter("17*23を計算して"),true);
+});
+test("media models are optional and only required for their media type",()=>{
+ assert.equal(auto.stackAvailability([{id:auto.IDS.vl}]).mediaAvailable,false);
+ assert.equal(auto.stackAvailability([{id:auto.IDS.omni},{id:auto.IDS.vl}]).available,true);
 });
