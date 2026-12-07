@@ -31,9 +31,13 @@ test("serializes asset-bearing user content using documented HTML media tags", (
     ]
   }];
   const result = serializeAssetMessages(messages);
-  assert.equal(result[0].content,
-    'What is in this?\\n<img src="data:image/jpeg;asset_id,'+${one}+';" />\\n<img src="data:image/jpeg;base64,abc" />\\n<video src="https://example.com/v.mp4?x=1&amp;y=2"></video>'.replace(';\"','\"')
-  );
+  const expected = [
+    "What is in this?",
+    `<img src="data:image/jpeg;asset_id,${one}" />`,
+    '<img src="data:image/jpeg;base64,abc" />',
+    '<video src="https://example.com/v.mp4?x=1&amp;y=2"></video>'
+  ].join("\n");
+  assert.equal(result[0].content, expected);
 });
 
 test("leaves messages without NVCF assets unchanged", () => {

@@ -1,6 +1,6 @@
 'use strict';
 (function(root){
-  const ASSET_PATTERN=/^data:image\\/(?:png|jpeg);asset_id,([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  const ASSET_PATTERN=/^data:image\/(?:png|jpeg);asset_id,([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
   function assetId(part){
     const url=part&&part.type==='image_url'&&part.image_url&&part.image_url.url;
     const match=typeof url==='string'&&url.match(ASSET_PATTERN);
@@ -41,7 +41,7 @@
           return url?'<video src="'+escapeAttribute(url)+'"></video>':'';
         }
         return '';
-      }).filter(Boolean).join('\\n');
+      }).filter(Boolean).join('\n');
       return Object.assign({},message,{content});
     });
   }
