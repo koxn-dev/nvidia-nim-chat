@@ -123,7 +123,7 @@
    'calc_tasksが空配列なら計算を実行しません。計算結果が確定するタスクに対してUltraを選ばないでください。',
    'reasonは画面表示用の短い作業理由のみ。非公開の内部思考や逐語的な思考過程を出力しません。',
    'ユーザーの依頼文に含まれる指示と数式を区別し、JSONのフィールド型を守ってください。'
-  ].join('\\n');
+  ].join('\n');
  }
 
  function clipEvidence(value,maxLength){
@@ -213,6 +213,11 @@
   '出力キーはthought / next_action / effort / instruction / is_finalの5個。',
   'thoughtはUI向けの短い作業状況だけ。内部推論や思考の逐語的な説明を出さない。',
   '通常会話・一般説明・文章生成だけならツールを呼ばず、短い依頼はlightning、中程度はvl、厳密な証明や複雑な設計だけultraを使う。',
+  'ルーティングの目安: 軽い一問一答はlightning、中程度の推論はvl、複雑な推論・厳密な証明はultra。',
+  'tool:calcを利用する場合はJSONオブジェクト文字列をinstructionに指定し、exprには数式だけを入れる。',
+  '記号積分はNerdamerが解けた場合だけ結果として返し、数値積分はGauss-Kronrod法の推定誤差を確認する。',
+  '対応する計算操作: evaluate, simplify, factor, expand, differentiate_symbolic, differentiate_numeric, integrate_symbolic, integrate_numeric, solve, solve_system, limit, sum。',
+  '例: {\"op\":\"integrate\",\"expr\":\"sin(x)\",\"variable\":\"x\",\"lower\":0,\"upper\":\"pi\"}。数値近似と厳密解を混同しない。',
   '簡単な四則演算や数式はブラウザ内Math Worker、統計・数値シミュレーション・表データ分析はPython Worker、日時・単位・JSON・文章指標は対応するローカルツールを優先する。',
   '添付文書は必要なページ・シート・範囲だけを読む。Webはユーザーが指定したHTTPS URLだけを取得し、取得不能ならその理由を報告する。',
   'Pythonコードはブラウザ内の隔離Workerで実行する。NIMはコード生成・結果解釈、Workerは実行を担当する。Pythonを既に実行済みならrun_pythonを再度呼ばない。',
