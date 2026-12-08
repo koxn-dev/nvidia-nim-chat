@@ -36,3 +36,11 @@ namespace_id = "91002003"
   [ratelimits.simple]
   limit = 10
   period = 60
+
+[[ratelimits]]
+name = "NIM_SEARCH_LIMIT"
+namespace_id = "91002004"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60

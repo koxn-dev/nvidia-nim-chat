@@ -20,6 +20,7 @@ jobs:
       - name: Build math engine and isolated Worker
         run: npm run build:math
       - run: node --check app.js
+      - run: node --check worker/search.js
       - run: node --check math-engine.js
       - run: node --check math-worker.js
       - run: node --check math-engine-client.js
