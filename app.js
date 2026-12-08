@@ -1644,18 +1644,34 @@ function wire() {
   $('#mediaUrl').addEventListener('keydown',(event)=>{if(event.key==='Enter'){event.preventDefault();addMediaUrl();}});
   $('#exportAll').addEventListener('click',exportHistory);
   $('#importFile').addEventListener('change',(event)=>importHistory(event.target.files[0]));
-  $('#mobileMenu').addEventListener('click',()=>{
-    const opened=el.shell.classList.toggle('sidebar-open');
-    $('#mobileMenu').setAttribute('aria-expanded',String(opened));
+  const sidebarToggle=$('#mobileMenu');
+  const setSidebarState=(opened)=>{
+    const mobile=window.matchMedia('(max-width: 760px)').matches;
+    el.shell.classList.toggle('sidebar-open',mobile&&opened);
+    el.shell.classList.toggle('sidebar-collapsed',!mobile&&!opened);
+    sidebarToggle.setAttribute('aria-expanded',String(opened));
+    sidebarToggle.setAttribute('aria-label',opened?'サイドバーを閉じる':'サイドバーを開く');
+    sidebarToggle.title=opened?'サイドバーを閉じる':'サイドバーを開く';
+  };
+  sidebarToggle.addEventListener('click',()=>{
+    const mobile=window.matchMedia('(max-width: 760px)').matches;
+    const opened=mobile?!el.shell.classList.contains('sidebar-open'):el.shell.classList.contains('sidebar-collapsed');
+    setSidebarState(opened);
   });
-  $('#sidebarBackdrop').addEventListener('click',()=>{
-    el.shell.classList.remove('sidebar-open');
-    $('#mobileMenu').setAttribute('aria-expanded','false');
+  $('#sidebarBackdrop').addEventListener('click',()=>setSidebarState(false));
+  window.addEventListener('resize',()=>{
+    if(window.matchMedia('(min-width: 761px)').matches){
+      el.shell.classList.remove('sidebar-open');
+      $('#mobileMenu').setAttribute('aria-expanded',String(!el.shell.classList.contains('sidebar-collapsed')));
+    }else{
+      el.shell.classList.remove('sidebar-collapsed');
+      $('#mobileMenu').setAttribute('aria-expanded',String(el.shell.classList.contains('sidebar-open')));
+    }
   });
   document.addEventListener('keydown',(event)=>{
     if(event.key==='Escape'){
       el.shell.classList.remove('sidebar-open');
-      $('#mobileMenu').setAttribute('aria-expanded','false');
+      $('#mobileMenu').setAttribute('aria-expanded',String(!el.shell.classList.contains('sidebar-collapsed')));
       if(!el.modal.classList.contains('hidden'))el.modal.classList.add('hidden');
     }
   });
