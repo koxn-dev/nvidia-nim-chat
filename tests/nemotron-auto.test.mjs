@@ -233,7 +233,7 @@ test('retains AI tool arguments and actual returned values for the final NIM mod
   {tool:'run_python',label:'Python',arguments:'{"code":"print(6*7)"}',ok:true,output:'{"stdout":"42\\n","stderr":"","result":null}'}
  ]);
  assert.match(evidence,/run_python/);
- assert.match(evidence,/print\\(6\\*7\\)/);
+ assert.match(evidence,/print\(6\*7\)/);
  assert.match(evidence,/stdout/);
  assert.match(evidence,/42/);
 });
