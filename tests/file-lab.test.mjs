@@ -20,3 +20,10 @@ test('document search is case-insensitive and bounded',()=>{
  assert.deepEqual(result.matches.map(hit=>hit.line),[2,4]);
  assert.throws(()=>files.searchText('x',''),/検索語/);
 });
+
+
+test('uses the official SheetJS browser ESM URL for spreadsheet imports',()=>{
+ assert.equal(files.sheetjsModuleUrl,'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+ assert.equal(files.classify('legacy.xls'),'spreadsheet');
+ assert.equal(files.classify('macro.xlsm'),'spreadsheet');
+});
