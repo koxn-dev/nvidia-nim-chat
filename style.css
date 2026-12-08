@@ -1311,3 +1311,46 @@ body { overscroll-behavior:none; }
 @media(max-width:380px) {
   .composer-more > summary { width:28px; }
 }
+
+
+/* v2.8.1 — collapsible navigation sidebar */
+@media (min-width: 761px) {
+  .mobile-menu {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:36px;
+    height:36px;
+    flex:0 0 36px;
+    padding:7px;
+    border:1px solid #303030;
+    border-radius:10px;
+    background:#181818;
+    color:#e2e2e2;
+  }
+  .app-shell {
+    transition:grid-template-columns .22s ease;
+  }
+  .app-shell.sidebar-collapsed {
+    grid-template-columns:0 minmax(0,1fr)!important;
+  }
+  .app-shell.sidebar-collapsed .sidebar {
+    width:0;
+    min-width:0;
+    padding-left:0;
+    padding-right:0;
+    overflow:hidden;
+    opacity:0;
+    border:0;
+    pointer-events:none;
+  }
+  .sidebar {
+    transition:opacity .18s ease, padding .22s ease;
+  }
+}
+@media (max-width:760px) {
+  .app-shell.sidebar-collapsed { grid-template-columns:minmax(0,1fr)!important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell, .sidebar { transition:none!important; }
+}
