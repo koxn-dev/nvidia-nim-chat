@@ -1128,7 +1128,7 @@ async function runNemotronAuto(chat,message){
     const log=(model,effort,status)=>appendOrchestrationLog(message,++step,model,effort,status);
     log('Task Optimizer',profile.effort,'分類: '+profile.kind+' / 実行経路: '+profile.execution+' / 回答モデル: '+autoModelLabel(profile.model)+'。'+profile.reason);
     let plan={route:profile.model==='ultra'?'ultra':'super_vl',reasoning_effort:profile.effort==='high'?'high':(profile.effort==='medium'?'medium':'low'),calc_tasks:[],reason:profile.reason};
-    const calcIntent=NimNemotronAuto.isMathIntent(prompt);
+    const calcIntent=profile.kind==='math'||(['document','artifact'].includes(profile.kind)&&NimNemotronAuto.fallbackCalcTasks(prompt).length>0);
     const plannerKey=state.models.some(item=>item.id===NEMOTRON_IDS.lightning)?'lightning':(state.models.some(item=>item.id===NEMOTRON_IDS.vl)?'vl':(state.models.some(item=>item.id===NEMOTRON_IDS.ultra)?'ultra':null));
     if(calcIntent){
       const localTasks=NimNemotronAuto.fallbackCalcTasks(prompt);
@@ -1228,7 +1228,7 @@ async function runNemotronAuto(chat,message){
     if(profile.execution==='python-worker-direct'&&directPythonExecuted&&!directPythonFailed)shouldRunTools=documentSources.length>0;
     if(profile.execution==='python-worker-direct'&&directPythonFailed)shouldRunTools=true;
     if(audioVideoParts.length&&!documentSources.length)shouldRunTools=false;
-    const allowedToolNames=[...new Set([...(profile.allowedTools||[]),...(documentSources.length?NimNemotronAuto.DOCUMENT_TOOL_NAMES:[])])];
+    const allowedToolNames=[...new Set([...(profile.allowedTools||[]),...(documentSources.length?NimNemotronAuto.DOCUMENT_TOOL_NAMES:[]),...(profile.kind==='math'&&shouldRunTools?['run_python']:[])])];
     if(shouldRunTools&&allowedToolNames.length&&state.models.some(item=>item.id===NEMOTRON_IDS[finalRoute])){
       log('AI Tool Router',responseProfile.effort,'必要なツールだけを公開して処理します（最大 '+profile.toolBudget.calls+' 呼び出し）。不要な追加ループは省略します。');
       try{

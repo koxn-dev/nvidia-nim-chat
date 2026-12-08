@@ -301,3 +301,14 @@ test('optimizer budgets remain bounded and model routing preserves difficult wor
  assert.equal(web.toolModel,'ultra');
  assert.ok(web.toolBudget.rounds<=12&&web.toolBudget.calls<=20);
 });
+
+
+test('Python-based statistics prefer the Python Worker, while plain statistics use the stats tool',()=>{
+ const python=auto.classifyTask('PythonでCSVデータを分析して平均と標準偏差を出して',[]);
+ assert.equal(python.kind,'python');
+ assert.equal(python.execution,'python-worker-agent');
+ assert.ok(python.allowedTools.includes('run_python'));
+ const stats=auto.classifyTask('この数値データの平均値と標準偏差を計算して',[]);
+ assert.equal(stats.kind,'statistics');
+ assert.ok(stats.allowedTools.includes('calculate_statistics'));
+});
