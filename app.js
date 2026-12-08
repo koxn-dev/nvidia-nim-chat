@@ -33,7 +33,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true},readJSON(STORE+'.ui',{})),active:null,busy:false,testingModel:false,controller:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市'},readJSON(STORE+'.ui',{})),active:null,busy:false,testingModel:false,controller:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -49,6 +49,90 @@ const THEME_PALETTE={
   amber:{accent:'#e9b66f',accent2:'#ffdaa0'},
   rose:{accent:'#e9a1b2',accent2:'#ffc3d0'}
 };
+let welcomeRefreshPromise=null;
+let welcomeRefreshRequested=false;
+let welcomeGenerationKey='';
+let welcomeAbortController=null;
+function welcomeCacheKey(context){return [context.date,context.period,state.ui.weatherLocation||'飛騨市',context.weather?context.weather.condition+'|'+context.weather.temperatureC:'no-weather'].join('|');}
+function welcomeFallback(context){return globalThis.NimWelcomeIntelligence.buildFallback(context);}
+function setWelcomeView(context,view){
+  if(state.active!==null)return;
+  const title=$('#welcomeGreeting'),copy=$('#welcomeMessage'),meta=$('#welcomeContext');
+  if(title)title.textContent=view.greeting||context.greeting;
+  if(copy)copy.textContent=view.message||welcomeFallback(context).message;
+  if(meta){
+    meta.replaceChildren();
+    const detail=[context.date+'（'+context.weekday+'）',context.time];
+    if(context.weather)detail.push(context.weather.location+' · '+context.weather.condition+' · '+context.weather.temperatureC+'℃');
+    meta.append(document.createTextNode(detail.join('  /  ')));
+    if(context.weather){
+      meta.append(document.createTextNode('  ·  '));
+      const link=document.createElement('a');link.href='https://open-meteo.com/';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Weather data: Open-Meteo';meta.append(link);
+    }
+  }
+  const button=$('#welcomeSettings2');
+  if(button)button.textContent=hasApiKey()?'設定を開く →':'APIキーを設定する →';
+}
+function readWelcomeCache(key){
+  try{const value=JSON.parse(localStorage.getItem(STORE+'.welcomeMessage')||'null');if(value&&value.key===key&&value.expiresAt>Date.now()&&value.view)return value.view;}catch(_){}
+  return null;
+}
+function writeWelcomeCache(key,view){
+  try{localStorage.setItem(STORE+'.welcomeMessage',JSON.stringify({key,view,expiresAt:Date.now()+2*60*60*1000}));}catch(_){}
+}
+async function generateWelcomeWithLightModel(context,key){
+  if(!hasApiKey()||!state.models.length||state.active!==null||state.busy||state.ui.welcomeIntelligence===false)return;
+  const cached=readWelcomeCache(key);if(cached){setWelcomeView(context,cached);return;}
+  if(welcomeGenerationKey===key)return;
+  welcomeGenerationKey=key;
+  const ids=[NEMOTRON_IDS.bolt,NEMOTRON_IDS.lightning];
+  const candidates=ids.filter((id,index)=>id&&state.models.some(model=>model.id===id)&&modelCheck(id)!=='unavailable'&&ids.indexOf(id)===index);
+  for(const modelId of candidates){
+    const body={model:modelId,stream:false,max_tokens:112,temperature:0.75,messages:[
+      {role:'system',content:'あなたはチャット画面のWelcomeメッセージ専用ライターです。渡された日時・天気情報だけを使い、自然で親しみやすい日本語の挨拶を作ってください。天気情報がnullなら天気に触れないでください。現在の天気・気温・地域・日付を推測してはいけません。宣伝、質問の連続、絵文字、過度な長文は避け、短く自然にしてください。JSONだけを返します。形式: {"greeting":"短い見出し","message":"1〜2文のメッセージ"}。greetingは20文字以内、messageは70文字以内。'},
+      {role:'user',content:JSON.stringify({date:context.date,weekday:context.weekday,time:context.time,period:context.period,season:context.season,weather:context.weather?{location:context.weather.location,condition:context.weather.condition,temperatureC:context.weather.temperatureC,feelsLikeC:context.weather.feelsLikeC,windKmh:context.weather.windKmh}:null})}
+    ]};
+    welcomeAbortController=new AbortController();
+    const timer=setTimeout(()=>welcomeAbortController&&welcomeAbortController.abort(),12000);
+    try{
+      const response=await requestCompletion(body,welcomeAbortController.signal);
+      const json=await response.json();
+      const raw=textOf(json.choices&&json.choices[0]&&json.choices[0].message&&json.choices[0].message.content);
+      const view=globalThis.NimWelcomeIntelligence.parseGreetingResponse(raw);
+      if(!view){continue;}
+      if(state.active!==null)return;
+      setWelcomeView(context,view);writeWelcomeCache(key,view);return;
+    }catch(error){
+      if(error.modelUnavailable||[400,404,422].includes(error.status))continue;
+      break;
+    }finally{clearTimeout(timer);welcomeAbortController=null;}
+  }
+  welcomeGenerationKey='';
+}
+async function refreshWelcomeIntelligence(){
+  if(state.active!==null)return;
+  if(welcomeRefreshPromise){welcomeRefreshRequested=true;return welcomeRefreshPromise;}
+  const enabled=state.ui.welcomeIntelligence!==false;
+  const city=String(state.ui.weatherLocation||'飛騨市').trim().slice(0,80)||'飛騨市';
+  const local=globalThis.NimWelcomeIntelligence.getLocalContext(new Date());
+  setWelcomeView(local,welcomeFallback(local));
+  welcomeRefreshPromise=(async()=>{
+    let context=local;
+    if(enabled){
+      try{context=await globalThis.NimWelcomeIntelligence.createContext({location:city,weather:true});}
+      catch(_){context=local;}
+    }
+    if(state.active!==null)return;
+    setWelcomeView(context,welcomeFallback(context));
+    if(!enabled)return;
+    await generateWelcomeWithLightModel(context,welcomeCacheKey(context));
+  })().finally(()=>{
+    welcomeRefreshPromise=null;
+    if(welcomeRefreshRequested){welcomeRefreshRequested=false;refreshWelcomeIntelligence();}
+  });
+  return welcomeRefreshPromise;
+}
+
 function applyTheme() {
   const theme=THEME_PALETTE[state.ui.theme]?state.ui.theme:'sage';
   state.ui.theme=theme;
@@ -510,8 +594,8 @@ function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
   renderComposerControls(chat);
   if(!chat){
-    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true">✳</div><p class="eyebrow">NVIDIA NIM CHAT</p><h1>今日は何をお手伝いできますか？</h1><p class="welcome-copy">モデルを選んで、メッセージを入力してください。</p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
-    $('#welcomeSettings2').addEventListener('click',openSettings);return;
+    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true">✳</div><p class="eyebrow">NVIDIA NIM CHAT</p><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage">モデルを選んで、メッセージを入力してください。</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
+    $('#welcomeSettings2').addEventListener('click',openSettings);refreshWelcomeIntelligence();return;
   }
   chat.messages.forEach((message)=>{
     const node=buildMessage(message,chat);el.messages.append(node);
@@ -536,7 +620,7 @@ function updateMessage(message) {
 }
 function openSettings() {
   $('#base').value=state.config.base;$('#key').value=state.config.key;$('#keyPool').value=(state.config.keys||[]).join('\n');renderModelTestOptions();$('#systemPrompt').value=state.prefs.systemPrompt;
-  $('#themeColor').value=state.ui.theme;$('#autoTune').checked=state.ui.autoTune!==false;
+  $('#themeColor').value=state.ui.theme;$('#autoTune').checked=state.ui.autoTune!==false;$('#welcomeIntelligence').checked=state.ui.welcomeIntelligence!==false;$('#weatherLocation').value=state.ui.weatherLocation||'飛騨市';
   $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
   $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
   $('#seed').value=state.prefs.seed;$('#reasoningEffort').value=state.prefs.reasoningEffort;$('#stop').value=state.prefs.stop;
@@ -554,6 +638,8 @@ function readSettings() {
   const nextConfig={base:$('#base').value.trim().replace(/\/+$/,''),key:primaryKey,keys:Array.from(new Set(extraKeys)).filter(key=>key!==primaryKey)};
   if(nextConfig.base!==state.config.base||nextConfig.key!==state.config.key){state.modelChecks={};state.modelProfiles={};}
   state.config=nextConfig;
+  state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;
+  state.ui.weatherLocation=String($('#weatherLocation').value||'飛騨市').trim().slice(0,80)||'飛騨市';
   state.prefs={
     systemPrompt:$('#systemPrompt').value,temperature:Number($('#temperature').value),topP:Number($('#topP').value),
     maxTokens:Number($('#maxTokens').value),n:Number($('#n').value),frequencyPenalty:Number($('#frequencyPenalty').value),
@@ -1372,6 +1458,7 @@ async function verifySelectedModel() {
   }
 }
 async function send() {
+  if(welcomeAbortController)welcomeAbortController.abort();
   if(state.testingModel){setStatus('モデルの接続テストが終わってから送信してください');return;}
   if(state.busy){if(state.controller)state.controller.abort();return;}
   const text=el.prompt.value.trim();if(!text&&!state.draftAttachments.length)return;
@@ -1591,7 +1678,7 @@ async function loadModels() {
     const selected=renderModelOptions(previousAvailable?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
     renderComposerControls(activeChat());updateModelSummary();el.connection.classList.add('ok');
-    enableComposer(!!selected);updateCaps();setStatus(selected===NEMOTRON_AUTO_ID?'Nemotron Autoを利用できます。5モデルを連携して処理します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);
+    enableComposer(!!selected);updateCaps();setStatus(selected===NEMOTRON_AUTO_ID?'Nemotron Autoを利用できます。5モデルを連携して処理します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);if(state.active===null)refreshWelcomeIntelligence();
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
 }
@@ -1674,6 +1761,8 @@ function wire() {
     state.ui.theme=$('#themeColor').value;
     applyTheme();persist();
   });
+  $('#welcomeIntelligence').addEventListener('change',()=>{state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;persist();welcomeGenerationKey='';if(state.active===null)refreshWelcomeIntelligence();});
+  $('#weatherLocation').addEventListener('change',()=>{state.ui.weatherLocation=String($('#weatherLocation').value||'飛騨市').trim().slice(0,80)||'飛騨市';persist();welcomeGenerationKey='';if(state.active===null)refreshWelcomeIntelligence();});
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';persist();$('#key').value='';el.model.disabled=true;
     el.model.replaceChildren(new Option('APIキーを設定してください',''));state.modelChecks={};state.modelProfiles={};persist();el.connection.textContent='未接続';

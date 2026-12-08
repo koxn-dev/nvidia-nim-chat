@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v2.8.8`**.
+**Current app version: `v2.8.9`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -39,7 +39,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - コードブロックごとのコピー操作。Markdown内のHTMLは実行せず、リンクURLも許可したスキームに制限
 - モデル固有パラメータをJSONで追加指定（例：モデル固有の `chat_template_kwargs`）
 
-## 検索機能（v2.8.8）
+## 検索機能（v2.8.9）
 
 - 一般検索: WorkerはBrave Search APIキーがあればBrave、なければTavily APIキーがあればTavily、どちらも未設定ならDuckDuckGo HTML検索を試します。DuckDuckGoのHTML解析は非公式なベストエフォート方式であり、アクセス制限や仕様変更で失敗することがあります。
 - 論文検索: OpenAlexとCrossrefを並列検索し、DOI・タイトルで重複を統合。著者、出版年、掲載誌、被引用数、Open Access URLなどを返します。出版年の絞り込みも可能です。
