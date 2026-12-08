@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v2.8.5`**.
+**Current app version: `v2.8.6`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -16,7 +16,8 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - Function Calling。ツール定義をJSONで渡し、モデルからの呼び出し要求と引数を表示。実行結果は利用者が入力して返す（コードの自動実行はしない）
 - Nemotron Autoはローカル優先の計算経路を採用。簡単な数式・微分積分・方程式などはローカルで式を抽出してMath Workerへ渡し、解釈が難しい依頼だけNIMに式の構造化を依頼します。Math Workerの計算自体はブラウザ内で行います
 - Pythonコードはブラウザ内のPyodide Workerで実行。明示されたPythonコードブロックはAIツール選択より先にローカル実行し、自然言語からコードを作る必要がある場合だけNIMがコードを構成します
-- Nemotron AutoはMath Worker / Python Worker / AIツールの実行引数と実際の返却値を根拠データとして最終NIMモデルへ引き継ぎます。回答モデルには、数値・事実の出所を示し、実測結果と解釈を分け、返却値にない結果を作らないよう指示します。AIツールの返却値はコンテキスト上限内で保持し、古い結果を省略した場合はそのことも伝えます。
+- Nemotron AutoはMath Worker / Python Worker / AIツールの実行引数と実際の返却値を根拠データとして最終NIMモデルへ引き継ぎます。
+- v2.8.6のTask Optimizerは依頼を会話・数学・Python・統計・文書・Web・日時・単位・JSON・文章分析・ファイル生成などに分類し、実行経路・回答モデル・思考量・利用可能ツール・呼び出し予算をまとめて選択します。ツールが不要な通常会話ではツール選択APIを省略し、ローカル計算の成功後は同じ計算ツールを再公開しません。各タスクに必要なツールだけをモデルへ渡し、同一引数の再実行も防止します。回答モデルには、数値・事実の出所を示し、実測結果と解釈を分け、返却値にない結果を作らないよう指示します。AIツールの返却値はコンテキスト上限内で保持し、古い結果を省略した場合はそのことも伝えます。
 - PythonはPyodide/WebAssemblyによるブラウザ内Workerで実行。標準ライブラリに加えnumpy / pandas / matplotlib / scipy / sympy / Pillowを必要時に読み込み、複数importの依存関係も検出して/workspaceへ保存した出力ファイルをチャットへ添付
 - 生成ファイル: TXT / Markdown / JSON / CSV / HTML / SVG / PNG / PDF / DOCX / XLSX / PPTX。PDF・Word・Excel・PowerPointは実ファイルとして生成し、成果物カードから保存可能
 - 表・グラフ・図の作成。チャートはSVG/PNGとして保存でき、PDF・Word・PowerPointへも組み込めます

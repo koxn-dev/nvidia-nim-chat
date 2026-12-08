@@ -246,3 +246,58 @@ test('labels tool failures and marks omitted older evidence instead of inventing
  assert.match(evidence,/実際の返却内容/);
  assert.ok(evidence.length<=1200);
 });
+
+
+test('optimizer selects local execution paths and scoped tools by task type',()=>{
+ const arithmetic=auto.classifyTask('17*23を計算して',[]);
+ assert.equal(arithmetic.kind,'math');
+ assert.equal(arithmetic.execution,'math-worker');
+ assert.equal(arithmetic.requiresToolLoop,false);
+ assert.equal(arithmetic.model,'lightning');
+ const time=auto.classifyTask('今何時？',[]);
+ assert.equal(time.kind,'time');
+ assert.deepEqual(time.allowedTools,['get_current_time']);
+ const web=auto.classifyTask('https://example.com を読んで要約して',[]);
+ assert.equal(web.kind,'web');
+ assert.deepEqual(web.allowedTools,['fetch_url']);
+ const units=auto.classifyTask('10 kmをmに変換して',[]);
+ assert.equal(units.kind,'unit');
+ assert.deepEqual(units.allowedTools,['convert_units']);
+});
+test('optimizer routes Python data work and explicit code to the local Python Worker',()=>{
+ const analysis=auto.classifyTask('PythonでCSVデータを分析して平均と標準偏差を出して',[]);
+ assert.equal(analysis.kind,'python');
+ assert.equal(analysis.execution,'python-worker-agent');
+ assert.ok(analysis.allowedTools.includes('run_python'));
+ const fence=String.fromCharCode(96).repeat(3),nl=String.fromCharCode(10);
+ const direct=auto.classifyTask('このPythonコードを実行して'+nl+fence+'python'+nl+'print(1+2)'+nl+fence,[]);
+ assert.equal(direct.execution,'python-worker-direct');
+ assert.equal(direct.requiresToolLoop,false);
+});
+test('optimizer keeps ordinary conversation tool-free and adds document tools only for attachments',()=>{
+ const greeting=auto.classifyTask('こんにちは',[]);
+ assert.equal(greeting.kind,'conversation');
+ assert.equal(greeting.requiresToolLoop,false);
+ assert.deepEqual(greeting.allowedTools,[]);
+ const document=auto.classifyTask('このファイルを要約して',[],{documentCount:1});
+ assert.equal(document.kind,'document');
+ assert.equal(document.requiresToolLoop,true);
+ for(const name of auto.DOCUMENT_TOOL_NAMES)assert.ok(document.allowedTools.includes(name));
+});
+test('optimizer selects deterministic text and JSON tools only for relevant operations',()=>{
+ const json=auto.classifyTask('このJSONを検証して',[]);
+ assert.equal(json.kind,'json');
+ assert.deepEqual(json.allowedTools,['inspect_json']);
+ const text=auto.classifyTask('文章の文字数と段落数を調べて',[]);
+ assert.equal(text.kind,'text-analysis');
+ assert.deepEqual(text.allowedTools,['analyze_text']);
+});
+test('optimizer budgets remain bounded and model routing preserves difficult work',()=>{
+ const hard=auto.classifyTask('数学的帰納法で一般項を厳密に証明して',[]);
+ assert.equal(hard.model,'ultra');
+ assert.equal(hard.effort,'high');
+ const web=auto.classifyTask('https://example.com を調査して複数条件で比較し詳しく分析して',[]);
+ assert.equal(web.model,'ultra');
+ assert.equal(web.toolModel,'ultra');
+ assert.ok(web.toolBudget.rounds<=12&&web.toolBudget.calls<=20);
+});
