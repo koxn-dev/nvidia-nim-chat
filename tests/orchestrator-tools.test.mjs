@@ -121,3 +121,15 @@ test("rejects unsupported packages and malformed artifact tool arguments",()=>{
  assert.throws(()=>tools.normalizeAutoToolCall({id:"badpy",function:{name:"run_python",arguments:JSON.stringify({code:"print(1)",packages:[{}]})}}),/文字列配列/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:"badfile",function:{name:"create_artifact",arguments:'{"format":"pdf","filename":3}'}}),/文字列/);
 });
+
+
+test('search tool calls are normalized with constrained provider arguments',()=>{
+ const web=tools.normalizeAutoToolCall({id:'sw1',function:{name:'search_web',arguments:JSON.stringify({query:'climate change',limit:5})}});
+ assert.equal(web.toolId,'tool:search_web');assert.equal(web.value.query,'climate change');assert.equal(web.value.limit,5);
+ const papers=tools.normalizeAutoToolCall({id:'sp1',function:{name:'search_papers',arguments:JSON.stringify({query:'learning outcomes',year_from:2018,year_to:2025})}});
+ assert.equal(papers.toolId,'tool:search_papers');assert.equal(papers.value.year_from,2018);
+ const wiki=tools.normalizeAutoToolCall({id:'wk1',function:{name:'search_wikipedia',arguments:JSON.stringify({query:'飛騨市',language:'ja'})}});
+ assert.equal(wiki.toolId,'tool:search_wikipedia');assert.equal(wiki.value.language,'ja');
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad',function:{name:'search_web',arguments:JSON.stringify({query:'x',extra:true})}}),/未知のツール引数/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad2',function:{name:'search_papers',arguments:JSON.stringify({query:'x',year_from:'2020'})}}),/有限数値/);
+});

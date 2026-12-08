@@ -16,11 +16,12 @@ function makeLimiter(success) {
     }
   };
 }
-function env({ chat = true, models = true, assets = true } = {}) {
+function env({ chat = true, models = true, assets = true, search = true } = {}) {
   return {
     NIM_CHAT_LIMIT: makeLimiter(chat),
     NIM_MODELS_LIMIT: makeLimiter(models),
-    NIM_ASSET_LIMIT: makeLimiter(assets)
+    NIM_ASSET_LIMIT: makeLimiter(assets),
+    NIM_SEARCH_LIMIT: makeLimiter(search)
   };
 }
 function request(path, options = {}) {
@@ -259,5 +260,59 @@ test("asset uploads are rate limited", async () => {
     body: "jpg"
   }), env({ assets: false }));
   assert.equal(response.status, 429);
+  assert.equal(called, false);
+});
+
+
+test("search endpoint is rate limited and does not require an NVIDIA bearer key", async () => {
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    calls.push(url);
+    if (url.searchParams.get("list") === "search") {
+      return Response.json({ query: { search: [{ pageid: 42, title: "Search test", snippet: "Test snippet", timestamp: "2026-12-08T00:00:00Z" }] } });
+    }
+    return Response.json({ query: { pages: [{ pageid: 42, title: "Search test", fullurl: "https://ja.wikipedia.org/wiki/Search_test", extract: "Test introduction." }] } });
+  };
+  const limits = env();
+  const response = await worker.fetch(request("/v1/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: "wikipedia", query: "検索テスト", language: "ja" })
+  }), limits);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.provider, "Wikipedia (ja)");
+  assert.equal(body.results[0].url, "https://ja.wikipedia.org/wiki/Search_test");
+  assert.equal(body.results[0].extract, "Test introduction.");
+  assert.equal(calls.length, 2);
+  assert.equal(limits.NIM_SEARCH_LIMIT.calls.length, 1);
+  assert.deepEqual(limits.NIM_SEARCH_LIMIT.calls[0], { key: IP });
+});
+
+test("search endpoint validates provider and query without NVIDIA auth", async () => {
+  globalThis.fetch = async () => { throw new Error("upstream must not be called"); };
+  const response = await worker.fetch(request("/v1/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: "unknown", query: "test" })
+  }), env());
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.match(body.error.message, /provider/);
+});
+
+test("search endpoint applies its independent rate limit", async () => {
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error("unexpected"); };
+  const response = await worker.fetch(request("/v1/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: "wikipedia", query: "test" })
+  }), env({ search: false }));
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("Retry-After"), "60");
   assert.equal(called, false);
 });

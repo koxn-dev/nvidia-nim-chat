@@ -312,3 +312,16 @@ test('Python-based statistics prefer the Python Worker, while plain statistics u
  assert.equal(stats.kind,'statistics');
  assert.ok(stats.allowedTools.includes('calculate_statistics'));
 });
+
+
+test('search requests route to the correct specialized search tools',()=>{
+ const general=auto.classifyTask('量子コンピュータの最新情報を検索して',[]);
+ assert.equal(general.kind,'web-search');assert.ok(general.allowedTools.includes('search_web'));assert.ok(general.allowedTools.includes('fetch_url'));
+ const papers=auto.classifyTask('学習時間と学力の関係について査読論文を探して',[]);
+ assert.equal(papers.kind,'paper-search');assert.deepEqual(papers.allowedTools,['search_papers','fetch_url']);
+ const wiki=auto.classifyTask('Wikipediaで飛騨市について調べて',[]);
+ assert.equal(wiki.kind,'wiki-search');assert.deepEqual(wiki.allowedTools,['search_wikipedia']);
+ const combined=auto.classifyTask('このテーマを一般検索・論文検索・Wikipediaで横断的に調査して',[]);
+ assert.equal(combined.kind,'research');assert.deepEqual(combined.allowedTools,['search_web','search_papers','search_wikipedia','fetch_url']);
+ for(const task of [general,papers,wiki,combined]){assert.equal(task.requiresToolLoop,true);assert.ok(task.toolBudget.calls>0);}
+});
