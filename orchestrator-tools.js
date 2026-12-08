@@ -103,10 +103,10 @@
  }
  function analyzeText(value){
   const text=String(value||'');if(text.length>12000)throw new Error('文章は12,000文字以下にしてください');
-  const words=text.trim()?text.trim().split(/\\s+/u).length:0;
-  const lines=text?text.split(/\\r?\\n/).length:0;
-  const paragraphs=text.trim()?text.trim().split(/\\n\\s*\\n/u).length:0;
-  return JSON.stringify({characters:text.length,charactersWithoutWhitespace:text.replace(/\\s/gu,'').length,words,lines,paragraphs},null,2);
+  const words=text.trim()?text.trim().split(/\s+/u).length:0;
+  const lines=text?text.split(/\r?\n/).length:0;
+  const paragraphs=text.trim()?text.trim().split(/\n\s*\n/u).length:0;
+  return JSON.stringify({characters:text.length,charactersWithoutWhitespace:text.replace(/\s/gu,'').length,words,lines,paragraphs},null,2);
  }
  function inspectJson(value){
   const text=String(value||'');if(text.length>12000)throw new Error('JSONは12,000文字以下にしてください');

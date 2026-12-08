@@ -58,7 +58,7 @@ test("auto tool calls use API-safe names and map to internal tool identifiers",(
 });
 test("auto tool call validation rejects unsupported names and malformed arguments",()=>{
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"tool:calc",arguments:'{"expression":"2+2"}'}}),/許可されていない関数名/);
- assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:'{"expression":2}'}}),/必須引数/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:'{"expression":2}'}}),/文字列/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:'{"expression":"2+2","extra":true}'}}),/未知のツール引数/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"fetch_url",arguments:"{"}}),/正しいJSON/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"get_current_time",arguments:'{"extra":true}'}}),/未知のツール引数/);
@@ -70,7 +70,7 @@ test("unit conversion supports length, mass, time and temperature",()=>{
  assert.throws(()=>tools.convertUnits({value:1,from:"kg",to:"km"}),/対応していない/);
 });
 test("text analysis returns deterministic counts",()=>{
- const result=JSON.parse(tools.analyzeText("hello world\\n\\n日本語"));
+ const result=JSON.parse(tools.analyzeText("hello world\n\n日本語"));
  assert.equal(result.lines,3);assert.equal(result.paragraphs,2);assert.equal(result.words,3);
 });
 test("JSON inspection distinguishes valid and invalid input",()=>{
