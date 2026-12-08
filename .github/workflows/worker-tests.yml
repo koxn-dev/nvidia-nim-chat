@@ -64,6 +64,17 @@ jobs:
           grep -Fqi "access-control-allow-origin: $APP_ORIGIN" /tmp/models.headers
           echo "NVIDIA models endpoint returned a non-empty model list (HTTP 200)."
 
+          search_status="$(curl -sS -o /tmp/search-route.json -D /tmp/search-route.headers -w '%{http_code}' \
+            "$WORKER_URL/v1/search" \
+            -X POST \
+            -H "Origin: $APP_ORIGIN" \
+            -H 'Content-Type: application/json' \
+            --data '{"provider":"invalid-provider","query":"route smoke test"}')"
+          test "$search_status" = "400"
+          jq -e '.error.message | test("provider"; "i")' /tmp/search-route.json >/dev/null
+          grep -Fqi "access-control-allow-origin: $APP_ORIGIN" /tmp/search-route.headers
+          echo "Search endpoint is deployed, CORS-enabled and independent from NVIDIA bearer authentication."
+
           chat_status="$(curl -sS -o /tmp/chat-auth.json -D /tmp/chat-auth.headers -w '%{http_code}' \
             "$WORKER_URL/v1/chat/completions" \
             -X POST \
