@@ -88,3 +88,63 @@ test("validates structured calc tasks and rejects Japanese, unknown LaTeX and fu
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"I(k)=k^2"}),/関数定義/);
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"factor",expr:"x=2"}),/等式/);
 });
+
+test("empty or non-numeric numeric bounds and tolerances are rejected",()=>{
+ assert.throws(()=>executeMathRequest(req({op:"integrate",expr:"x",lower:"",upper:1})),/空でない有限数値/);
+ assert.throws(()=>executeMathRequest(req({op:"integrate",expr:"x",lower:0,upper:1,absoluteTolerance:""})),/空でない有限数値/);
+ assert.throws(()=>executeMathRequest(req({op:"integrate",expr:"x",lower:null,upper:1})),/空でない有限数値/);
+});
+test("symbolic equation roots include residual substitution checks",()=>{
+ const result=executeMathRequest(req({op:"solve",expr:"x^2-5*x+6",variable:"x"}));
+ assert.equal(result.solutions.length,2);
+ assert.equal(result.verification.length,2);
+ assert.equal(result.allVerified,true);
+ assert.ok(result.verification.every(item=>item.residual<=1e-8&&item.verified));
+ const complex=executeMathRequest(req({op:"solve",expr:"x^2+1",variable:"x"}));
+ assert.equal(complex.solutions.length,2);
+ assert.equal(complex.allVerified,true);
+});
+test("numeric differentiation rejects an unrepresentable step",()=>{
+ assert.throws(()=>executeMathRequest(req({op:"differentiate",expr:"x^2",variable:"x",at:1e300,step:1e-30})),/数値精度の限界/);
+});
+test("fraction, high precision and division-by-zero behavior are explicit",()=>{
+ assert.equal(executeMathRequest(req({op:"evaluate",expr:"1/7",mode:"exact"})).value,"1/7");
+ assert.equal(executeMathRequest(req({op:"evaluate",expr:"0.1+0.2",mode:"high_precision"})).value,"0.3");
+ assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"1/0"})),/有限/);
+});
+
+test("zero-width integration validates the integrand before returning zero",()=>{
+ assert.equal(executeMathRequest(req({op:"integrate",expr:"x^2",lower:2,upper:2})).value,0);
+ assert.throws(()=>executeMathRequest(req({op:"integrate",expr:"unknown_function(x)",lower:2,upper:2})),/解析|評価|関数/);
+});
+test("symbolic derivatives and antiderivatives receive numerical sample checks",()=>{
+ const derivative=executeMathRequest(req({op:"differentiate_symbolic",expr:"x^2+3*x","variable":"x"}));
+ assert.equal(derivative.verification.verified,true);
+ const integral=executeMathRequest(req({op:"integrate_symbolic",expr:"sin(x)+cos(x)","variable":"x"}));
+ assert.equal(integral.verification.verified,true);
+});
+test("solve_system returns assignments with equation residual verification",()=>{
+ const result=executeMathRequest(req({op:"solve_system",equations:["x+y=5","x-y=1"],variables:["x","y"]}));
+ assert.equal(result.assignments.length,1);
+ assert.equal(result.verification.length,1);
+ assert.equal(result.verification[0].verified,true);
+ assert.ok(result.verification[0].checks.every(check=>check.residual<=1e-8));
+});
+test("structured task validator supports solve systems, sums, limits and numeric derivatives",()=>{
+ const system=NimMathEngine.validateCalcTask({op:"solve_system",equations:["x+y=5","x-y=1"],variables:["x","y"]});
+ assert.equal(system.op,"solve_system");
+ assert.equal(NimMathEngine.validateCalcTask({op:"sum",expr:"1/n^2",var:"n",from:1,to:10}).op,"sum");
+ assert.equal(NimMathEngine.validateCalcTask({op:"limit",expr:"sin(x)/x",var:"x",point:0}).op,"limit");
+ assert.equal(NimMathEngine.validateCalcTask({op:"differentiate_numeric",expr:"x^2",var:"x",at:2}).op,"differentiate");
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"solve_system",equations:["x+y=5"],variables:["x","x"]}),/重複/);
+});
+
+test("structured validator preserves derivative order and rejects ambiguous mixed modes",()=>{
+ const second=NimMathEngine.validateCalcTask({op:"differentiate",expr:"x^3",var:"x",order:2});
+ assert.equal(second.op,"differentiate");assert.equal(second.order,2);
+ const numeric=NimMathEngine.validateCalcTask({op:"differentiate_numeric",expr:"x^2",var:"x",at:2});
+ assert.equal(numeric.op,"differentiate");assert.equal(numeric.at,2);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"differentiate_numeric",expr:"x^2",var:"x"}),/atが必要/);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"differentiate",expr:"x^2",var:"x",at:2,order:2}),/同時に指定できません/);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"differentiate_symbolic",expr:"x^2",var:"x",at:2}),/未対応フィールド/);
+});

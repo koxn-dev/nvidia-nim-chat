@@ -88,3 +88,17 @@ test("expanded auto tool registry validates new tool calls",()=>{
  assert.equal(stats.toolId,"tool:calculate_statistics");assert.deepEqual(stats.value.values,[1,2,3]);
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"convert_units",arguments:'{"value":"1","from":"km","to":"m"}'}}),/有限数値/);
 });
+
+test("document tool calls validate names, line ranges and page numbers",()=>{
+ const list=tools.normalizeAutoToolCall({id:"l1",function:{name:"list_attachments",arguments:"{}"}});
+ assert.equal(list.toolId,"tool:list_attachments");
+ const read=tools.normalizeAutoToolCall({id:"r1",function:{name:"read_attachment",arguments:JSON.stringify({file_name:"report.pdf",start_line:5,end_line:10,section:"ページ 2"})}});
+ assert.equal(read.toolId,"tool:read_attachment");assert.equal(read.value.start_line,5);
+ const page=tools.normalizeAutoToolCall({id:"p1",function:{name:"read_pdf_page",arguments:'{"file_name":"report.pdf","page":3}'}});
+ assert.equal(page.toolId,"tool:read_pdf_page");assert.equal(page.value.page,3);
+ const sheet=tools.normalizeAutoToolCall({id:"s1",function:{name:"read_spreadsheet_range",arguments:'{"file_name":"data.xlsx","sheet":"Sales","range":"A1:D10"}'}});
+ assert.equal(sheet.toolId,"tool:read_spreadsheet_range");assert.equal(sheet.value.range,"A1:D10");
+ const inspect=tools.normalizeAutoToolCall({id:"i1",function:{name:"inspect_spreadsheet",arguments:'{"file_name":"data.xlsx"}'}});
+ assert.equal(inspect.value.file_name,"data.xlsx");
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"read_pdf_page",arguments:'{"file_name":"report.pdf","page":"1"}'}}),/有限数値/);
+});

@@ -177,3 +177,19 @@ test('recovers deterministic calculation tasks when planner returns an empty lis
  assert.deepEqual(auto.fallbackCalcTasks('x^3の積分を求めて'),[{op:'integrate_symbolic',expr:'x^3',var:'x'}]);
  assert.deepEqual(auto.fallbackCalcTasks('こんにちは'),[]);
 });
+
+test("planner accepts expanded math tasks including systems, limits, sums and numeric derivatives",()=>{
+ const plan=auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"medium",calc_tasks:[
+  {op:"solve_system",equations:["x+y=5","x-y=1"],variables:["x","y"]},
+  {op:"limit",expr:"sin(x)/x",var:"x",point:0},
+  {op:"sum",expr:"1/n^2",var:"n",from:1,to:100},
+  {op:"differentiate_numeric",expr:"exp(x)",var:"x",at:0}
+ ]}),auto.classifyTask("連立方程式と極限と総和を計算して",[]));
+ assert.deepEqual(plan.calc_tasks.map(task=>task.op),["solve_system","limit","sum","differentiate_numeric"]);
+ assert.equal(plan.calc_tasks[0].equations.length,2);
+});
+test("planner rejects incomplete and incorrectly typed expanded math tasks",()=>{
+ assert.throws(()=>auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",calc_tasks:[{op:"solve_system",equations:["x+y=1"]}]}),auto.classifyTask("計算",[])));
+ assert.throws(()=>auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",calc_tasks:[{op:"differentiate_numeric",expr:"x^2"}]}),auto.classifyTask("計算",[])));
+ assert.throws(()=>auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",calc_tasks:[{op:"sum",expr:"1/n",var:"n",from:1}]}),auto.classifyTask("計算",[])));
+});

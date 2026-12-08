@@ -183,6 +183,16 @@ function evaluateCompiled(compiled,scope=new Map()) {
   let value;try{value=compiled.compiled.evaluate(scope);}catch(e){error('式を評価できません: '+String(e?.message||e));}
   checkSize(value);return value;
 }
+function ensureFiniteResult(value,label='計算結果',depth=0){
+  if(depth>32)error(label+'の構造が深すぎます');
+  if(typeof value==='number'&&!Number.isFinite(value))error(label+'が有限値ではありません（ゼロ除算・オーバーフロー・定義域を確認してください）');
+  if(value&&value.isBigNumber&&typeof value.isFinite==='function'&&!value.isFinite())error(label+'が有限値ではありません');
+  if(value&&value.isComplex&&(!Number.isFinite(value.re)||!Number.isFinite(value.im)))error(label+'が有限値ではありません');
+  if(Array.isArray(value))value.forEach(item=>ensureFiniteResult(item,label,depth+1));
+  else if(value&&value.isMatrix&&typeof value.toArray==='function')ensureFiniteResult(value.toArray(),label,depth+1);
+  else if(value&&value.isUnit&&typeof value.value==='number'&&!Number.isFinite(value.value))error(label+'が有限値ではありません');
+  return value;
+}
 function asReal(value,label='数値計算') {
   if(typeof value==='number'&&Number.isFinite(value))return value;
   if(value&&value.isBigNumber){const n=value.toNumber();if(Number.isFinite(n))return n;}
@@ -191,15 +201,14 @@ function asReal(value,label='数値計算') {
   error(label+'には実数値が必要です（複素数または有限でない値が発生しました）');
 }
 function finiteNumber(value,label){
-  const direct=Number(value);
-  if(Number.isFinite(direct))return direct;
-  if(typeof value==='string'&&value.trim()){
-    try{
-      const parsed=compileExpression(value.trim());
-      return asReal(evaluateCompiled(parsed,new Map()),label);
-    }catch(_){}
+  if(typeof value==='number'&&Number.isFinite(value))return value;
+  if(typeof value!=='string'||!value.trim())error(label+'には空でない有限数値、またはpiなどの定数式を指定してください');
+  try{
+    const parsed=compileExpression(value.trim());
+    return asReal(evaluateCompiled(parsed,new Map()),label);
+  }catch(cause){
+    error(label+'には有限の数値、またはpiなどの定数式を指定してください: '+String(cause?.message||cause));
   }
-  error(label+'には有限の数値、またはpiなどの定数式を指定してください');
 }
 
 function gk15(fn,a,b,counter){
@@ -216,11 +225,11 @@ function gk15(fn,a,b,counter){
 }
 function integrateNumeric(expression,variable,lower,upper,options={}) {
   const a0=finiteNumber(lower,'積分の下限'),b0=finiteNumber(upper,'積分の上限');
-  const absTol=options.absoluteTolerance??options.tolerance??1e-10,relTol=options.relativeTolerance??1e-10;
+  const absTol=finiteNumber(options.absoluteTolerance??options.tolerance??1e-10,'積分の絶対許容誤差'),relTol=finiteNumber(options.relativeTolerance??1e-10,'積分の相対許容誤差');
   if(!(absTol>0&&absTol<0.01)||!(relTol>0&&relTol<0.01))error('積分許容誤差は0より大きく0.01未満にしてください');
+  const v=validateVariable(variable||'x'),compiled=compileExpression(expression);
   if(a0===b0)return {value:0,estimatedError:0,evaluations:0,intervals:0,method:'adaptive Gauss-Kronrod 7/15'};
-  const sign=b0>a0?1:-1,a=Math.min(a0,b0),b=Math.max(a0,b0),v=validateVariable(variable||'x');
-  const compiled=compileExpression(expression),counter={count:0};
+  const sign=b0>a0?1:-1,a=Math.min(a0,b0),b=Math.max(a0,b0),counter={count:0};
   const fn=x=>{
     if(counter.count>=LIMIT.integrationEvaluations)error('数値積分の評価回数上限に達しました');
     return asReal(evaluateCompiled(compiled,new Map([[v,x]])),'被積分関数');
@@ -272,13 +281,60 @@ function casOperation(op,expression,variable,options={}) {
   else error('未対応の記号計算です: '+op);
   return callCas(command,op);
 }
+function magnitude(value){
+  if(typeof value==='number')return Math.abs(value);
+  if(value&&value.isComplex)return Math.hypot(value.re,value.im);
+  if(value&&value.isBigNumber)return Math.abs(value.toNumber());
+  if(value&&value.isFraction)return Math.abs(Number(value.valueOf()));
+  return Math.abs(Number(value));
+}
+function equationResidualExpression(expression){
+  const text=String(expression||'');
+  let depth=0,index=-1;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(ch==='('||ch==='[')depth++;
+    else if(ch===')'||ch===']')depth--;
+    else if(ch==='='&&depth===0&&text[i-1]!=='<'&&text[i-1]!=='>'&&text[i-1]!=='!'&&text[i+1]!=='='){
+      if(index>=0)error('一つの方程式に複数の等号は指定できません');
+      index=i;
+    }
+  }
+  return index<0?text:'('+text.slice(0,index)+')-('+text.slice(index+1)+')';
+}
+function verifyEquationRoot(expression,variable,rootText){
+  try{
+    const root=evaluateCompiled(compileExpression(rootText),new Map());
+    const residualValue=evaluateCompiled(compileExpression(equationResidualExpression(expression)),new Map([[variable,root]]));
+    const residual=magnitude(residualValue);
+    return {root:rootText,residual,verified:Number.isFinite(residual)&&residual<=1e-8,method:'数値代入による残差確認（許容残差 1e-8）'};
+  }catch(cause){
+    return {root:rootText,residual:null,verified:false,method:'数値代入による残差確認',note:String(cause?.message||cause).slice(0,300)};
+  }
+}
+function verifySymbolicBySamples(sourceExpression,symbolicExpression,variable){
+  let compiled;
+  try{compiled=compileExpression(symbolicExpression);}catch(cause){return {verified:false,checks:[],note:'検証式を評価できません: '+String(cause?.message||cause).slice(0,240)};}
+  const checks=[];
+  for(const point of [0.371,1.137,2.317]){
+    try{
+      const expected=asReal(evaluateCompiled(compiled,new Map([[variable,point]])),'記号式の検証');
+      const numerical=differentiateNumeric(sourceExpression,variable,point,1e-5);
+      const residual=Math.abs(expected-numerical.value),tolerance=Math.max(1e-7,Math.abs(numerical.value)*1e-6,numerical.estimatedError*30);
+      checks.push({point,expected,numerical:numerical.value,residual,tolerance,verified:residual<=tolerance});
+    }catch(cause){checks.push({point,verified:false,note:String(cause?.message||cause).slice(0,180)});}
+  }
+  const usable=checks.filter(item=>item.expected!==undefined);
+  return {verified:usable.length>=2&&usable.every(item=>item.verified),method:'3点候補での数値差分照合',checks};
+}
 function solveEquation(expression,variable){
   const expr=validateCasText(expression),v=validateVariable(variable);
   try{
     const solution=nerdamer.solve(expr,v);
     const rawRoots=typeof solution?.elements==='function'?solution.elements():(Array.isArray(solution?.elements)?solution.elements:[]);
     const roots=rawRoots.map(x=>typeof x?.text==='function'?x.text():String(x));
-    return {result:typeof solution?.text==='function'?solution.text():String(solution),solutions:roots};
+    const verification=roots.map(root=>verifyEquationRoot(expr,v,root));
+    return {result:typeof solution?.text==='function'?solution.text():String(solution),solutions:roots,verification,allVerified:verification.length>0&&verification.every(item=>item.verified)};
   }catch(e){error('方程式を解けませんでした: '+String(e?.message||e));}
 }
 function solveSystem(equations,variables){
@@ -287,16 +343,35 @@ function solveSystem(equations,variables){
   const eqs=equations.map(validateCasText),vars=variables.map(validateVariable);
   try{
     const result=nerdamer.solveSystem(eqs,vars);
-    return typeof result?.text==='function'?result.text():String(result);
+    const dictionaries=typeof result?.elements==='function'?result.elements():Array.isArray(result?.elements)?result.elements:[];
+    const assignments=dictionaries.map(dictionary=>{
+      if(!dictionary||typeof dictionary.entries!=='function')return {};
+      return Object.fromEntries(dictionary.entries().map(([key,value])=>[String(key),typeof value?.text==='function'?value.text():String(value)]));
+    });
+    const verification=assignments.map(assignment=>{
+      const scope=new Map();
+      try{
+        for(const [name,value] of Object.entries(assignment))scope.set(name,evaluateCompiled(compileExpression(value),new Map()));
+        const checks=eqs.map(equation=>{
+          const residual=magnitude(evaluateCompiled(compileExpression(equationResidualExpression(equation)),scope));
+          return {equation,residual,verified:Number.isFinite(residual)&&residual<=1e-8};
+        });
+        return {assignment,checks,verified:checks.length===eqs.length&&checks.every(item=>item.verified)};
+      }catch(cause){return {assignment,checks:[],verified:false,note:String(cause?.message||cause).slice(0,300)};}
+    });
+    return {result:typeof result?.text==='function'?result.text():String(result),assignments,verification,allVerified:assignments.length>0&&verification.length===assignments.length&&verification.every(item=>item.verified)};
   }catch(e){error('連立方程式を解けませんでした: '+String(e?.message||e));}
 }
 function differentiateNumeric(expression,variable,at,step) {
   const v=validateVariable(variable),x=finiteNumber(at,'微分する点'),h0=step===undefined?1e-5:finiteNumber(step,'微分刻み');
   if(!(h0>0&&h0<0.1))error('微分刻みは0より大きく0.1未満にしてください');
   const compiled=compileExpression(expression),fn=t=>asReal(evaluateCompiled(compiled,new Map([[v,t]])),'数値微分');
-  const diff=h=>(fn(x-2*h)-8*fn(x-h)+8*fn(x+h)-fn(x+2*h))/(12*h),h=h0*Math.max(1,Math.abs(x));
-  const coarse=diff(h),fine=diff(h/2);
-  return {value:(16*fine-coarse)/15,estimatedError:Math.abs(fine-coarse)/15,step:h/2,method:'five-point central difference with Richardson extrapolation'};
+  const h=h0*Math.max(1,Math.abs(x));
+  if(!Number.isFinite(h)||h<=0||x-2*h===x||x+2*h===x)error('数値微分の刻み幅が数値精度の限界に達しました。点または刻み幅を調整してください');
+  const diff=stepSize=>(fn(x-2*stepSize)-8*fn(x-stepSize)+8*fn(x+stepSize)-fn(x+2*stepSize))/(12*stepSize);
+  const coarse=diff(h),fine=diff(h/2),value=(16*fine-coarse)/15,estimatedError=Math.abs(fine-coarse)/15;
+  if(!Number.isFinite(value)||!Number.isFinite(estimatedError))error('数値微分の結果が有限値になりませんでした');
+  return {value,estimatedError,relativeEstimatedError:estimatedError/Math.max(1,Math.abs(value)),step:h/2,method:'five-point central difference with Richardson extrapolation'};
 }
 function sumExpression(expression,variable,from,to,step=1) {
   const a=finiteNumber(from,'総和開始'),b=finiteNumber(to,'総和終了'),d=finiteNumber(step,'総和刻み');
@@ -371,33 +446,76 @@ function freeFormRequest(input) {
 export function validateCalcTask(task) {
   if(!task||typeof task!=='object'||Array.isArray(task))error('計算タスクはJSONオブジェクトで指定してください');
   const op=String(task.op||'').toLowerCase();
-  const allowed=['op','expr','var'];
-  if(['integrate','integrate_numeric'].includes(op))allowed.push('min','max');
-  if(op==='evaluate')allowed.push('mode','variables');
-  if(op==='differentiate_symbolic')allowed.push('order');
-  if(Object.keys(task).some(key=>!allowed.includes(key)))error('計算タスクに未対応フィールドがあります');
-  const map={integrate:'integrate_numeric',integrate_numeric:'integrate_numeric',evaluate:'evaluate',simplify:'simplify',factor:'factor',expand:'expand',differentiate_symbolic:'differentiate_symbolic',integrate_symbolic:'integrate_symbolic',solve:'solve'};
+  const map={
+    integrate:'integrate_numeric',integrate_numeric:'integrate_numeric',evaluate:'evaluate',simplify:'simplify',
+    factor:'factor',expand:'expand',differentiate:'differentiate',differentiate_numeric:'differentiate',
+    differentiate_symbolic:'differentiate_symbolic',diff:'differentiate',integrate_symbolic:'integrate_symbolic',
+    solve:'solve',solve_system:'solve_system',solve_equations:'solve_system',limit:'limit',sum:'sum',summation:'sum'
+  };
   if(!map[op])error('計算タスクの操作が未対応です: '+op);
-  if(typeof task.expr!=='string')error('計算タスクのexprは文字列で指定してください');
+  const target=map[op],allowed=['op'];
+  if(target==='solve_system')allowed.push('equations','variables');
+  else {
+    allowed.push('expr','var');
+    if(target==='evaluate')allowed.push('mode','variables');
+    if(target==='integrate_numeric')allowed.push('min','max','absoluteTolerance','relativeTolerance','tolerance');
+    if(target==='differentiate')allowed.push('order','at','step');
+    if(target==='differentiate_symbolic')allowed.push('order');
+    if(target==='limit')allowed.push('point');
+    if(target==='sum')allowed.push('from','to','step');
+  }
+  if(Object.keys(task).some(key=>!allowed.includes(key)))error('計算タスクに未対応フィールドがあります');
+  if(target==='solve_system'){
+    if(!Array.isArray(task.equations)||task.equations.length<1||task.equations.length>12)error('連立方程式は1〜12本で指定してください');
+    if(!Array.isArray(task.variables)||task.variables.length<1||task.variables.length>12)error('連立方程式の未知数は1〜12個で指定してください');
+    const equations=task.equations.map(value=>{
+      if(typeof value!=='string')error('連立方程式は文字列配列で指定してください');
+      return validateCasText(value);
+    });
+    const variables=task.variables.map(validateVariable);
+    if(new Set(variables).size!==variables.length)error('連立方程式の未知数が重複しています');
+    return {op:'solve_system',equations,variables};
+  }
+  if(typeof task.expr!=='string'||!task.expr.trim())error('計算タスクのexprは空でない文字列で指定してください');
   const raw=task.expr.trim();
+  if(raw.length>1200)error('計算タスクの数式が長すぎます');
   if(/[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(raw))error('数式に日本語・全角文字が混ざっています。数式だけを指定してください');
   const commands=raw.match(/\\[A-Za-z]+/g)||[];
   const allowedLatex=/^\\(?:left|right|displaystyle|textstyle|cdot|times|div|int|pi|tau|infty|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|mathrm|operatorname|frac|dfrac|tfrac|quad|qquad)$/;
   for(const command of commands)if(!allowedLatex.test(command))error('未対応のLaTeX記号です: '+command);
-  if(/^[A-Za-z][A-Za-z0-9_]*\s*\([^()]*\)\s*=/.test(raw))error('関数定義形式の式は計算ツールで扱えません。推論モデルへ引き継いでください');
-  if(op!=='solve'&&/(^|[^<>=])=([^=]|$)/.test(raw))error('等式を含む式はsolve以外では扱えません');
-  const expr=validateExpression(raw,1200),variable=String(task.var||'x');
-  if(!/^[a-z][a-z0-9_]{0,15}$/i.test(variable))error('変数名が不正です');
-  if(['integrate','integrate_numeric'].includes(op)){
+  if(/^[A-Za-z][A-Za-z0-9_]*\\s*\\([^()]*\\)\\s*=/.test(raw))error('関数定義形式の式は計算ツールで扱えません。推論モデルへ引き継いでください');
+  const expr=validateExpression(raw,1200),variable=validateVariable(task.var||'x');
+  if(target!=='solve'&&/(^|[^<>=])=([^=]|$)/.test(raw))error('等式を含む式はsolve以外では扱えません');
+  if(target==='integrate_numeric'){
     if(task.min===undefined||task.max===undefined)error('定積分にはminとmaxが必要です');
-    return {op:'integrate_numeric',expr,variable,lower:task.min,upper:task.max};
+    const request={op:'integrate_numeric',expr,variable,lower:task.min,upper:task.max};
+    if(task.absoluteTolerance!==undefined)request.absoluteTolerance=task.absoluteTolerance;
+    if(task.relativeTolerance!==undefined)request.relativeTolerance=task.relativeTolerance;
+    if(task.tolerance!==undefined)request.tolerance=task.tolerance;
+    return request;
   }
-  const request={op:map[op],expr};
-  if(op!=='evaluate')request.variable=variable;
-  if(op==='evaluate'&&task.mode!==undefined)request.mode=task.mode;
-  if(op==='evaluate'&&task.variables!==undefined)request.variables=task.variables;
-  if(op==='differentiate_symbolic'&&task.order!==undefined)request.order=task.order;
-  return request;
+  if(target==='sum'){
+    if(task.from===undefined||task.to===undefined)error('有限和にはfromとtoが必要です');
+    return {op:'sum',expr,variable,from:task.from,to:task.to,step:task.step===undefined?1:task.step};
+  }
+  if(target==='limit'){
+    if(task.point===undefined)error('極限にはpointが必要です');
+    return {op:'limit',expr,variable,point:task.point};
+  }
+  if(target==='differentiate'&&task.at!==undefined){
+    if(task.order!==undefined)error('数値微分と微分階数orderは同時に指定できません');
+    return {op:'differentiate',expr,variable,at:task.at,step:task.step};
+  }
+  if(target==='differentiate'&&op==='differentiate_numeric')error('数値微分にはatが必要です');
+  if(target==='differentiate'&&task.order!==undefined)return {op:'differentiate',expr,variable,order:task.order};
+  if(target==='differentiate_symbolic'&&task.order!==undefined)return {op:target,expr,variable,order:task.order};
+  if(target==='evaluate'){
+    const request={op:'evaluate',expr};
+    if(task.mode!==undefined)request.mode=task.mode;
+    if(task.variables!==undefined)request.variables=task.variables;
+    return request;
+  }
+  return {op:target,expr,variable};
 }
 
 function parseRequest(input) {
@@ -447,7 +565,7 @@ export function executeMathRequest(input) {
   if(op==='evaluate'||op==='eval'){
     if(typeof expr!=='string')error('evaluateにはexprが必要です');
     const mode=['decimal','exact','high_precision'].includes(request.mode)?request.mode:'decimal';
-    const compiled=compileExpression(expr,mode),scope=buildScope(request.variables,mode),value=evaluateCompiled(compiled,scope);
+    const compiled=compileExpression(expr,mode),scope=buildScope(request.variables,mode),value=ensureFiniteResult(evaluateCompiled(compiled,scope));
     return {op:'evaluate',value:textValue(value),mode,nodes:compiled.nodes,expression:compiled.source};
   }
   if(['simplify','factor','expand'].includes(op)){
@@ -457,9 +575,14 @@ export function executeMathRequest(input) {
   if(['differentiate_symbolic','differentiate','diff'].includes(op)){
     if(typeof expr!=='string')error('微分にはexprが必要です');
     if(request.at!==undefined)return {op:'differentiate_numeric',...differentiateNumeric(expr,request.variable||'x',request.at,request.step)};
-    return {op:'differentiate_symbolic',result:casOperation('differentiate_symbolic',expr,request.variable||'x',{order:request.order})};
+    const variable=request.variable||'x',result=casOperation('differentiate_symbolic',expr,variable,{order:request.order});
+    return {op:'differentiate_symbolic',result,verification:verifySymbolicBySamples(expr,result,variable)};
   }
-  if(['integrate_symbolic','antiderivative'].includes(op))return {op:'integrate_symbolic',result:casOperation('integrate_symbolic',expr,request.variable||'x')};
+  if(['integrate_symbolic','antiderivative'].includes(op)){
+    if(typeof expr!=='string')error('積分にはexprが必要です');
+    const variable=request.variable||'x',result=casOperation('integrate_symbolic',expr,variable);
+    return {op:'integrate_symbolic',result,verification:verifySymbolicBySamples(result,expr,variable)};
+  }
   if(['integrate','integrate_numeric','definite_integral'].includes(op)){
     if(typeof expr!=='string')error('積分にはexprが必要です');
     if(request.lower===undefined||request.upper===undefined)return {op:'integrate_symbolic',result:casOperation('integrate_symbolic',expr,request.variable||'x')};
@@ -480,17 +603,17 @@ export function executeMathText(input) {
   const r=executeMathRequest(input);
   if(r.op==='evaluate')return '計算結果: '+r.value+'\n計算モード: '+r.mode+'\n数式ノード数: '+r.nodes;
   if(r.op==='integrate_numeric')return '定積分の数値近似: '+r.value+'\n推定絶対誤差: '+r.estimatedError+'\n評価回数: '+r.evaluations+'\n分割区間数: '+r.intervals+'\n計算法: '+r.method;
-  if(r.op==='differentiate_numeric')return '数値微分: '+r.value+'\n推定誤差: '+r.estimatedError+'\n刻み幅: '+r.step+'\n計算法: '+r.method;
-  if(r.op==='integrate_symbolic')return '記号積分: '+r.result+' + C';
-  if(r.op==='differentiate_symbolic')return '記号微分: '+r.result;
-  if(r.op==='solve')return '方程式の解: '+r.result+'\n解の一覧: '+(r.solutions||[]).join(', ');
-  if(r.op==='solve_system')return '連立方程式の解:\n'+r.result;
+  if(r.op==='differentiate_numeric')return '数値微分: '+r.value+'\n推定誤差: '+r.estimatedError+'\n相対推定誤差: '+r.relativeEstimatedError+'\n刻み幅: '+r.step+'\n計算法: '+r.method;
+  if(r.op==='integrate_symbolic')return '記号積分: '+r.result+' + C\\n微分による数値サンプル検証: '+(r.verification?.verified?'一致':'未確認')+' ('+(r.verification?.checks?.filter(item=>item.expected!==undefined).length||0)+'点を評価)';
+  if(r.op==='differentiate_symbolic')return '記号微分: '+r.result+'\\n数値サンプル検証: '+(r.verification?.verified?'一致':'未確認')+' ('+(r.verification?.checks?.filter(item=>item.expected!==undefined).length||0)+'点を評価)';
+  if(r.op==='solve')return '方程式の解: '+r.result+'\n解の一覧: '+(r.solutions||[]).join(', ')+'\n代入検証: '+((r.verification||[]).map(item=>item.root+' → 残差 '+(item.residual===null?'未評価':item.residual)+' ('+(item.verified?'確認済み':'未確認')+')').join(' / ')||'検証可能な解がありません');
+  if(r.op==='solve_system')return '連立方程式の解:\n'+r.result+'\n代入検証: '+((r.verification||[]).map((item,index)=>'解 '+(index+1)+': '+(item.verified?'全式で確認済み':'未確認')+(item.checks.length?' / '+item.checks.map(check=>check.equation+' の残差 '+check.residual).join(', '):' / '+(item.note||'検証不可'))).join(' ; ')||'検証可能な解がありません');
   if(r.op==='sum')return '有限和: '+r.value+'\n項数: '+r.terms;
   return '計算結果: '+(r.result??r.value??'');
 }
 export function evaluateExpression(expression,options={}) {
   const mode=['decimal','exact','high_precision'].includes(options.mode)?options.mode:'decimal';
-  const compiled=compileExpression(expression,mode),value=evaluateCompiled(compiled,buildScope(options.variables,mode));
+  const compiled=compileExpression(expression,mode),value=ensureFiniteResult(evaluateCompiled(compiled,buildScope(options.variables,mode)));
   return textValue(value);
 }
 export const NimMathEngineAPI=Object.freeze({

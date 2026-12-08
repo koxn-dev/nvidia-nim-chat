@@ -7,7 +7,7 @@
  const EFFORTS=new Set(['off','low','medium','high']);
 
  const ROUTES=new Set(['super_vl','ultra']);
- const CALC_OPS=new Set(['evaluate','simplify','factor','expand','differentiate_symbolic','integrate_symbolic','integrate','integrate_numeric','solve']);
+ const CALC_OPS=new Set(['evaluate','simplify','factor','expand','differentiate','differentiate_numeric','differentiate_symbolic','integrate_symbolic','integrate','integrate_numeric','solve','solve_system','limit','sum']);
  function parsePlan(raw,profile){
   const text=String(raw||'').trim();let value=null;
   try{const start=text.indexOf('{');if(start<0)throw new Error();let depth=0,quoted=false,escaped=false,end=-1;
@@ -19,15 +19,27 @@
   if(!EFFORTS.has(value.reasoning_effort))throw new Error('思考量の指定が不正です');
   if(!Array.isArray(value.calc_tasks)||value.calc_tasks.length>8)throw new Error('calc_tasksは最大8件のJSON配列で指定してください');
   const tasks=value.calc_tasks.map((task,index)=>{
-   if(!task||typeof task!=='object'||Array.isArray(task))throw new Error('計算タスク'+(index+1)+'の形式が不正です');
-   const allowed=['op','expr','var','min','max','mode','variables','order','point'];
-   if(Object.keys(task).some(key=>!allowed.includes(key)))throw new Error('計算タスク'+(index+1)+'に未対応フィールドがあります');
-   if(!CALC_OPS.has(task.op))throw new Error('計算タスク'+(index+1)+'の操作が未対応です');
-   if(typeof task.expr!=='string'||!task.expr.trim()||task.expr.length>1200)throw new Error('計算タスク'+(index+1)+'の数式が空、または長すぎます');
-   if(task.var!==undefined&&!/^[a-z][a-z0-9_]{0,15}$/i.test(String(task.var)))throw new Error('計算タスク'+(index+1)+'の変数名が不正です');
+   const label='計算タスク'+(index+1);
+   if(!task||typeof task!=='object'||Array.isArray(task))throw new Error(label+'の形式が不正です');
+   const allowed=['op','expr','var','min','max','mode','variables','order','point','at','step','from','to','absoluteTolerance','relativeTolerance','tolerance','equations'];
+   if(Object.keys(task).some(key=>!allowed.includes(key)))throw new Error(label+'に未対応フィールドがあります');
+   if(!CALC_OPS.has(task.op))throw new Error(label+'の操作が未対応です');
+   if(task.op==='solve_system'){
+    if(!Array.isArray(task.equations)||task.equations.length<1||task.equations.length>12||task.equations.some(value=>typeof value!=='string'||!value.trim()))throw new Error(label+'のequationsは1〜12本の文字列配列で指定してください');
+    if(!Array.isArray(task.variables)||task.variables.length<1||task.variables.length>12||task.variables.some(value=>typeof value!=='string'||!/^[a-z][a-z0-9_]{0,15}$/i.test(value)))throw new Error(label+'のvariablesは1〜12個の変数名で指定してください');
+    return {...task};
+   }
+   if(typeof task.expr!=='string'||!task.expr.trim()||task.expr.length>1200)throw new Error(label+'の数式が空、または長すぎます');
+   if(task.var!==undefined&&!/^[a-z][a-z0-9_]{0,15}$/i.test(String(task.var)))throw new Error(label+'の変数名が不正です');
    if(['integrate','integrate_numeric'].includes(task.op)&&(task.min===undefined||task.max===undefined))throw new Error('数値定積分にはminとmaxが必要です');
-   if(task.min!==undefined&&!(typeof task.min==='number'||typeof task.min==='string'))throw new Error('積分下限が不正です');
-   if(task.max!==undefined&&!(typeof task.max==='number'||typeof task.max==='string'))throw new Error('積分上限が不正です');
+   if(task.op==='sum'&&(task.from===undefined||task.to===undefined))throw new Error('総和にはfromとtoが必要です');
+   if(task.op==='limit'&&task.point===undefined)throw new Error('極限にはpointが必要です');
+   if(task.op==='differentiate_numeric'&&task.at===undefined)throw new Error('数値微分にはatが必要です');
+   for(const key of ['min','max','at','step','from','to','absoluteTolerance','relativeTolerance','tolerance'])if(task[key]!==undefined&&typeof task[key]!=='number'&&typeof task[key]!=='string')throw new Error(label+'の'+key+'が不正です');
+   if(task.order!==undefined&&(!Number.isInteger(task.order)||task.order<1||task.order>12))throw new Error(label+'のorderは1〜12にしてください');
+   if(task.mode!==undefined&&!['decimal','exact','high_precision'].includes(task.mode))throw new Error(label+'のmodeが不正です');
+   if(task.op!=='evaluate'&&task.variables!==undefined)throw new Error(label+'のvariablesはevaluateでのみ指定できます');
+   if(task.op==='evaluate'&&task.variables!==undefined&&(!task.variables||typeof task.variables!=='object'||Array.isArray(task.variables)))throw new Error(label+'のvariablesはオブジェクトで指定してください');
    return {...task};
   });
   let route=value.route==='ultra'?'ultra':'vl';
@@ -52,8 +64,8 @@
    '必ずJSONオブジェクト1個だけを出力し、Markdownやコードフェンスを付けません。',
    '形式: {"route":"super_vl|ultra","reasoning_effort":"low|medium|high","reason":"短い判断要約","calc_tasks":[]}',
    'calc_tasksには計算エンジンで確実に処理できる独立した計算だけを入れます。説明文や日本語をexprへ絶対に混ぜず、純粋な数式文字列だけを入れてください。',
-   '対応op: evaluate, simplify, factor, expand, differentiate_symbolic, integrate_symbolic, integrate, integrate_numeric, solve。',
-   '各タスク例: {"op":"integrate","expr":"log(1+x^2)","var":"x","min":0,"max":1}。不定積分はintegrate_symbolic、定積分はintegrate/integrate_numericとmin,maxを使います。',
+   '対応op: evaluate, simplify, factor, expand, differentiate_symbolic, differentiate_numeric, integrate_symbolic, integrate_numeric, solve, solve_system, limit, sum。',
+   '各タスク例: {"op":"integrate","expr":"log(1+x^2)","var":"x","min":0,"max":1}。不定積分はintegrate_symbolic、定積分はintegrate/integrate_numericとmin,maxを使います。連立方程式は{"op":"solve_system","equations":["x+y=5","x-y=1"],"variables":["x","y"]}、有限和は{"op":"sum","expr":"1/n^2","var":"n","from":1,"to":1000}、極限は{"op":"limit","expr":"sin(x)/x","var":"x","point":0}を使います。',
    '関数定義 I(k)=... のような独自演算・未定義記号・\\diamond等を含む式はcalc_tasksへ入れません。抽象的証明、数学的帰納法、未知の演算の意味の読解、積分と求根がネストする多段階手法も空配列にします。',
    '通常の数学・コード・分析・画像読解はsuper_vlをlowまたはmediumで選択。Ultraは厳密な一般項の証明や複数分野を高度に統合する最難関タスクに限定します。',
    'calc_tasksが空配列なら計算を実行しません。計算結果が確定するタスクに対してUltraを選ばないでください。',

@@ -147,7 +147,13 @@
   convert_units:{toolId:'tool:convert_units',fields:['value','from','to'],types:{value:'number',from:'string',to:'string'},label:'単位変換ツール'},
   analyze_text:{toolId:'tool:analyze_text',field:'text',label:'文章分析ツール'},
   inspect_json:{toolId:'tool:inspect_json',field:'json',label:'JSON検証ツール'},
-  calculate_statistics:{toolId:'tool:calculate_statistics',fields:['values'],types:{values:'array'},optional:['operation'],label:'統計ツール'}
+  calculate_statistics:{toolId:'tool:calculate_statistics',fields:['values'],types:{values:'array'},optional:['operation'],label:'統計ツール'},
+  list_attachments:{toolId:'tool:list_attachments',fields:[],label:'添付ファイル一覧ツール'},
+  read_attachment:{toolId:'tool:read_attachment',fields:['file_name'],types:{file_name:'string'},optional:['start_line','end_line','section'],optionalTypes:{start_line:'number',end_line:'number',section:'string'},label:'文書読み取りツール'},
+  search_attachment:{toolId:'tool:search_attachment',fields:['file_name','query'],types:{file_name:'string',query:'string'},optional:['max_results'],optionalTypes:{max_results:'number'},label:'文書検索ツール'},
+  read_pdf_page:{toolId:'tool:read_pdf_page',fields:['file_name','page'],types:{file_name:'string',page:'number'},label:'PDFページ読み取りツール'},
+  inspect_spreadsheet:{toolId:'tool:inspect_spreadsheet',fields:['file_name'],types:{file_name:'string'},label:'Excel構造解析ツール'},
+  read_spreadsheet_range:{toolId:'tool:read_spreadsheet_range',fields:['file_name','sheet','range'],types:{file_name:'string',sheet:'string',range:'string'},label:'Excelセル範囲読み取りツール'}
  });
  function normalizeAutoToolCall(call,fallbackId){
   const fn=call&&call.function?call.function:{},name=String(fn.name||'');
@@ -170,7 +176,7 @@
    if(Array.isArray(value)&&(value.length<1||value.length>10000||value.some(item=>typeof item!=='number'||!Number.isFinite(item))))throw new Error('引数 '+field+' は有限数値1〜10000件で指定してください');
    if(typeof value==='number'&&!Number.isFinite(value))throw new Error('引数 '+field+' は有限数値で指定してください');
   }
-  for(const field of spec.optional||[])if(args[field]!==undefined&&typeof args[field]!=='string')throw new Error('任意引数 '+field+' の型が不正です');
+  for(const field of spec.optional||[])if(args[field]!==undefined){const expected=spec.optionalTypes&&spec.optionalTypes[field],value=args[field];if(expected==='number'&&(typeof value!=='number'||!Number.isFinite(value)))throw new Error('任意引数 '+field+' は有限数値で指定してください');if(expected==='string'&&(typeof value!=='string'||!value.trim()||value.length>12000))throw new Error('任意引数 '+field+' は有効な文字列で指定してください');}
   const id=String(call&&call.id||fallbackId||'').trim();
   if(!id||id.length>128)throw new Error('ツール呼び出しIDが不正です');
   return {
