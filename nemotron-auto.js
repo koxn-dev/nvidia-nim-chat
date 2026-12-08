@@ -345,7 +345,7 @@ function classifyTask(prompt,mediaKinds,options={}){
   kind='paper-search';execution='server-paper-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.papers;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='OpenAlexとCrossrefで論文メタデータを照合し、必要なら原文を取得する';toolBudget={rounds:6,calls:10};
  }else if(wikipediaIntent){
   kind='wiki-search';execution='server-wikipedia-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.wikipedia;model=hard?'ultra':'vl';effort='low';toolModel='vl';reason='指定言語のWikipedia検索と導入本文取得を行う';toolBudget={rounds:4,calls:6};
- }else if(broadSearchIntent){
+ }else if(broadSearchIntent&&!textIntent){
   kind='web-search';execution='server-web-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.web;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='検索結果から関連性と鮮度を確認し、原文取得と出典照合を行う';toolBudget=hard?{rounds:8,calls:14}:{rounds:5,calls:8};
  }else if(hasDocuments){
   kind='document';execution='local-document-tools';requiresToolLoop=true;allowedTools=TOOL_GROUPS.document;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel=hard?'ultra':'vl';reason='添付文書の必要な範囲だけを読み、内容に応じて検証する';toolBudget=hard?{rounds:8,calls:14}:{rounds:6,calls:10};
