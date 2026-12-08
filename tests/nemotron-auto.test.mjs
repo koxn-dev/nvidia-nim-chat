@@ -325,3 +325,13 @@ test('search requests route to the correct specialized search tools',()=>{
  assert.equal(combined.kind,'research');assert.deepEqual(combined.allowedTools,['search_web','search_papers','search_wikipedia','fetch_url']);
  for(const task of [general,papers,wiki,combined]){assert.equal(task.requiresToolLoop,true);assert.ok(task.toolBudget.calls>0);}
 });
+
+
+test('optimizer automatically searches time-sensitive and current information',()=>{
+ const latest=auto.classifyTask('2026年の最新AIモデルを比較して',[]);
+ assert.equal(latest.kind,'web-search');assert.ok(latest.allowedTools.includes('search_web'));
+ const prices=auto.classifyTask('現在のGPU価格と在庫を確認して',[]);
+ assert.equal(prices.kind,'web-search');assert.ok(prices.allowedTools.includes('search_web'));
+ const literature=auto.classifyTask('学習効果に関する先行研究を幅広く調べて',[]);
+ assert.equal(literature.kind,'research');assert.ok(literature.allowedTools.includes('search_papers'));
+});
