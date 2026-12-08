@@ -101,7 +101,7 @@ async function generateWelcomeWithLightModel(context,key){
       const view=globalThis.NimWelcomeIntelligence.parseGreetingResponse(raw);
       if(!view){continue;}
       if(state.active!==null)return;
-      setWelcomeView(context,view);writeWelcomeCache(key,view);return;
+      setWelcomeView(context,view);writeWelcomeCache(key,view);welcomeGenerationKey='';return;
     }catch(error){
       if(error.modelUnavailable||[400,404,422].includes(error.status))continue;
       break;
