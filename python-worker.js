@@ -13,14 +13,21 @@ function getRuntime(){
 const PACKAGE_ALLOWLIST=new Set(['numpy','pandas','matplotlib','scipy','sympy','pillow']);
 function detectedPackages(code,requested){
  const packages=new Set();
- for(const name of requested||[])if(PACKAGE_ALLOWLIST.has(name))packages.add(name==='pillow'?'Pillow':name);
- const map={numpy:'numpy',pandas:'pandas',matplotlib:'matplotlib',scipy:'scipy',sympy:'sympy',PIL:'Pillow'};
- for(const match of String(code||'').matchAll(/^\\s*(?:import\\s+|from\\s+)([A-Za-z_][A-Za-z0-9_]*)/gm)){
-  const packageName=map[match[1]];
-  if(packageName)packages.add(packageName);
+ for(const name of requested||[])if(PACKAGE_ALLOWLIST.has(name))packages.add(name);
+ const addModule=raw=>{
+  const module=String(raw||'').trim().split(/\s+as\s+/i)[0].split(/[.;\s]/)[0].toLowerCase();
+  if(module==='pil')packages.add('pillow');
+  else if(PACKAGE_ALLOWLIST.has(module))packages.add(module);
+ };
+ for(const rawLine of String(code||'').split(/\r?\n/)){
+  const line=rawLine.replace(/#.*$/,'');
+  const direct=line.match(/^\s*import\s+(.+)$/);
+  if(direct)direct[1].split(',').forEach(addModule);
+  const from=line.match(/^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\b/);
+  if(from)addModule(from[1]);
  }
- if(packages.has('matplotlib'))packages.add('numpy');
- return [...packages];
+ if(packages.has('matplotlib')||packages.has('pandas')||packages.has('scipy'))packages.add('numpy');
+ return ['numpy','pandas','matplotlib','scipy','sympy','pillow'].filter(name=>packages.has(name)).map(name=>name==='pillow'?'Pillow':name);
 }
 function lockdown(){
  const blocked=['onmessage','fetch','XMLHttpRequest','WebSocket','EventSource','importScripts','Worker','SharedWorker','indexedDB','caches','localStorage','sessionStorage','open','close','navigator','location','postMessage','addEventListener','removeEventListener'];

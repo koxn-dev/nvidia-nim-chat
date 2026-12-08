@@ -51,12 +51,64 @@
  }
  function fallbackCalcTasks(prompt){
   const text=String(prompt||'').trim();if(!text)return [];
-  const clean=text.replace(/[，。！!？?]/g,' ').replace(/\s+/g,' ').trim();
+  const clean=text.replace(/[，]/g,',').replace(/[。！!？?]/g,' ').replace(/\s+/g,' ').trim();
+  const japanese=/[\u3040-\u30ff\u3400-\u9fff]/;
+  const safeExpr=value=>{
+   const expr=String(value||'').trim().replace(/^[：:,、\s]+|[：:,、\s]+$/g,'').replace(/[。！!？?]+$/g,'').trim();
+   if(!expr||expr.length>1200||japanese.test(expr)||!/^[0-9A-Za-z_πτ∞√∫∑\\{}()[\].,+\-*/^%!=<>\s]+$/.test(expr))return '';
+   return expr.replace(/[×·⋅]/g,'*').replace(/÷/g,'/');
+  };
+  const extractFormula=source=>{
+   const candidates=String(source||'').match(/[0-9A-Za-z_πτ∞√∫∑\\{}()[\].,+\-*/^%!=<>\s]+/g)||[];
+   return candidates.map(safeExpr).filter(expr=>expr&&(/[0-9]/.test(expr)||/\b(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|sqrt|cbrt|log|ln|exp|abs|mean|median|std|det|trace|inv|transpose)\s*\(/i.test(expr))&&(/[+\-*/^%=<>!]/.test(expr)||/\b(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|sqrt|cbrt|log|ln|exp|abs|mean|median|std|det|trace|inv|transpose)\s*\(/i.test(expr))).sort((a,b)=>b.length-a.length)[0]||'';
+  };
+  const root=clean.match(/([0-9A-Za-z_πτ().+\-*/^]+?)\s*(?:の)?(?:平方根|二乗根)/);
+  if(root){const expr=safeExpr(root[1]);if(expr)return [{op:'evaluate',expr:'sqrt('+expr+')'}];}
+  const symbolic=clean.match(/([0-9A-Za-z_πτ∞√∫∑\\{}()[\].,+\-*/^%!=<>\s]+?)\s*(?:を|の)?\s*(微分|導関数|積分|原始関数)/);
+  if(symbolic){
+   const expr=safeExpr(symbolic[1]);
+   if(expr)return [{op:symbolic[2]==='微分'||symbolic[2]==='導関数'?'differentiate_symbolic':'integrate_symbolic',expr,var:'x'}];
+  }
+  const transform=clean.match(/([0-9A-Za-z_πτ∞√∫∑\\{}()[\].,+\-*/^%!=<>\s]+?)\s*(?:を|の)?\s*(因数分解|展開|簡単化|整理)/);
+  if(transform){
+   const expr=safeExpr(transform[1]),op=transform[2]==='因数分解'?'factor':(transform[2]==='展開'?'expand':'simplify');
+   if(expr)return [{op,expr,var:'x'}];
+  }
+  const limitPoint=clean.match(/([a-z])\s*(?:→|->|⇒)\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)|∞)/i);
+  if(limitPoint){
+   const expr=extractFormula(clean);
+   if(expr)return [{op:'limit',expr,var:limitPoint[1].toLowerCase(),point:limitPoint[2]}];
+  }
+  const sumRange=clean.match(/([a-z][a-z0-9_]*)\s*=\s*(-?\d+)\s*から\s*(-?\d+)\s*まで/i);
+  if(sumRange){
+   const expr=extractFormula(clean.replace(sumRange[0],' '));
+   if(expr)return [{op:'sum',expr,var:sumRange[1].toLowerCase(),from:Number(sumRange[2]),to:Number(sumRange[3])}];
+  }
+  if(/(?:解いて|解を求め|方程式.{0,20}求め)/i.test(clean)){
+   const expr=extractFormula(clean);
+   if(expr&&expr.includes('=')){
+    const variable=(expr.match(/[a-z]/i)||['x'])[0].toLowerCase();
+    return [{op:'solve',expr,var:variable}];
+   }
+  }
   const numeric=clean.match(/(?:^|[^A-Za-z0-9_.])((?:\d+(?:\.\d+)?|\.\d+)\s*(?:[+*×÷/%^]|[-−])\s*(?:\d+(?:\.\d+)?|\.\d+)(?:\s*(?:[+*×÷/%^]|[-−])\s*(?:\d+(?:\.\d+)?|\.\d+))*)(?![A-Za-z0-9_.])/);
-  if(numeric&&/(計算|算出|求め|いくつ|値|evaluate)/i.test(clean))return [{op:'evaluate',expr:numeric[1].replace(/×/g,'*').replace(/÷/g,'/')}];
-  const symbolic=clean.match(/([0-9A-Za-z_()+\-*/^.,\s]+?)\s*(?:を|の)?\s*(微分|導関数|積分|原始関数)/);
-  if(symbolic){const expr=symbolic[1].trim().replace(/[、,]+$/,'');if(expr&&/^[0-9A-Za-z_()+\-*/^.,\s]+$/.test(expr))return [{op:symbolic[2]==='微分'||symbolic[2]==='導関数'?'differentiate_symbolic':'integrate_symbolic',expr,var:'x'}];}
+  if(numeric&&(/(?:計算|算出|求め|いくつ|値|evaluate)/i.test(clean)||!japanese.test(clean)))return [{op:'evaluate',expr:numeric[1].replace(/×/g,'*').replace(/÷/g,'/')}];
+  const formula=extractFormula(clean);
+  if(formula&&(!japanese.test(clean)||/(?:計算|算出|求め|評価|evaluate)/i.test(clean)))return [{op:'evaluate',expr:formula}];
   return [];
+ }
+ function isMathIntent(prompt){
+  const text=String(prompt||'').trim();if(!text)return false;
+  if(fallbackCalcTasks(text).length)return true;
+  return /(?:計算|算出|求め|解いて|微分|導関数|積分|原始関数|因数分解|展開|簡単化|整理|極限|総和|平方根|立方根|行列|平均|中央値|分散|標準偏差|evaluate|differentiate|integrate)/i.test(text);
+ }
+ function extractPythonCode(prompt){
+  const source=String(prompt||'');
+  const blocks=[...source.matchAll(/\x60\x60\x60(?:python|py)\s*\r?\n([\s\S]*?)\x60\x60\x60/gi)].map(match=>String(match[1]||'').trim()).filter(Boolean);
+  if(!blocks.length)return null;
+  const code=blocks.join('\n\n');
+  if(code.length>30000)throw new Error('Pythonコードは30,000文字以下にしてください');
+  return code;
  }
  function plannerSystemPrompt(){
   return [
@@ -251,7 +303,7 @@
   if(!text)return false;
   if(/(?:今何時|現在時刻|現在の時刻|今日の日付|現在の日付|何月何日|何曜日)/i.test(text))return true;
   if(/https?:\/\/\S+/i.test(text)&&/(取得|読んで|読み込|要約|内容|確認|比較|調べ|分析|fetch|open|read)/i.test(text))return true;
-  if(/(?:計算|算出|求めて|解いて|微分|積分|因数分解|方程式|連立|統計|平均|分散|標準偏差|平方根|行列)/i.test(text))return true;
+  if(/(?:計算|算出|求め|解いて|微分|導関数|積分|原始関数|因数分解|展開|簡単化|整理|方程式|連立|統計|平均|中央値|分散|標準偏差|平方根|立方根|行列|極限|総和)/i.test(text))return true;
   if(/\b\d+(?:\.\d+)?\s*[+*\\/^×÷-]\s*\d+(?:\.\d+)?\b/.test(text))return true;
   if(/(?:コード|JavaScript|Python|SQL).{0,30}(?:実行|動かして|run)/i.test(text))return true;
   return false;
@@ -267,5 +319,5 @@
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
 })(globalThis);

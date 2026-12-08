@@ -193,3 +193,24 @@ test("planner rejects incomplete and incorrectly typed expanded math tasks",()=>
  assert.throws(()=>auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",calc_tasks:[{op:"differentiate_numeric",expr:"x^2"}]}),auto.classifyTask("計算",[])));
  assert.throws(()=>auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"low",calc_tasks:[{op:"sum",expr:"1/n",var:"n",from:1}]}),auto.classifyTask("計算",[])));
 });
+
+test('local-first math parser recognizes common calculations without a planner',()=>{
+ assert.deepEqual(auto.fallbackCalcTasks('17*23を計算して'),[{op:'evaluate',expr:'17*23'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('2+3*4'),[{op:'evaluate',expr:'2+3*4'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('x^2を微分して'),[{op:'differentiate_symbolic',expr:'x^2',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('x^3の積分を求めて'),[{op:'integrate_symbolic',expr:'x^3',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('x^2-1を因数分解して'),[{op:'factor',expr:'x^2-1',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('(x+1)^3を展開して'),[{op:'expand',expr:'(x+1)^3',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('3の平方根を求めて'),[{op:'evaluate',expr:'sqrt(3)'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('2*x+3=7を解いて'),[{op:'solve',expr:'2*x+3=7',var:'x'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('sin(x)/x の x→0 の極限を求めて'),[{op:'limit',expr:'sin(x)/x',var:'x',point:'0'}]);
+ assert.deepEqual(auto.fallbackCalcTasks('1/n^2 の n=1から100までの総和'),[{op:'sum',expr:'1/n^2',var:'n',from:1,to:100}]);
+ assert.equal(auto.isMathIntent('x^2を微分して'),true);
+ assert.equal(auto.isMathIntent('こんにちは'),false);
+});
+test('extracts only explicit Python and py fenced code blocks',()=>{
+ const fence=String.fromCharCode(96).repeat(3);
+ assert.equal(auto.extractPythonCode('このコードを実行して\\n\\n'+fence+'python\\nprint(1 + 2)\\n'+fence),'print(1 + 2)');
+ assert.equal(auto.extractPythonCode(fence+'javascript\\nconsole.log(1)\\n'+fence),null);
+ assert.equal(auto.extractPythonCode(fence+'py\\nprint("ok")\\n'+fence),'print("ok")');
+});

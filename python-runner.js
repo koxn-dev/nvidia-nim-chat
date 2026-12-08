@@ -4,7 +4,7 @@
  let worker=null,ready=null,sequence=0,busy=false;
  function ensureWorker(){
   if(worker&&ready)return ready;
-  const instance=new Worker(new URL('./python-worker.js',document.baseURI),{name:'NIM Studio Python Sandbox'});
+  const instance=new Worker(new URL('./python-worker.js?v=2.8.4',document.baseURI),{name:'NIM Studio Python Sandbox'});
   worker=instance;
   ready=new Promise((resolve,reject)=>{
    const startupTimer=setTimeout(()=>{clean();instance.terminate();if(worker===instance){worker=null;ready=null;}reject(new Error('Pythonランタイムの起動が120秒でタイムアウトしました'));},120000);
@@ -29,12 +29,20 @@
    if(!ALLOWED.has(name))throw new Error('未対応のPythonパッケージです: '+name);
    result.add(name);
   }
-  const map={numpy:'numpy',pandas:'pandas',matplotlib:'matplotlib',scipy:'scipy',sympy:'sympy',PIL:'pillow'};
-  for(const match of String(code||'').matchAll(/^\s*(?:import\s+|from\s+)([A-Za-z_][A-Za-z0-9_]*)/gm)){
-   const name=map[match[1]];if(name)result.add(name);
+  const addModule=raw=>{
+   const module=String(raw||'').trim().split(/\s+as\s+/i)[0].split(/[.;\s]/)[0].toLowerCase();
+   const name=module==='pil'?'pillow':module;
+   if(ALLOWED.has(name))result.add(name);
+  };
+  for(const rawLine of String(code||'').split(/\r?\n/)){
+   const line=rawLine.replace(/#.*$/,'');
+   const direct=line.match(/^\s*import\s+(.+)$/);
+   if(direct)direct[1].split(',').forEach(addModule);
+   const from=line.match(/^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\b/);
+   if(from)addModule(from[1]);
   }
-  if(result.has('matplotlib'))result.add('numpy');
-  return [...result];
+  if(result.has('matplotlib')||result.has('pandas')||result.has('scipy'))result.add('numpy');
+  return ['numpy','pandas','matplotlib','scipy','sympy','pillow'].filter(name=>result.has(name));
  }
  async function execute(options,signal){
   if(busy)throw new Error('Python実行中です。並列実行はできません');
