@@ -102,3 +102,22 @@ test("document tool calls validate names, line ranges and page numbers",()=>{
  assert.equal(inspect.value.file_name,"data.xlsx");
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"read_pdf_page",arguments:'{"file_name":"report.pdf","page":"1"}'}}),/有限数値/);
 });
+
+test("normalizes isolated Python execution and artifact-generation tool calls",()=>{
+ const pyCode=["import math","print(math.sqrt(81))"].join(String.fromCharCode(10));
+ const python=tools.normalizeAutoToolCall({id:"py1",function:{name:"run_python",arguments:JSON.stringify({code:pyCode,packages:["numpy"],timeout_ms:15000})}});
+ assert.equal(python.toolId,"tool:run_python");
+ assert.equal(python.value.code,pyCode);
+ assert.deepEqual(python.value.packages,["numpy"]);
+ assert.equal(python.value.timeout_ms,15000);
+ const artifact=tools.normalizeAutoToolCall({id:"file1",function:{name:"create_artifact",arguments:JSON.stringify({format:"xlsx",filename:"report.xlsx",data:{sheets:[{name:"Sales",headers:["Month","Value"],rows:[["Jan",10]]}]}})}});
+ assert.equal(artifact.toolId,"tool:create_artifact");
+ assert.equal(artifact.value.format,"xlsx");
+ assert.equal(artifact.value.data.sheets[0].name,"Sales");
+ const diagram=tools.normalizeAutoToolCall({id:"diagram1",function:{name:"create_artifact",arguments:JSON.stringify({format:"svg",filename:"flow.svg",data:{diagram:{nodes:[{id:"a",label:"Start"}],edges:[]}}})}});
+ assert.equal(diagram.value.data.diagram.nodes[0].id,"a");
+});
+test("rejects unsupported packages and malformed artifact tool arguments",()=>{
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"badpy",function:{name:"run_python",arguments:JSON.stringify({code:"print(1)",packages:[{}]})}}),/文字列配列/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"badfile",function:{name:"create_artifact",arguments:'{"format":"pdf","filename":3}'}}),/文字列/);
+});

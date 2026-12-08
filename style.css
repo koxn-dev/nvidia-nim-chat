@@ -1218,3 +1218,6 @@ body { overscroll-behavior:none; }
 
 /* v2.1.0 API key pool */
 #keyPool{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;min-height:76px;resize:vertical}
+
+.artifact-preview{display:block;flex:0 0 112px;width:112px;height:68px;object-fit:contain;border-radius:7px;background:#fff;border:1px solid var(--line)}
+@media(max-width:560px){.artifact-preview{flex-basis:84px;width:84px;height:58px}}

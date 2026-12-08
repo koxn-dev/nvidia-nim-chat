@@ -25,6 +25,9 @@ jobs:
       - run: node --check math-engine-client.js
       - run: node --check orchestrator-tools.js
       - run: node --check markdown.js
+      - run: node --check python-runner.js
+      - run: node --check python-worker.js
+      - run: node --check artifact-lab.js
       - run: npm test
       - name: Smoke-test deployed Worker
         env:

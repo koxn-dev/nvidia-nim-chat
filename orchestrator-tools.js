@@ -148,6 +148,8 @@
   analyze_text:{toolId:'tool:analyze_text',field:'text',label:'文章分析ツール'},
   inspect_json:{toolId:'tool:inspect_json',field:'json',label:'JSON検証ツール'},
   calculate_statistics:{toolId:'tool:calculate_statistics',fields:['values'],types:{values:'array'},optional:['operation'],label:'統計ツール'},
+  run_python:{toolId:'tool:run_python',fields:['code'],types:{code:'string'},maxLengths:{code:30000},optional:['packages','timeout_ms'],optionalTypes:{packages:'string_array',timeout_ms:'number'},label:'Python実行ツール'},
+  create_artifact:{toolId:'tool:create_artifact',fields:['format','filename'],types:{format:'string',filename:'string'},optional:['title','content','data'],optionalTypes:{title:'string',content:'string',data:'object'},label:'ファイル作成ツール'},
   list_attachments:{toolId:'tool:list_attachments',fields:[],label:'添付ファイル一覧ツール'},
   read_attachment:{toolId:'tool:read_attachment',fields:['file_name'],types:{file_name:'string'},optional:['start_line','end_line','section'],optionalTypes:{start_line:'number',end_line:'number',section:'string'},label:'文書読み取りツール'},
   search_attachment:{toolId:'tool:search_attachment',fields:['file_name','query'],types:{file_name:'string',query:'string'},optional:['max_results'],optionalTypes:{max_results:'number'},label:'文書検索ツール'},
@@ -172,11 +174,18 @@
    if(expected==='number'&&(typeof value!=='number'||!Number.isFinite(value)))throw new Error('引数 '+field+' は有限数値で指定してください');
    if(expected==='string'&&typeof value!=='string')throw new Error('引数 '+field+' は文字列で指定してください');
    if(expected==='array'&&!Array.isArray(value))throw new Error('引数 '+field+' は配列で指定してください');
-   if(typeof value==='string'&&(!value.trim()||value.length>12000))throw new Error('必須引数 '+field+' が空、または長すぎます');
+   const maxLength=spec.maxLengths&&spec.maxLengths[field]||12000;
+   if(typeof value==='string'&&(!value.trim()||value.length>maxLength))throw new Error('必須引数 '+field+' が空、または長すぎます');
    if(Array.isArray(value)&&(value.length<1||value.length>10000||value.some(item=>typeof item!=='number'||!Number.isFinite(item))))throw new Error('引数 '+field+' は有限数値1〜10000件で指定してください');
    if(typeof value==='number'&&!Number.isFinite(value))throw new Error('引数 '+field+' は有限数値で指定してください');
   }
-  for(const field of spec.optional||[])if(args[field]!==undefined){const expected=spec.optionalTypes&&spec.optionalTypes[field],value=args[field];if(expected==='number'&&(typeof value!=='number'||!Number.isFinite(value)))throw new Error('任意引数 '+field+' は有限数値で指定してください');if(expected==='string'&&(typeof value!=='string'||!value.trim()||value.length>12000))throw new Error('任意引数 '+field+' は有効な文字列で指定してください');}
+  for(const field of spec.optional||[])if(args[field]!==undefined){
+   const expected=spec.optionalTypes&&spec.optionalTypes[field],value=args[field];
+   if(expected==='number'&&(typeof value!=='number'||!Number.isFinite(value)))throw new Error('任意引数 '+field+' は有限数値で指定してください');
+   if(expected==='string'&&(typeof value!=='string'||value.length>180000))throw new Error('任意引数 '+field+' は文字列で指定してください');
+   if(expected==='string_array'&&(!Array.isArray(value)||value.length>10||value.some(item=>typeof item!=='string')))throw new Error('任意引数 '+field+' は文字列配列（最大10個）で指定してください');
+   if(expected==='object'&&(!value||typeof value!=='object'||Array.isArray(value)))throw new Error('任意引数 '+field+' はオブジェクトで指定してください');
+  }
   const id=String(call&&call.id||fallbackId||'').trim();
   if(!id||id.length>128)throw new Error('ツール呼び出しIDが不正です');
   return {

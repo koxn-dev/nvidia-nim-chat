@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v2.0.1`**.
+**Current app version: `v2.7.0`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -14,6 +14,12 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - 対応モデルでの Reasoning Effort、Log probabilities
 - JSON Object／JSON Schemaによる構造化出力
 - Function Calling。ツール定義をJSONで渡し、モデルからの呼び出し要求と引数を表示。実行結果は利用者が入力して返す（コードの自動実行はしない）
+- Nemotron AutoのAI自律ツール: Python実行、添付文書操作、計算、Web取得、単位変換、統計、JSON検証など。必要なツールをAIが選び、実行結果を次のモデル呼び出しへ返します
+- PythonはPyodideによるブラウザ内Workerで実行。標準ライブラリに加えnumpy / pandas / matplotlib / scipy / sympy / Pillowを必要時に読み込み、/workspaceへ保存した出力ファイルをチャットへ添付
+- 生成ファイル: TXT / Markdown / JSON / CSV / HTML / SVG / PNG / PDF / DOCX / XLSX / PPTX。PDF・Word・Excel・PowerPointは実ファイルとして生成し、成果物カードから保存可能
+- 表・グラフ・図の作成。チャートはSVG/PNGとして保存でき、PDF・Word・PowerPointへも組み込めます
+- PythonはPyodide 314.0.8をブラウザ内Workerで実行。初回はランタイム・必要パッケージのダウンロードが必要です。ネットワークAPI・DOM・ブラウザ保存領域・ホストファイルシステムへの直接アクセスを無効化し、実行時間と生成サイズに上限を設け、出力ファイルのみIndexedDBへ保存
+- PDF生成はブラウザ描画をページ画像として配置する方式のため、表示・印刷はできますが、生成PDF内の文字検索・テキスト選択には対応しません
 - 任意形式の元ファイルをブラウザIndexedDBへ保持し、会話からダウンロード。1ファイル25MB、1メッセージ最大8ファイル
 - AIが小さなバイナリ成果物をBase64コードブロックで返した場合、元の拡張子でバイナリ保存
 - PDF、DOCX、XLSX/XLS、PPTX、ZIP、テキスト系ファイルのブラウザ内テキスト抽出
