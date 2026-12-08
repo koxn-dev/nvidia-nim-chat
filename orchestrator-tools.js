@@ -140,14 +140,14 @@
   throw new Error('許可されていないツールです');
  }
  const AUTO_TOOL_CALLS=Object.freeze({
-  calculate:{toolId:'tool:calc',field:'expression',label:'計算ツール'},
+  calculate:{toolId:'tool:calc',field:'expression',types:{expression:'string'},label:'計算ツール'},
   get_current_time:{toolId:'tool:time',field:null,label:'日時ツール'},
   fetch_url:{toolId:'tool:fetch_url',field:'url',label:'Web取得ツール'},
   run_javascript:{toolId:'tool:js_eval',field:'code',label:'JavaScript実行ツール'},
-  convert_units:{toolId:'tool:convert_units',fields:['value','from','to'],label:'単位変換ツール'},
+  convert_units:{toolId:'tool:convert_units',fields:['value','from','to'],types:{value:'number',from:'string',to:'string'},label:'単位変換ツール'},
   analyze_text:{toolId:'tool:analyze_text',field:'text',label:'文章分析ツール'},
   inspect_json:{toolId:'tool:inspect_json',field:'json',label:'JSON検証ツール'},
-  calculate_statistics:{toolId:'tool:calculate_statistics',fields:['values'],optional:['operation'],label:'統計ツール'}
+  calculate_statistics:{toolId:'tool:calculate_statistics',fields:['values'],types:{values:'array'},optional:['operation'],label:'統計ツール'}
  });
  function normalizeAutoToolCall(call,fallbackId){
   const fn=call&&call.function?call.function:{},name=String(fn.name||'');
@@ -162,7 +162,10 @@
   if(keys.some(key=>!permitted.includes(key)))throw new Error('未知のツール引数が含まれています: '+keys.filter(key=>!permitted.includes(key)).join(', '));
   for(const field of allowed){
    if(!Object.prototype.hasOwnProperty.call(args,field))throw new Error('必須引数 '+field+' がありません');
-   const value=args[field];
+   const value=args[field],expected=spec.types&&spec.types[field];
+   if(expected==='number'&&(typeof value!=='number'||!Number.isFinite(value)))throw new Error('引数 '+field+' は有限数値で指定してください');
+   if(expected==='string'&&typeof value!=='string')throw new Error('引数 '+field+' は文字列で指定してください');
+   if(expected==='array'&&!Array.isArray(value))throw new Error('引数 '+field+' は配列で指定してください');
    if(typeof value==='string'&&(!value.trim()||value.length>12000))throw new Error('必須引数 '+field+' が空、または長すぎます');
    if(Array.isArray(value)&&(value.length<1||value.length>10000||value.some(item=>typeof item!=='number'||!Number.isFinite(item))))throw new Error('引数 '+field+' は有限数値1〜10000件で指定してください');
    if(typeof value==='number'&&!Number.isFinite(value))throw new Error('引数 '+field+' は有限数値で指定してください');
