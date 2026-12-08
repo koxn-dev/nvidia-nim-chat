@@ -126,6 +126,49 @@
   ].join('\\n');
  }
 
+ function clipEvidence(value,maxLength){
+  const text=String(value??'');
+  return text.length>maxLength?text.slice(0,Math.max(0,maxLength-30))+'\n[一部省略: 出力上限]':text;
+ }
+ function formatCalculationEvidence(items,durationMs){
+  const list=Array.isArray(items)?items:[];
+  const elapsed=Number.isFinite(Number(durationMs))?Math.max(0,Math.round(Number(durationMs))):null;
+  const header='[ローカルMath Worker実行根拠]\n実行環境: ブラウザ内Math Worker\n所要時間: '+(elapsed===null?'不明':elapsed+' ms');
+  if(!list.length)return header+'\n今回、Math Workerによる計算は実行されていません。';
+  const blocks=list.map((item,index)=>{
+   const task=clipEvidence(JSON.stringify(item&&item.task||{}),1400);
+   const failed=!!(item&&item.error);
+   const output=clipEvidence(failed?item.error:(item&&item.result||'(空の出力)'),4200);
+   return (index+1)+'. 実行状態: '+(failed?'失敗':'成功')+'\n入力タスク: '+task+'\nWorker返却値:\n'+output;
+  });
+  let result=header+'\n'+blocks.join('\n\n');
+  if(result.length>16000)result=clipEvidence(result,16000);
+  return result;
+ }
+ function formatExecutionEvidence(records,maxChars=18000){
+  const list=Array.isArray(records)?records:[];
+  const budget=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(24000,Math.floor(Number(maxChars)))):18000;
+  const header='[AIツール実行根拠]\n以下は実行時の引数とツールの返却内容です。成功表示だけでタスク完了と判断せず、返却内容そのものを確認してください。';
+  if(!list.length)return header+'\n追加のAIツールは実行されていません。';
+  const blocks=list.map((record,index)=>{
+   let args=String((record&&record.arguments)??'');
+   try{const parsed=JSON.parse(args);args=JSON.stringify(parsed,null,2);}catch(_){}
+   return (index+1)+'. ツール: '+clipEvidence(record&&record.tool||record&&record.label||'unknown',100)+'\nツール呼び出し状態: '+(record&&record.ok?'実行成功':'実行失敗')+'\n入力引数:\n'+clipEvidence(args,1000)+'\n実際の返却内容:\n'+clipEvidence((record&&record.output)??'',3400);
+  });
+  const kept=[];let used=header.length+100;
+  for(let i=blocks.length-1;i>=0;i--){
+   const block=blocks[i],separator=kept.length?2:0;
+   if(used+separator+block.length<=budget){kept.push(block);used+=separator+block.length;continue;}
+   if(!kept.length){
+    const room=Math.max(250,budget-used);
+    kept.push(clipEvidence(block,room));used=budget;
+   }
+   break;
+  }
+  const omitted=list.length-kept.length;
+  const note=omitted?'\n[古い実行結果 '+omitted+' 件はコンテキスト上限のため省略。保持された結果を根拠にし、省略された結果を推測しないこと。]':'';
+  return header+note+'\n'+kept.reverse().join('\n\n');
+ }
  function stackAvailability(models){
   const ids=new Set((Array.isArray(models)?models:[]).map(item=>String(item&&item.id||'')));
   const textAvailable=['lightning','vl','ultra'].some(key=>ids.has(IDS[key]));
@@ -319,5 +362,5 @@
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,shouldUseRouter,applyRoutingPolicy,fallbackModel});
 })(globalThis);

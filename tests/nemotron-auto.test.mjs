@@ -214,3 +214,35 @@ test('extracts only explicit Python and py fenced code blocks',()=>{
  assert.equal(auto.extractPythonCode(fence+'javascript'+nl+'console.log(1)'+nl+fence),null);
  assert.equal(auto.extractPythonCode(fence+'py'+nl+'print("ok")'+nl+fence),'print("ok")');
 });
+
+
+test('formats local Math Worker outputs as first-class evidence with execution status and duration',()=>{
+ const evidence=auto.formatCalculationEvidence([
+  {task:{op:'evaluate',expr:'2+2'},result:'計算結果: 4\\n計算モード: decimal',error:''},
+  {task:{op:'integrate',expr:'sin(x)'},result:'',error:'収束しませんでした'}
+ ],17);
+ assert.match(evidence,/ブラウザ内Math Worker/);
+ assert.match(evidence,/17 ms/);
+ assert.match(evidence,/実行状態: 成功/);
+ assert.match(evidence,/計算結果: 4/);
+ assert.match(evidence,/実行状態: 失敗/);
+ assert.match(evidence,/収束しませんでした/);
+});
+test('retains AI tool arguments and actual returned values for the final NIM model',()=>{
+ const evidence=auto.formatExecutionEvidence([
+  {tool:'run_python',label:'Python',arguments:'{"code":"print(6*7)"}',ok:true,output:'{"stdout":"42\\n","stderr":"","result":null}'}
+ ]);
+ assert.match(evidence,/run_python/);
+ assert.match(evidence,/print\\(6\\*7\\)/);
+ assert.match(evidence,/stdout/);
+ assert.match(evidence,/42/);
+});
+test('labels tool failures and marks omitted older evidence instead of inventing results',()=>{
+ const evidence=auto.formatExecutionEvidence([
+  {tool:'fetch_url',arguments:'{"url":"https://example.invalid"}',ok:false,output:'network error'},
+  {tool:'calculate',arguments:'{"expr":"2+2"}',ok:true,output:'4'}
+ ],1100);
+ assert.match(evidence,/実行失敗/);
+ assert.match(evidence,/実際の返却内容/);
+ assert.ok(evidence.length<=1200);
+});
