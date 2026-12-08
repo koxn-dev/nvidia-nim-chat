@@ -371,6 +371,7 @@ function classifyTask(prompt,mediaKinds,options={}){
 }
 function normalizeTaskProfile(profile,models){
  const source=profile&&typeof profile==='object'?profile:{};
+ const hasStrategy=['kind','execution','requiresToolLoop','allowedTools','toolModel','toolBudget','localMathTaskCount'].some(key=>Object.prototype.hasOwnProperty.call(source,key));
  const levels=new Set(['simple','medium','visual','media','hard']);
  const efforts=new Set(['off','low','medium','high']);
  const kinds=new Set(['general','conversation','media','visual','time','web','document','unit','statistics','python','javascript','json','text-analysis','artifact','math']);
@@ -404,7 +405,8 @@ function normalizeTaskProfile(profile,models){
  if(model==='vl'&&effort==='off')effort='low';
  if(model==='lightning')effort='off';
  if(model==='ultra'&&effort==='off')effort='medium';
- return {level,model,effort,reason,kind,execution,requiresToolLoop,allowedTools,toolModel,toolBudget,localMathTaskCount};
+ const normalized={level,model,effort,reason};
+ return hasStrategy?{...normalized,kind,execution,requiresToolLoop,allowedTools,toolModel,toolBudget,localMathTaskCount}:normalized;
 }
 function applyRoutingPolicy(decision,profile,pendingKinds){
   const pending=new Set(Array.isArray(pendingKinds)?pendingKinds:[]);
