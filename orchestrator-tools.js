@@ -82,6 +82,48 @@
    iframe.addEventListener('load',()=>iframe.contentWindow.postMessage({nonce,code},'*'),{once:true});
   });
  }
+ function convertUnits(args){
+  const groups={
+   length:{m:1,km:1000,cm:.01,mm:.001,um:1e-6,mi:1609.344,ft:.3048,in:.0254},
+   mass:{kg:1,g:.001,mg:1e-6,t:1000,lb:.45359237,oz:.028349523125},
+   time:{s:1,ms:.001,min:60,h:3600,day:86400},
+   temperature:{c:'c',f:'f',k:'k'}
+  };
+  const value=Number(args.value),from=String(args.from||'').toLowerCase(),to=String(args.to||'').toLowerCase();
+  if(!Number.isFinite(value))throw new Error('変換する値は有限数値で指定してください');
+  for(const [group,units] of Object.entries(groups))if(Object.prototype.hasOwnProperty.call(units,from)&&Object.prototype.hasOwnProperty.call(units,to)){
+   let result;
+   if(group==='temperature'){
+    const kelvin=from==='c'?value+273.15:(from==='f'?(value-32)*5/9+273.15:value);
+    result=to==='c'?kelvin-273.15:(to==='f'?(kelvin-273.15)*9/5+32:kelvin);
+   }else result=value*units[from]/units[to];
+   return value+' '+from+' = '+Number(result.toPrecision(12))+' '+to+' ('+group+')';
+  }
+  throw new Error('対応していない単位の組み合わせです。長さ・質量・時間・温度の対応単位を指定してください');
+ }
+ function analyzeText(value){
+  const text=String(value||'');if(text.length>12000)throw new Error('文章は12,000文字以下にしてください');
+  const words=text.trim()?text.trim().split(/\\s+/u).length:0;
+  const lines=text?text.split(/\\r?\\n/).length:0;
+  const paragraphs=text.trim()?text.trim().split(/\\n\\s*\\n/u).length:0;
+  return JSON.stringify({characters:text.length,charactersWithoutWhitespace:text.replace(/\\s/gu,'').length,words,lines,paragraphs},null,2);
+ }
+ function inspectJson(value){
+  const text=String(value||'');if(text.length>12000)throw new Error('JSONは12,000文字以下にしてください');
+  let parsed;try{parsed=JSON.parse(text);}catch(error){return 'JSON_INVALID: '+error.message;}
+  const kind=Array.isArray(parsed)?'array':(parsed===null?'null':typeof parsed);
+  const keys=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?Object.keys(parsed):[];
+  return JSON.stringify({valid:true,type:kind,topLevelKeys:keys,formatted:JSON.stringify(parsed,null,2)},null,2).slice(0,14000);
+ }
+ function calculateStatistics(args){
+  const values=args.values;if(!Array.isArray(values)||!values.length||values.length>10000||values.some(x=>typeof x!=='number'||!Number.isFinite(x)))throw new Error('valuesは有限数値の配列（1〜10000件）で指定してください');
+  const sorted=[...values].sort((a,b)=>a-b),sum=values.reduce((a,b)=>a+b,0),mean=sum/values.length,mid=Math.floor(sorted.length/2),median=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+  const variance=values.reduce((acc,x)=>acc+(x-mean)**2,0)/values.length,operation=args.operation||'all';
+  const result={count:values.length};
+  const all={mean,median,min:sorted[0],max:sorted[sorted.length-1],stddev:Math.sqrt(variance)};
+  if(operation==='all')Object.assign(result,all);else if(Object.prototype.hasOwnProperty.call(all,operation))result[operation]=all[operation];else throw new Error('operationはall/mean/median/min/max/stddevから指定してください');
+  return JSON.stringify(result,null,2);
+ }
  async function execute(toolId,instruction){
   if(toolId==='tool:calc'){
    if(root.NimMathWorker&&typeof root.NimMathWorker.execute==='function')return await root.NimMathWorker.execute(instruction);
@@ -89,6 +131,10 @@
    throw new Error('数学エンジンが読み込まれていません。ページを再読み込みしてください。');
   }
   if(toolId==='tool:time')return getCurrentTime();
+  if(toolId==='tool:convert_units')return convertUnits(instruction);
+  if(toolId==='tool:analyze_text')return analyzeText(instruction);
+  if(toolId==='tool:inspect_json')return inspectJson(instruction);
+  if(toolId==='tool:calculate_statistics')return calculateStatistics(instruction);
   if(toolId==='tool:fetch_url')return fetchUrl(instruction);
   if(toolId==='tool:js_eval'){const result=await runJsSandbox(instruction);return result.ok?'実行ログ:\n'+(result.logs.join('\n')||'(console出力なし)')+'\n戻り値: '+result.result:'実行ログ:\n'+(result.logs.join('\n')||'(なし)')+'\nエラー: '+result.error;}
   throw new Error('許可されていないツールです');
@@ -97,7 +143,11 @@
   calculate:{toolId:'tool:calc',field:'expression',label:'計算ツール'},
   get_current_time:{toolId:'tool:time',field:null,label:'日時ツール'},
   fetch_url:{toolId:'tool:fetch_url',field:'url',label:'Web取得ツール'},
-  run_javascript:{toolId:'tool:js_eval',field:'code',label:'JavaScript実行ツール'}
+  run_javascript:{toolId:'tool:js_eval',field:'code',label:'JavaScript実行ツール'},
+  convert_units:{toolId:'tool:convert_units',fields:['value','from','to'],label:'単位変換ツール'},
+  analyze_text:{toolId:'tool:analyze_text',field:'text',label:'文章分析ツール'},
+  inspect_json:{toolId:'tool:inspect_json',field:'json',label:'JSON検証ツール'},
+  calculate_statistics:{toolId:'tool:calculate_statistics',fields:['values'],optional:['operation'],label:'統計ツール'}
  });
  function normalizeAutoToolCall(call,fallbackId){
   const fn=call&&call.function?call.function:{},name=String(fn.name||'');
@@ -107,19 +157,23 @@
   try{args=typeof fn.arguments==='string'?JSON.parse(fn.arguments||'{}'):fn.arguments;}
   catch(_){throw new Error('ツール引数が正しいJSONではありません: '+name);}
   if(!args||typeof args!=='object'||Array.isArray(args))throw new Error('ツール引数はJSONオブジェクトで指定してください');
-  const keys=Object.keys(args);
-  const allowed=spec.field?[spec.field]:[];
-  if(keys.some(key=>!allowed.includes(key)))throw new Error('未知のツール引数が含まれています: '+keys.filter(key=>!allowed.includes(key)).join(', '));
-  if(spec.field){
-   if(typeof args[spec.field]!=='string'||!args[spec.field].trim())throw new Error('必須引数 '+spec.field+' がありません');
-   if(args[spec.field].length>12000)throw new Error('ツール引数が長すぎます');
+  const keys=Object.keys(args),allowed=spec.field?[spec.field]:(spec.fields||[]);
+  const permitted=allowed.concat(spec.optional||[]);
+  if(keys.some(key=>!permitted.includes(key)))throw new Error('未知のツール引数が含まれています: '+keys.filter(key=>!permitted.includes(key)).join(', '));
+  for(const field of allowed){
+   if(!Object.prototype.hasOwnProperty.call(args,field))throw new Error('必須引数 '+field+' がありません');
+   const value=args[field];
+   if(typeof value==='string'&&(!value.trim()||value.length>12000))throw new Error('必須引数 '+field+' が空、または長すぎます');
+   if(Array.isArray(value)&&(value.length<1||value.length>10000||value.some(item=>typeof item!=='number'||!Number.isFinite(item))))throw new Error('引数 '+field+' は有限数値1〜10000件で指定してください');
+   if(typeof value==='number'&&!Number.isFinite(value))throw new Error('引数 '+field+' は有限数値で指定してください');
   }
+  for(const field of spec.optional||[])if(args[field]!==undefined&&typeof args[field]!=='string')throw new Error('任意引数 '+field+' の型が不正です');
   const id=String(call&&call.id||fallbackId||'').trim();
   if(!id||id.length>128)throw new Error('ツール呼び出しIDが不正です');
   return {
    apiCall:{id,type:'function',function:{name,arguments:JSON.stringify(args)}},
-   toolId:spec.toolId,value:spec.field?args[spec.field]:'',label:spec.label
+   toolId:spec.toolId,value:spec.field?args[spec.field]:(spec.fields?args:'') ,label:spec.label
   };
  }
- root.NimOrchestratorTools=Object.freeze({tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,execute});
+ root.NimOrchestratorTools=Object.freeze({tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,convertUnits,analyzeText,inspectJson,calculateStatistics,execute});
 })(globalThis);

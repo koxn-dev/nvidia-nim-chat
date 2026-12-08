@@ -64,3 +64,27 @@ test("auto tool call validation rejects unsupported names and malformed argument
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"get_current_time",arguments:'{"extra":true}'}}),/未知のツール引数/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"calculate",arguments:JSON.stringify({expression:"x".repeat(12001)})}}),/長すぎます/);
 });
+test("unit conversion supports length, mass, time and temperature",()=>{
+ assert.match(tools.convertUnits({value:1,from:"km",to:"m"}),/1000 m/);
+ assert.match(tools.convertUnits({value:0,from:"c",to:"f"}),/32 f/);
+ assert.throws(()=>tools.convertUnits({value:1,from:"kg",to:"km"}),/対応していない/);
+});
+test("text analysis returns deterministic counts",()=>{
+ const result=JSON.parse(tools.analyzeText("hello world\\n\\n日本語"));
+ assert.equal(result.lines,3);assert.equal(result.paragraphs,2);assert.equal(result.words,3);
+});
+test("JSON inspection distinguishes valid and invalid input",()=>{
+ assert.equal(JSON.parse(tools.inspectJson('{"a":1}')).valid,true);
+ assert.match(tools.inspectJson("{bad"),/^JSON_INVALID:/);
+});
+test("statistics calculates population standard deviation and median",()=>{
+ const result=JSON.parse(tools.calculateStatistics({values:[1,2,3,4]}));
+ assert.equal(result.mean,2.5);assert.equal(result.median,2.5);assert.equal(result.stddev,Math.sqrt(1.25));
+});
+test("expanded auto tool registry validates new tool calls",()=>{
+ const units=tools.normalizeAutoToolCall({id:"u1",function:{name:"convert_units",arguments:'{"value":1,"from":"km","to":"m"}'}});
+ assert.equal(units.toolId,"tool:convert_units");assert.equal(units.value.from,"km");
+ const stats=tools.normalizeAutoToolCall({id:"s1",function:{name:"calculate_statistics",arguments:'{"values":[1,2,3],"operation":"mean"}'}});
+ assert.equal(stats.toolId,"tool:calculate_statistics");assert.deepEqual(stats.value.values,[1,2,3]);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"x",function:{name:"convert_units",arguments:'{"value":"1","from":"km","to":"m"}'}}),/有限数値/);
+});
