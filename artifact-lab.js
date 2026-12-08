@@ -65,13 +65,13 @@
   return svg;
  }
  function sanitizeSvg(source){
-  let text=String(source||'').trim().replace(/^<\\?xml[^>]*>\\s*/i,'');
-  if(!/^<svg[\\s>]/i.test(text))throw new Error('SVGのルート要素が見つかりません');
-  text=text.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi,'').replace(/<foreignObject\\b[^>]*>[\\s\\S]*?<\\/foreignObject\\s*>/gi,'').replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style\\s*>/gi,'');
-  text=text.replace(/\\s+on[a-z]+\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi,'');
-  text=text.replace(/\\s+style\\s*=\\s*("[^"]*(?:url\\s*\\(|@import)[^"]*"|'[^']*(?:url\\s*\\(|@import)[^']*')/gi,'');
-  text=text.replace(/\\s+(?:href|xlink:href)\\s*=\\s*("(?!(?:#|data:image\\/(?:png|jpeg);base64,))[^"]*"|'(?!(?:#|data:image\\/(?:png|jpeg);base64,))[^']*'|(?!(?:#|data:image\\/(?:png|jpeg);base64,))[^\\s>]+)/gi,'');
-  if(/javascript:|file:|@import|url\\s*\\(|<iframe\\b|<object\\b|<embed\\b/i.test(text))throw new Error('SVGに危険な要素・参照が含まれています');
+  let text=String(source||'').trim().replace(/^<\?xml[^>]*>\s*/i,'');
+  if(!/^<svg[\s>]/i.test(text))throw new Error('SVGのルート要素が見つかりません');
+  text=text.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,'');
+  text=text.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,'');
+  text=text.replace(/\s+style\s*=\s*("[^"]*(?:url\s*\(|@import)[^"]*"|'[^']*(?:url\s*\(|@import)[^']*')/gi,'');
+  text=text.replace(/\s+(?:href|xlink:href)\s*=\s*("(?!(?:#|data:image\/(?:png|jpeg);base64,))[^"]*"|'(?!(?:#|data:image\/(?:png|jpeg);base64,))[^']*'|(?!(?:#|data:image\/(?:png|jpeg);base64,))[^\s>]+)/gi,'');
+  if(/javascript:|file:|@import|url\s*\(|<iframe\b|<object\b|<embed\b/i.test(text))throw new Error('SVGに危険な要素・参照が含まれています');
   return text;
  }
  function diagramSvg(diagram){
@@ -139,7 +139,7 @@
  async function svgToPngData(svg){
   const blob=await svgToPng(svg),bytes=new Uint8Array(await blob.arrayBuffer());
   let binary='',chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(bytes.length,i+chunk)));
-  const dimensions=String(svg).match(/<svg[^>]*\\bwidth=["'](\\d+)["'][^>]*\\bheight=["'](\\d+)["']/i)||String(svg).match(/<svg[^>]*\\bheight=["'](\\d+)["'][^>]*\\bwidth=["'](\\d+)["']/i);
+  const dimensions=String(svg).match(/<svg[^>]*\bwidth=["'](\d+)["'][^>]*\bheight=["'](\d+)["']/i)||String(svg).match(/<svg[^>]*\bheight=["'](\d+)["'][^>]*\bwidth=["'](\d+)["']/i);
   const width=dimensions?Number(dimensions[1]):1000,height=dimensions?Number(dimensions[2]):560;
   return {blob,bytes,data:'data:image/png;base64,'+btoa(binary),width,height};
  }
