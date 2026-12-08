@@ -1,6 +1,6 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
-const UI_ICONS={trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>',copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',retry:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 1-2.3-5.7L20 9"/></svg>'};
+const UI_ICONS={trash:'<span class="material-symbols-rounded" aria-hidden="true">delete</span>',copy:'<span class="material-symbols-rounded" aria-hidden="true">content_copy</span>',retry:'<span class="material-symbols-rounded" aria-hidden="true">refresh</span>'};
 const NEMOTRON_AUTO_ID=globalThis.NimNemotronAuto.AUTO_ID;
 const NEMOTRON_IDS=globalThis.NimNemotronAuto.IDS;
 const STORE = 'nim-studio.v3';
@@ -1238,7 +1238,7 @@ async function runNemotronAuto(chat,message){
     message.done=true;if(error.name==='AbortError')message.stopped=true;else message.error=error.message;updateMessage(message);
   }finally{
     state.busy=false;state.controller=null;renderComposerControls(activeChat());
-    el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
+    el.send.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span>';
     el.send.title='送信';el.send.disabled=!hasApiKey()||!el.model.value;
     persist();renderHistory();
   }
@@ -1276,7 +1276,7 @@ async function runAssistant(chat,message) {
     appendOrchestrationLog(message,2,message.model,effort,error.name==='AbortError'?'生成を停止しました。':'エラー: '+error.message);
     updateMessage(message);
   }finally{
-    state.busy=false;state.controller=null;renderComposerControls(activeChat());el.send.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';el.send.title='送信';
+    state.busy=false;state.controller=null;renderComposerControls(activeChat());el.send.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span>';el.send.title='送信';
     el.send.disabled=!state.config.key||!el.model.value;persist();renderHistory();
   }
 }
@@ -1590,7 +1590,7 @@ function wire() {
     if(!code)return;
     const value=code.textContent||'';
     if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(value).then(()=>{button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';button.title='コピー済み';setTimeout(()=>{button.innerHTML=UI_ICONS.copy;button.title='コードをコピー';},1400);}).catch(()=>setStatus('コードをコピーできませんでした'));
+      navigator.clipboard.writeText(value).then(()=>{button.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">check</span>';button.title='コピー済み';setTimeout(()=>{button.innerHTML=UI_ICONS.copy;button.title='コードをコピー';},1400);}).catch(()=>setStatus('コードをコピーできませんでした'));
     }else{
       setStatus('このブラウザではクリップボードを利用できません');
     }
