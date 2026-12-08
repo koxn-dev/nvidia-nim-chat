@@ -209,8 +209,8 @@ test('local-first math parser recognizes common calculations without a planner',
  assert.equal(auto.isMathIntent('こんにちは'),false);
 });
 test('extracts only explicit Python and py fenced code blocks',()=>{
- const fence=String.fromCharCode(96).repeat(3);
- assert.equal(auto.extractPythonCode('このコードを実行して\\n\\n'+fence+'python\\nprint(1 + 2)\\n'+fence),'print(1 + 2)');
- assert.equal(auto.extractPythonCode(fence+'javascript\\nconsole.log(1)\\n'+fence),null);
- assert.equal(auto.extractPythonCode(fence+'py\\nprint("ok")\\n'+fence),'print("ok")');
+ const fence=String.fromCharCode(96).repeat(3),nl=String.fromCharCode(10);
+ assert.equal(auto.extractPythonCode('このコードを実行して'+nl+nl+fence+'python'+nl+'print(1 + 2)'+nl+fence),'print(1 + 2)');
+ assert.equal(auto.extractPythonCode(fence+'javascript'+nl+'console.log(1)'+nl+fence),null);
+ assert.equal(auto.extractPythonCode(fence+'py'+nl+'print("ok")'+nl+fence),'print("ok")');
 });

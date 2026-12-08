@@ -19,7 +19,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - PythonはPyodide/WebAssemblyによるブラウザ内Workerで実行。標準ライブラリに加えnumpy / pandas / matplotlib / scipy / sympy / Pillowを必要時に読み込み、複数importの依存関係も検出して/workspaceへ保存した出力ファイルをチャットへ添付
 - 生成ファイル: TXT / Markdown / JSON / CSV / HTML / SVG / PNG / PDF / DOCX / XLSX / PPTX。PDF・Word・Excel・PowerPointは実ファイルとして生成し、成果物カードから保存可能
 - 表・グラフ・図の作成。チャートはSVG/PNGとして保存でき、PDF・Word・PowerPointへも組み込めます
-- 数学エンジンはMath.js / Nerdamerを最大2本のブラウザ内Workerで実行。PythonはPyodide 314.0.8のブラウザ内Workerで実行します。初回はPyodideランタイム・必要パッケージのダウンロードが必要で、実行中の計算コードはNVIDIA APIへ送信しません。ネットワークAPI・DOM・ブラウザ保存領域・ホストファイルシステムへの直接アクセスを無効化し、実行時間と生成サイズに上限を設け、出力ファイルのみIndexedDBへ保存
+- 数学エンジンはMath.js / Nerdamerを最大2本のブラウザ内Workerで実行。PythonはPyodide 314.0.8のブラウザ内Workerで実行します。初回はPyodideランタイム・必要パッケージのダウンロードが必要です。Pythonの実行処理はブラウザ内で完結しますが、チャット本文に入力したコードや依頼文は回答生成のためNVIDIA APIへ送信される場合があります。ネットワークAPI・DOM・ブラウザ保存領域・ホストファイルシステムへの直接アクセスを無効化し、実行時間と生成サイズに上限を設け、出力ファイルのみIndexedDBへ保存
 - PDF生成はブラウザ描画をページ画像として配置する方式のため、表示・印刷はできますが、生成PDF内の文字検索・テキスト選択には対応しません
 - 任意形式の元ファイルをブラウザIndexedDBへ保持し、会話からダウンロード。1ファイル25MB、1メッセージ最大8ファイル
 - AIが小さなバイナリ成果物をBase64コードブロックで返した場合、元の拡張子でバイナリ保存
