@@ -1221,3 +1221,93 @@ body { overscroll-behavior:none; }
 
 .artifact-preview{display:block;flex:0 0 112px;width:112px;height:68px;object-fit:contain;border-radius:7px;background:#fff;border:1px solid var(--line)}
 @media(max-width:560px){.artifact-preview{flex-basis:84px;width:84px;height:58px}}
+
+
+/* v2.8.0 — compact composer and progressive disclosure */
+.visually-hidden {
+  position:absolute!important;
+  width:1px!important;
+  height:1px!important;
+  padding:0!important;
+  margin:-1px!important;
+  overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;
+  border:0!important;
+}
+.chat-controls {
+  gap:8px;
+  padding:2px 4px 7px;
+}
+.chat-controls #reasoningHint { display:none; }
+.composer-more {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+}
+.composer-more > summary {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:34px;
+  height:34px;
+  border:1px solid #454545;
+  border-radius:50%;
+  color:#d0d0d0;
+  background:transparent;
+  cursor:pointer;
+  list-style:none;
+  font-size:21px;
+  line-height:1;
+  letter-spacing:1px;
+}
+.composer-more > summary::-webkit-details-marker { display:none; }
+.composer-more > summary:hover,
+.composer-more[open] > summary { background:#414141; color:#fff; }
+.composer-more-menu {
+  position:absolute;
+  z-index:20;
+  left:0;
+  bottom:calc(100% + 10px);
+  display:grid;
+  gap:8px;
+  min-width:220px;
+  padding:10px;
+  border:1px solid #414141;
+  border-radius:14px;
+  background:#202020;
+  box-shadow:0 12px 36px #000b;
+}
+.composer-more-menu .tool-button {
+  justify-content:flex-start;
+  width:100%;
+  min-height:36px;
+  padding:7px 9px;
+  border-radius:9px;
+  text-align:left;
+}
+.composer-more-menu .explain-toggle {
+  display:flex;
+  gap:9px;
+  padding:8px 9px;
+  color:#d0d0d0;
+  font-size:12px;
+  white-space:normal;
+}
+.composer-more-menu .explain-toggle input { flex:none; }
+@media(max-width:760px) {
+  .chat-controls {
+    grid-column:1/-1;
+    grid-row:1;
+    padding:0 4px 5px;
+  }
+  .composer textarea,
+  .composer-tools #attachFile,
+  .composer .composer-more,
+  .composer .send-button { grid-row:2; }
+  .composer-more > summary { width:32px; height:34px; }
+  .composer-more-menu { left:auto; right:0; bottom:calc(100% + 10px); }
+}
+@media(max-width:380px) {
+  .composer-more > summary { width:28px; }
+}
