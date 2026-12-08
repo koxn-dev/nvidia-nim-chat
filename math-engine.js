@@ -228,7 +228,10 @@ function integrateNumeric(expression,variable,lower,upper,options={}) {
   const absTol=finiteNumber(options.absoluteTolerance??options.tolerance??1e-10,'積分の絶対許容誤差'),relTol=finiteNumber(options.relativeTolerance??1e-10,'積分の相対許容誤差');
   if(!(absTol>0&&absTol<0.01)||!(relTol>0&&relTol<0.01))error('積分許容誤差は0より大きく0.01未満にしてください');
   const v=validateVariable(variable||'x'),compiled=compileExpression(expression);
-  if(a0===b0)return {value:0,estimatedError:0,evaluations:0,intervals:0,method:'adaptive Gauss-Kronrod 7/15'};
+  if(a0===b0){
+    asReal(evaluateCompiled(compiled,new Map([[v,a0]])),'被積分関数');
+    return {value:0,estimatedError:0,evaluations:1,intervals:0,method:'adaptive Gauss-Kronrod 7/15'};
+  }
   const sign=b0>a0?1:-1,a=Math.min(a0,b0),b=Math.max(a0,b0),counter={count:0};
   const fn=x=>{
     if(counter.count>=LIMIT.integrationEvaluations)error('数値積分の評価回数上限に達しました');
@@ -483,7 +486,9 @@ export function validateCalcTask(task) {
   const commands=raw.match(/\\[A-Za-z]+/g)||[];
   const allowedLatex=/^\\(?:left|right|displaystyle|textstyle|cdot|times|div|int|pi|tau|infty|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|mathrm|operatorname|frac|dfrac|tfrac|quad|qquad)$/;
   for(const command of commands)if(!allowedLatex.test(command))error('未対応のLaTeX記号です: '+command);
-  if(/^[A-Za-z][A-Za-z0-9_]*\\s*\\([^()]*\\)\\s*=/.test(raw))error('関数定義形式の式は計算ツールで扱えません。推論モデルへ引き継いでください');
+  const compact=raw.replace(/\s+/g,'');
+  const functionDefinition=/^[A-Za-z][A-Za-z0-9_]*\([^()]*\)=/.test(compact);
+  if(functionDefinition)error('関数定義形式の式は計算ツールで扱えません。推論モデルへ引き継いでください');
   const expr=validateExpression(raw,1200),variable=validateVariable(task.var||'x');
   if(target!=='solve'&&/(^|[^<>=])=([^=]|$)/.test(raw))error('等式を含む式はsolve以外では扱えません');
   if(target==='integrate_numeric'){
@@ -589,7 +594,7 @@ export function executeMathRequest(input) {
     return {op:'integrate_numeric',...integrateNumeric(expr,request.variable||'x',request.lower,request.upper,{absoluteTolerance:request.absoluteTolerance??request.tolerance,relativeTolerance:request.relativeTolerance})};
   }
   if(op==='solve'||op==='solve_equation'){if(typeof expr!=='string')error('solveにはexprが必要です');return {op:'solve',...solveEquation(expr,request.variable||'x')};}
-  if(op==='solve_system'||op==='solve_equations')return {op:'solve_system',result:solveSystem(request.equations,request.variables)};
+  if(op==='solve_system'||op==='solve_equations')return {op:'solve_system',...solveSystem(request.equations,request.variables)};
   if(op==='limit'){if(typeof expr!=='string')error('limitにはexprが必要です');return {op:'limit',result:casOperation('limit',expr,request.variable||'x',{point:request.point})};}
   if(op==='sum'||op==='summation'){if(typeof expr!=='string')error('sumにはexprが必要です');return {op:'sum',...sumExpression(expr,request.variable||'n',request.from,request.to,request.step)};}
   if(op==='matrix'||op==='statistics'){
