@@ -1354,3 +1354,33 @@ body { overscroll-behavior:none; }
 @media (prefers-reduced-motion: reduce) {
   .app-shell, .sidebar { transition:none!important; }
 }
+
+
+/* v2.8.2 — persistent version label in the top-right corner */
+.topbar-right .app-version {
+  display:inline-flex !important;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  min-height:25px;
+  padding:3px 8px;
+  border:1px solid #454545;
+  border-radius:7px;
+  background:#292929;
+  color:#d0d0d0;
+  font-size:11px;
+  font-weight:650;
+  letter-spacing:.035em;
+  line-height:1;
+}
+@media (max-width:760px) {
+  .topbar-right .app-version {
+    display:inline-flex !important;
+    min-height:23px;
+    padding:3px 6px;
+    font-size:10px;
+  }
+}
+@media (max-width:380px) {
+  .topbar-right .app-version { font-size:9px; padding-inline:5px; }
+}
