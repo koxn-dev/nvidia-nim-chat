@@ -1,6 +1,6 @@
 # NIM Studio
 
-**Current app version: `v2.8.7`**.
+**Current app version: `v2.8.8`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
@@ -8,7 +8,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 
 - NVIDIA NIMの `GET /v1/models` からモデル一覧を取得。メインのモデル選択欄には、チャット応答まで成功確認したモデルだけを表示
 - 未確認モデルは設定画面から1モデルずつ短いテストリクエストで確認。一括テストによる不要なAPI消費を避けます
-- Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用
+- Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用。検索用の `POST /v1/search` は独立して動作し、一般Web・学術論文・WikipediaをAIツールとして呼び出す。
 - ストリーミング／通常応答の切り替え、生成の中断
 - System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences
 - 対応モデルでの Reasoning Effort、Log probabilities
@@ -39,17 +39,26 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - コードブロックごとのコピー操作。Markdown内のHTMLは実行せず、リンクURLも許可したスキームに制限
 - モデル固有パラメータをJSONで追加指定（例：モデル固有の `chat_template_kwargs`）
 
+## 検索機能（v2.8.8）
+
+- 一般検索: WorkerはBrave Search APIキーがあればBrave、なければTavily APIキーがあればTavily、どちらも未設定ならDuckDuckGo HTML検索を試します。DuckDuckGoのHTML解析は非公式なベストエフォート方式であり、アクセス制限や仕様変更で失敗することがあります。
+- 論文検索: OpenAlexとCrossrefを並列検索し、DOI・タイトルで重複を統合。著者、出版年、掲載誌、被引用数、Open Access URLなどを返します。出版年の絞り込みも可能です。
+- Wikipedia: MediaWiki APIで日本語／英語を検索し、記事URLと導入本文を取得します。言語autoは検索語の文字種から日本語／英語を選びます。
+- Nemotron Autoは依頼内容に応じて検索ツールを選び、必要な原文はfetch_urlで追加取得します。検索結果は候補情報として扱い、重要な結論は複数ソースで照合し、出典URLを最終回答に含めるよう指示します。
+- Brave Searchを使う場合はCloudflare WorkerのSecret `BRAVE_SEARCH_API_KEY`、Tavilyを使う場合は `TAVILY_API_KEY` を設定します。どちらも設定されていない場合はキー不要のDuckDuckGo HTML検索へフォールバックします。SecretはソースコードやGitHubへ保存しません。
+- `/v1/search` はNVIDIA Bearerキー不要ですが、許可Origin・JSON 16 KiB制限・検索レート制限の対象です。検索結果数は最大8件、上流接続はタイムアウトと応答サイズ制限を設けています。
+
 ## 接続アーキテクチャ
 
 ブラウザからNVIDIA Hosted APIへ直接接続すると、ブラウザのCORS制限で失敗する場合があるため、Cloudflare Workerを経由します。
 
 - フロントエンドの既定API Base URL: `https://nim-studio-proxy.study-eval-demo.workers.dev/v1`
-- Workerの上流接続先は `https://integrate.api.nvidia.com` に固定し、`/v1/models` と `/v1/chat/completions` だけを中継します。
+- WorkerのNVIDIA上流接続先は `https://integrate.api.nvidia.com` に固定し、`/v1/models` と `/v1/chat/completions` を中継します。検索API `POST /v1/search` はWorker上で検索先へ接続する独立ルートです。
 - GitHub PagesのOriginとローカル開発用Originだけを許可します。別のドメインで公開する場合は `worker/index.js` の `ALLOWED_ORIGINS` にそのOriginを追加してWorkerを再デプロイしてください。
 - NVIDIA APIキーはブラウザからHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerのコードではキーやリクエスト本文を保存・ログ出力しません。
 - APIキー自体は従来どおりブラウザのLocalStorageに保存され、暗号化はされません。共有端末では使用後に削除してください。
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
-- IP単位のCloudflare Rate Limitingを適用します。チャットは1分あたり30回、モデル一覧は1分あたり60回です。これはCloudflare拠点単位の緩やかな制限であり、厳密な全世界共通カウンターではありません。
+- IP単位のCloudflare Rate Limitingを適用します。チャットは設定済みNIM_CHAT_LIMIT、モデル一覧は1分あたり60回、検索は1分あたり30回です。検索はNVIDIA APIキー不要ですが、許可Originと検索用レート制限の対象です。
 - チャットPOSTの本文は最大8 MiBまでです。
 - 元ファイルはブラウザIndexedDBに保存し、NVIDIA APIへ任意バイナリを直接送信しません。抽出テキストと対応画像のみ推論APIへ送信します。添付本体は同じブラウザ内に保存され、JSON会話エクスポートには含まれません。
 
@@ -63,7 +72,7 @@ npx wrangler deploy
 
 ## 対応APIの範囲
 
-このアプリの既定接続先はCloudflare Worker（`https://nim-studio-proxy.study-eval-demo.workers.dev/v1`）です。Workerの上流APIはNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）で、実装対象は `/v1/models` と `/v1/chat/completions` です。
+このアプリの既定接続先はCloudflare Worker（`https://nim-studio-proxy.study-eval-demo.workers.dev/v1`）です。Workerの上流APIはNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）で、NVIDIA推論用の `/v1/models` と `/v1/chat/completions` に加え、検索用の独立した `/v1/search` を実装しています。
 
 NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エンジンに応じて `/v1/responses`、`/v1/messages`、`/v1/completions`、トークナイズ関連API、メトリクス・ヘルスチェックなども記載されています。ただし、これらはNIMコンテナ側の機能を含み、NVIDIA Hosted API Catalogで全モデル・全アカウントに共通して利用できると確認できたわけではありません。そのため、Hosted APIで利用可能と確認できていない別エンドポイントを、使える前提でUIに追加していません。
 
@@ -154,7 +163,7 @@ Nemotron Autoは、Omni・Super VL・Ultraの必須3モデルがNVIDIA NIMの `/
 - 計算モードはdecimal / exact（分数優先）/ high_precision（64桁BigNumber）。BigNumberモードはライブラリが対応する算術演算を中心に使用し、超越関数まで一律に64桁保証するものではありません。
 - JSON指示に加え、`sin(pi/2)`、`integrate(x^2,x)`、`d/dx (x^3)`、簡単なLaTeX分数・平方根などの自由形式入力も受け付けます。記号計算で解けないときは未対応エラーとして返し、架空の式を作りません。
 - 計算はWeb Workerで実行します。式の長さ・AST要素数・結果サイズ・積分評価回数・区間数・総和の項数・実行時間に上限を設けます。JavaScriptの`eval`やユーザーコード実行は計算機能に使用しません。
-- `tool:time` はブラウザ日時、`tool:fetch_url` はCORSを許可するHTTPSページだけを読み込みます。汎用CORSプロキシは使いません。
+- `tool:time` はブラウザ日時、`tool:fetch_url` は指定されたHTTPSページの本文取得、`search_web` は一般Web検索、`search_papers` はOpenAlex＋Crossrefの論文メタデータ検索、`search_wikipedia` は日本語／英語Wikipedia検索と導入本文取得を担当します。検索はCloudflare Worker側で実行するため、ブラウザのCORS制約を回避します。
 - `tool:js_eval` はネットワーク・DOM・ストレージAPIを制限したiframe/Worker環境で短時間だけ実行します。ただし、完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
 - ローカル音声・動画は小さいファイルをdata URLとしてOmniへ渡しますが、Hosted APIでの受け付け可否はモデル・エンドポイントによって異なるため未保証です。HTTPSメディアURLも利用できます。
 - Autoと通常チャットの両方に処理過程・判断ログを表示します。使用モデル、思考量、処理段階、フォールバック理由、ツール結果を確認できます。非公開の内部思考の逐語的な内容は取得・表示しません。
