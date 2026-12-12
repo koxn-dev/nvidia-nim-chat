@@ -35,3 +35,36 @@ jobs:
           node --check artifact-lab.js
       - name: Run unit tests
         run: npm test
+      - name: Smoke-test deployed Cloudflare Worker
+        env:
+          WORKER_URL: https://nim-studio-proxy.study-eval-demo.workers.dev
+          APP_ORIGIN: https://koxn-dev.github.io
+        run: |
+          set -euo pipefail
+
+          preflight_status="$(curl -sS -o /tmp/preflight.body -D /tmp/preflight.headers -w '%{http_code}' \
+            -X OPTIONS "$WORKER_URL/v1/models" \
+            -H "Origin: $APP_ORIGIN" \
+            -H 'Access-Control-Request-Method: GET' \
+            -H 'Access-Control-Request-Headers: authorization')"
+          test "$preflight_status" = "204"
+          grep -Fqi "access-control-allow-origin: $APP_ORIGIN" /tmp/preflight.headers
+
+          missing_key_status="$(curl -sS -o /tmp/missing-key.json -w '%{http_code}' \
+            "$WORKER_URL/v1/models" -H "Origin: $APP_ORIGIN")"
+          test "$missing_key_status" = "401"
+
+          denied_origin_status="$(curl -sS -o /tmp/denied-origin.txt -w '%{http_code}' \
+            "$WORKER_URL/v1/models" \
+            -H 'Origin: https://smoke-test.invalid')"
+          test "$denied_origin_status" = "403"
+
+          search_status="$(curl -sS -o /tmp/search-route.json -D /tmp/search-route.headers -w '%{http_code}' \
+            "$WORKER_URL/v1/search" \
+            -X POST \
+            -H "Origin: $APP_ORIGIN" \
+            -H 'Content-Type: application/json' \
+            --data '{"provider":"invalid-provider","query":"route smoke test"}')"
+          test "$search_status" = "400"
+          grep -Fqi "access-control-allow-origin: $APP_ORIGIN" /tmp/search-route.headers
+          echo "Worker preflight, CORS, credential guard, origin guard and search route passed."
