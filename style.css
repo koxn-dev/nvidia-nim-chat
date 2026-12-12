@@ -1407,3 +1407,11 @@ body { overscroll-behavior:none; }
 .welcome-intelligence-settings .check-label input{accent-color:var(--accent);margin-top:3px}
 .welcome-intelligence-settings .check-label strong,.welcome-intelligence-settings .check-label small{display:block}
 .welcome-intelligence-settings .check-label small{font-size:10px;color:var(--muted);margin-top:2px}
+
+
+/* Continuous Nemotron Auto settings */
+.agent-mode-toggle{align-items:flex-start!important;gap:10px!important}
+.agent-mode-toggle>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.agent-mode-toggle strong{display:block;color:#c7d2c6;font-size:11px}
+.agent-mode-toggle small{display:block;color:#829084;font-size:10px;font-weight:400;line-height:1.55}
+.agent-runtime-section .help{margin-top:7px}
