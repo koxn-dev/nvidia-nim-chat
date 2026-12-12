@@ -206,11 +206,11 @@
   }
   if(!content.trim())return {ok:false,content:'',error:'ツールが空の結果を返しました',kind:'empty_result'};
   const id=String(toolId||'');
-  if(id==='tool:js_eval'&&/(?:^|\\n)エラー\\s*[:：]/.test(content)){
-   const match=content.match(/エラー\\s*[:：]\\s*([^\\n]+)/);
+  if(id==='tool:js_eval'&&/(?:^|\n)エラー\s*[:：]/.test(content)){
+   const match=content.match(/エラー\s*[:：]\s*([^\n]+)/);
    return {ok:false,content,error:match?match[1]:'JavaScript実行に失敗しました',kind:'execution_error'};
   }
-  if(/^TOOL_ERROR\\s*:/i.test(content.trim()))return {ok:false,content,error:content.trim().slice(11,1200),kind:'execution_error'};
+  if(/^TOOL_ERROR\s*:/i.test(content.trim()))return {ok:false,content,error:content.trim().slice(11,1200),kind:'execution_error'};
   let payload=null;
   try{payload=JSON.parse(content);}catch(_){}
   if(payload&&typeof payload==='object'&&!Array.isArray(payload)){
@@ -223,5 +223,5 @@
   }
   return {ok:true,content,error:'',kind:'success'};
  }
- root.NimOrchestratorTools=Object.freeze({verifyToolResult,tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,convertUnits,analyzeText,inspectJson,calculateStatistics,execute});
+  root.NimOrchestratorTools=Object.freeze({verifyToolResult,tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,convertUnits,analyzeText,inspectJson,calculateStatistics,execute});
 })(globalThis);
