@@ -14,6 +14,7 @@ test("Canvas can be created independently and opened from the composer", () => {
   assert.match(rich, /function newCanvas\(\)/);
   assert.match(rich, /panel\._newCanvas=newCanvas/);
   assert.match(rich, /getCanvasSnapshot/);
+  assert.match(app, /truncated:snapshot\.content\.length>24000/);
   assert.match(rich, /DOMContentLoaded.*ensureCanvasPanel/);
 });
 
