@@ -599,7 +599,26 @@ function applyRoutingPolicy(decision,profile,pendingKinds){
    thought:changed?profile.reason:decision.thought
   };
  }
- function shouldUseRouter(prompt){
+ 
+function toolExecutionPolicy(kind) {
+ const policies = {
+  'paper-search': {rounds:3,calls:4,perTool:{search_papers:2,fetch_url:2}},
+  'web': {rounds:2,calls:2,perTool:{fetch_url:2}},
+  'web-search': {rounds:3,calls:5,perTool:{search_web:2,fetch_url:3}},
+  'research': {rounds:4,calls:7,perTool:{search_web:2,search_papers:2,search_wikipedia:1,fetch_url:3}},
+  'wiki-search': {rounds:2,calls:2,perTool:{search_wikipedia:2}}
+ };
+ const value=policies[String(kind||'')];
+ return value?{rounds:value.rounds,calls:value.calls,perTool:{...value.perTool}}:null;
+}
+function isRetryableToolFailure(value) {
+ const text=String(value||'');
+ const http4xx=text.match(/HTTP\\s+(4\\d{2})/i);
+ if(http4xx&&!([408,425,429].includes(Number(http4xx[1]))))return false;
+ return /(?:HTTP\\s*(?:408|425|429|5\\d\\d)|\\b(?:408|425|429|500|502|503|504)\\b|タイムアウト|network error|networkerror|failed to fetch|fetch failed|接続に失敗|一時的.*(?:利用|接続)|temporarily unavailable|temporary failure)/i.test(text);
+}
+
+function shouldUseRouter(prompt){
  const text=String(prompt||'').trim();
  if(!text)return false;
  return isMathIntent(text)||classifyTask(text,[]).requiresToolLoop;
@@ -615,5 +634,5 @@ function fallbackModel(model){
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MODEL_ROUTE_KEYS,modelRoutingSystemPrompt,parseModelRouting,applyModelRouting,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,choosePlannerModel,assessMathDifficulty,isTrivialNumericMath,shouldUseRouter,TOOL_GROUPS,DOCUMENT_TOOL_NAMES,applyRoutingPolicy,fallbackModel,isContextualFollowUp,resolveClassificationText,assessComplexity,toolCallSignature});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MODEL_ROUTE_KEYS,modelRoutingSystemPrompt,parseModelRouting,applyModelRouting,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,choosePlannerModel,assessMathDifficulty,isTrivialNumericMath,shouldUseRouter,TOOL_GROUPS,DOCUMENT_TOOL_NAMES,applyRoutingPolicy,fallbackModel,isContextualFollowUp,resolveClassificationText,assessComplexity,toolCallSignature,toolExecutionPolicy,isRetryableToolFailure});
 })(globalThis);
