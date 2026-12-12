@@ -260,7 +260,7 @@ function mediaPrompt(){
  function shouldReviewMedia(report,reviewRound=0,imageCount=1){
   if(!report||!report.valid||report.status!=='clear'||report.confidence<.82||report.issues.length||report.uncertain_items.length)return true;
   if(reviewRound===0&&imageCount>1)return true;
-  if(reviewRound===0&&['math','diagram','chart','table','code'].includes(report.task_type)&&report.confidence<.95)return true;
+  if(['math','diagram','chart','table','code'].includes(report.task_type)&&report.confidence<.95)return true;
   return false;
  }
  function imageAnalysisPrompt(stage,previous){
