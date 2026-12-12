@@ -36,7 +36,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市'},readJSON(STORE+'.ui',{})),active:null,busy:false,testingModel:false,controller:null,agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市'},readJSON(STORE+'.ui',{})),active:null,temporaryActive:false,temporaryChat:null,busy:false,testingModel:false,controller:null,agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -59,7 +59,7 @@ let welcomeAbortController=null;
 function welcomeCacheKey(context){return [context.date,context.period,state.ui.weatherLocation||'飛騨市',context.weather?context.weather.condition+'|'+context.weather.temperatureC:'no-weather'].join('|');}
 function welcomeFallback(context){return globalThis.NimWelcomeIntelligence.buildFallback(context);}
 function setWelcomeView(context,view){
-  if(state.active!==null)return;
+  if(state.active!==null||state.temporaryActive)return;
   const title=$('#welcomeGreeting'),copy=$('#welcomeMessage'),meta=$('#welcomeContext');
   if(title)title.textContent=view.greeting||context.greeting;
   if(copy)copy.textContent=view.message||welcomeFallback(context).message;
@@ -84,7 +84,7 @@ function writeWelcomeCache(key,view){
   try{localStorage.setItem(STORE+'.welcomeMessage',JSON.stringify({key,view,expiresAt:Date.now()+2*60*60*1000}));}catch(_){}
 }
 async function generateWelcomeWithLightModel(context,key){
-  if(!hasApiKey()||!state.models.length||state.active!==null||state.busy||state.ui.welcomeIntelligence===false)return;
+  if(!hasApiKey()||!state.models.length||state.active!==null||state.temporaryActive||state.busy||state.ui.welcomeIntelligence===false)return;
   const cached=readWelcomeCache(key);if(cached){setWelcomeView(context,cached);return;}
   if(welcomeGenerationKey===key)return;
   welcomeGenerationKey=key;
@@ -103,7 +103,7 @@ async function generateWelcomeWithLightModel(context,key){
       const raw=textOf(json.choices&&json.choices[0]&&json.choices[0].message&&json.choices[0].message.content);
       const view=globalThis.NimWelcomeIntelligence.parseGreetingResponse(raw);
       if(!view){continue;}
-      if(state.active!==null)return;
+      if(state.active!==null||state.temporaryActive)return;
       setWelcomeView(context,view);writeWelcomeCache(key,view);welcomeGenerationKey='';return;
     }catch(error){
       if(error.modelUnavailable||[400,404,422].includes(error.status))continue;
@@ -113,7 +113,7 @@ async function generateWelcomeWithLightModel(context,key){
   welcomeGenerationKey='';
 }
 async function refreshWelcomeIntelligence(){
-  if(state.active!==null)return;
+  if(state.active!==null||state.temporaryActive)return;
   if(welcomeRefreshPromise){welcomeRefreshRequested=true;return welcomeRefreshPromise;}
   const enabled=state.ui.welcomeIntelligence!==false;
   const city=String(state.ui.weatherLocation||'飛騨市').trim().slice(0,80)||'飛騨市';
@@ -125,7 +125,7 @@ async function refreshWelcomeIntelligence(){
       try{context=await globalThis.NimWelcomeIntelligence.createContext({location:city,weather:true});}
       catch(_){context=local;}
     }
-    if(state.active!==null)return;
+    if(state.active!==null||state.temporaryActive)return;
     setWelcomeView(context,welcomeFallback(context));
     if(!enabled)return;
     await generateWelcomeWithLightModel(context,welcomeCacheKey(context));
@@ -170,7 +170,57 @@ function endpoint(path) {
   const base=String(state.config.base||'').trim().replace(/\/+$/,'');
   return (base.endsWith('/v1')?base:base+'/v1')+'/'+path.replace(/^\/+/,'');
 }
-function activeChat() { return state.active===null?null:(state.history[state.active]||null); }
+function activeChat() {
+  if(state.temporaryActive)return state.temporaryChat;
+  return state.active===null?null:(state.history[state.active]||null);
+}
+function hasTemporaryMessages(){
+  return !!(state.temporaryChat&&Array.isArray(state.temporaryChat.messages)&&state.temporaryChat.messages.length);
+}
+function confirmLeaveTemporaryChat(action){
+  if(!state.temporaryActive||!hasTemporaryMessages())return true;
+  return confirm('一時チャットの内容は履歴に保存されていません。'+action+'すると、この会話は破棄されます。続けますか？');
+}
+function updateTemporaryChatUI(){
+  const badge=$('#temporaryChatBadge'),button=$('#temporaryChat');
+  if(badge)badge.hidden=!state.temporaryActive;
+  if(button){
+    button.classList.toggle('is-active',state.temporaryActive);
+    button.setAttribute('aria-pressed',String(state.temporaryActive));
+  }
+}
+function createChatRecord(title){
+  return {
+    id:(state.temporaryActive?'temporary-':'chat-')+Date.now().toString(36),
+    title:title||'新しいチャット',
+    model:el.model.value,
+    messages:[],
+    reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',
+    explainSummary:state.ui.defaultExplainSummary!==false
+  };
+}
+function startTemporaryChat(){
+  if(state.busy||!confirmLeaveTemporaryChat('新しい一時チャットを開始'))return;
+  if(welcomeAbortController)welcomeAbortController.abort();
+  state.temporaryActive=true;
+  state.temporaryChat=createChatRecord('一時チャット');
+  updateTemporaryChatUI();renderHistory();renderChat();
+  el.shell.classList.remove('sidebar-open');
+}
+function startRegularChat(){
+  if(state.busy||!confirmLeaveTemporaryChat('通常の新しいチャットを開始'))return;
+  state.temporaryActive=false;state.temporaryChat=null;state.active=null;
+  updateTemporaryChatUI();renderHistory();renderChat();
+}
+function clearAllHistory(){
+  const count=state.history.length;
+  if(!count){setStatus('削除する会話履歴はありません',true);return;}
+  if(!confirm('保存されている会話履歴 '+count+' 件をすべて削除します。この操作は元に戻せません。続けますか？'))return;
+  state.history=[];
+  state.active=null;
+  persist();renderHistory();renderChat();
+  setStatus('会話履歴 '+count+' 件をすべて削除しました',true);
+}
 function capsFor(model) {
   const x=model&&(model.supported_parameters||model.supportedParameters||(model.capabilities&&model.capabilities.parameters));
   if(Array.isArray(x))return new Set(x.map((v)=>String(v).toLowerCase()));
@@ -312,11 +362,12 @@ function textOf(content) {
 function renderHistory() {
   el.history.replaceChildren();
   state.history.forEach((chat,index)=>{
-    const entry=document.createElement('div');entry.className='history-entry'+(state.active===index?' active':'');
+    const entry=document.createElement('div');entry.className='history-entry'+(!state.temporaryActive&&state.active===index?' active':'');
     const open=document.createElement('button');open.type='button';open.className='history-open';
     open.textContent=chat.title||'新しいチャット';open.title=open.textContent;
     open.addEventListener('click',()=>{
-      if(state.busy)return;state.active=index;
+      if(state.busy||!confirmLeaveTemporaryChat('保存済みの会話へ移動'))return;
+      state.temporaryActive=false;state.temporaryChat=null;state.active=index;updateTemporaryChatUI();
       if(chat.model&&(isKotohaMode(chat.model)?nemotronAutoAvailability().available:modelCheck(chat.model)==='available'))el.model.value=chat.model;
       updateCaps();renderHistory();renderChat();el.shell.classList.remove('sidebar-open');
     });
@@ -621,9 +672,15 @@ function renderComposerControls(chat=activeChat()) {
 }
 function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
+  updateTemporaryChatUI();
   renderComposerControls(chat);
-  if(!chat){
+  if(!chat||!chat.messages.length){
     el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span></div><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage"></p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button></div><button class="primary-button" id="welcomeSettings2" type="button">接続を設定する →</button></div>';
+    if(state.temporaryActive){
+      const note=document.createElement('p');note.className='temporary-chat-notice';
+      note.textContent='この会話は履歴・エクスポート・ブラウザー保存に残りません。画面を離れると破棄されます。';
+      $('#welcomeGreeting').after(note);
+    }
     $('#welcomeSettings2').addEventListener('click',openSettings);refreshWelcomeIntelligence();return;
   }
   chat.messages.forEach((message)=>{
@@ -690,7 +747,10 @@ function readSettings() {
   if(!state.config.key)throw new Error('メインNVIDIA API Keyを入力してください');
 }
 function createChat() {
-  if(state.active===null){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[],reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',explainSummary:state.ui.defaultExplainSummary!==false});state.active=0;}
+  if(!activeChat()){
+    if(state.temporaryActive)state.temporaryChat=createChatRecord('一時チャット');
+    else{state.history.unshift(createChatRecord('新しいチャット'));state.active=0;}
+  }
   const chat=activeChat();chat.model=el.model.value||chat.model;return chat;
 }
 function buildMessages(chat) {
@@ -812,7 +872,7 @@ async function requestCompletion(body,signal) {
   throw new Error('モデルが要求パラメータを受け付けませんでした');
 }
 function appendKeyRotationNotice(message){
-  if(!state.active)return;
+  if(!activeChat())return;
   const chat=activeChat(),current=chat&&chat.messages&&chat.messages[chat.messages.length-1];
   if(current&&current.role==='assistant'&&Array.isArray(current.orchestrationLogs))appendOrchestrationLog(current,current.orchestrationLogs.length+1,'API Key Pool','',message);
 }
@@ -1648,7 +1708,10 @@ async function send() {
   if(!state.config.key){openSettings();return;}
   if(!isKotohaMode(el.model.value)&&modelCheck(el.model.value)!=='available'){setStatus('動作確認済みの使用可能モデルを選択してください。');return;}
   let chat=activeChat();
-  if(!chat){state.history.unshift({id:'chat-'+Date.now().toString(36),title:'新しいチャット',model:el.model.value,messages:[],reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',explainSummary:state.ui.defaultExplainSummary!==false});state.active=0;chat=activeChat();}
+  if(!chat){
+     if(state.temporaryActive){state.temporaryChat=createChatRecord('一時チャット');chat=activeChat();}
+     else{state.history.unshift(createChatRecord('新しいチャット'));state.active=0;chat=activeChat();}
+   }
   chat.model=el.model.value;
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
@@ -1875,7 +1938,7 @@ async function loadModels() {
     const selected=renderModelOptions(previousAvailable?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
     renderComposerControls(activeChat());updateModelSummary();el.connection.classList.add('ok');
-    enableComposer(!!selected);updateCaps();setStatus(isKotohaMode(selected)?KOTOHA_PROFILES.get(selected).label+'を利用できます。専門プロファイルに合わせてモデルとツールを自動選択します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);if(state.active===null)refreshWelcomeIntelligence();
+    enableComposer(!!selected);updateCaps();setStatus(isKotohaMode(selected)?KOTOHA_PROFILES.get(selected).label+'を利用できます。専門プロファイルに合わせてモデルとツールを自動選択します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);if(state.active===null&&!state.temporaryActive)refreshWelcomeIntelligence();
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
 }
@@ -1948,8 +2011,9 @@ function wire() {
   $('#modelTestSelect').addEventListener('change',renderModelTestOptions);
   $('#modelTestButton').addEventListener('click',verifySelectedModel);
   $('#closeSettings').addEventListener('click',()=>el.modal.classList.add('hidden'));
-  $('#newChat').addEventListener('click',()=>{if(!state.busy){state.active=null;renderHistory();renderChat();}});
+  $('#newChat').addEventListener('click',startRegularChat);
   $('#newChatTop').addEventListener('click',()=>$('#newChat').click());
+  $('#temporaryChat').addEventListener('click',startTemporaryChat);
   $('#refresh').addEventListener('click',()=>{
     const prefix=String(state.config.base||'')+'::';
     Object.keys(state.modelChecks).forEach((key)=>{if(key.startsWith(prefix)&&state.modelChecks[key]==='unavailable')delete state.modelChecks[key];});
@@ -1963,8 +2027,8 @@ function wire() {
     state.ui.theme=$('#themeColor').value;
     applyTheme();persist();
   });
-  $('#welcomeIntelligence').addEventListener('change',()=>{state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;persist();welcomeGenerationKey='';if(state.active===null)refreshWelcomeIntelligence();});
-  $('#weatherLocation').addEventListener('change',()=>{state.ui.weatherLocation=String($('#weatherLocation').value||'飛騨市').trim().slice(0,80)||'飛騨市';persist();welcomeGenerationKey='';if(state.active===null)refreshWelcomeIntelligence();});
+  $('#welcomeIntelligence').addEventListener('change',()=>{state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;persist();welcomeGenerationKey='';if(state.active===null&&!state.temporaryActive)refreshWelcomeIntelligence();});
+  $('#weatherLocation').addEventListener('change',()=>{state.ui.weatherLocation=String($('#weatherLocation').value||'飛騨市').trim().slice(0,80)||'飛騨市';persist();welcomeGenerationKey='';if(state.active===null&&!state.temporaryActive)refreshWelcomeIntelligence();});
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';
     state.config.keys=[];
@@ -2016,6 +2080,7 @@ function wire() {
   $('#exportAll').addEventListener('click',exportHistory);
   $('#importHistoryButton').addEventListener('click',()=>$('#importFile').click());
   $('#importFile').addEventListener('change',(event)=>importHistory(event.target.files[0]));
+  $('#deleteAllHistory').addEventListener('click',clearAllHistory);
   const sidebarToggle=$('#mobileMenu');
   const setSidebarState=(opened)=>{
     const mobile=window.matchMedia('(max-width: 760px)').matches;

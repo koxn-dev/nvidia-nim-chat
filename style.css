@@ -1471,3 +1471,78 @@ body { overscroll-behavior:none; }
   .settings-data-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .settings-data-actions .small-button { width: 100%; padding-inline: 7px; font-size: 10px; }
 }
+
+
+/* v2.9.4 — ephemeral chats and history controls */
+.temporary-chat-button {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-height:39px;
+  margin-top:8px;
+  padding:8px 11px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:transparent;
+  color:var(--muted);
+  text-align:left;
+  font-size:12px;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.temporary-chat-button .material-symbols-rounded {
+  font-size:18px;
+  flex:none;
+}
+.temporary-chat-button:hover,
+.temporary-chat-button.is-active {
+  color:var(--text);
+  border-color:var(--accent-border);
+  background:var(--accent-soft);
+}
+.temporary-chat-button.is-active { color:var(--accent); }
+.temporary-chat-badge {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  flex:none;
+  white-space:nowrap;
+  color:var(--accent);
+  background:var(--accent-soft);
+  border:1px solid var(--accent-border);
+  border-radius:999px;
+  padding:4px 8px;
+  font-size:10px;
+}
+.temporary-chat-badge[hidden] { display:none!important; }
+.temporary-chat-badge .material-symbols-rounded { font-size:14px; }
+.temporary-chat-notice {
+  margin:16px 0 8px;
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.7;
+}
+.settings-data-danger {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:14px;
+  padding-top:13px;
+  border-top:1px solid var(--line);
+}
+.settings-data-danger .danger-button {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:38px;
+}
+.settings-data-danger .danger-button .material-symbols-rounded { font-size:18px; }
+.settings-data-danger .help { flex:1 1 220px; margin:3px 0 0; }
+@media(max-width:760px) {
+  .temporary-chat-button { min-height:40px; }
+  .temporary-chat-badge { max-width:100px; overflow:hidden; }
+  .settings-data-danger { display:block; }
+  .settings-data-danger .help { margin-top:7px; }
+}

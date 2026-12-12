@@ -51,3 +51,19 @@ test("sidebar only contains chat navigation and settings owns data import/export
   assert.doesNotMatch(app, /#settingsOpen/);
   assert.match(app, /#importHistoryButton.*#importFile/);
 });
+
+
+test("temporary chats are explicitly separated from persisted history", () => {
+  assert.match(html, /id="temporaryChat"/);
+  assert.match(html, /id="temporaryChatBadge"/);
+  assert.match(html, /id="deleteAllHistory"/);
+  assert.match(html, /一時チャットはエクスポートされません/);
+  assert.match(app, /temporaryActive:false,temporaryChat:null/);
+  assert.match(app, /if\(state\.temporaryActive\)return state\.temporaryChat/);
+  assert.match(app, /state\.temporaryChat=createChatRecord\('一時チャット'\)/);
+  assert.match(app, /state\.history\.unshift\(createChatRecord\('新しいチャット'\)\)/);
+  assert.match(app, /state\.history=\[\]/);
+  assert.match(app, /localStorage\.setItem\(STORE\+'\.history',JSON\.stringify\(state\.history\.slice\(0,40\)\)\)/);
+  assert.match(app, /confirmLeaveTemporaryChat/);
+  assert.match(app, /#deleteAllHistory.*clearAllHistory/);
+});

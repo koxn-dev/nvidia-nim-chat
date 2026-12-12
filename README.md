@@ -1,3 +1,11 @@
+## v2.9.4
+
+- サイドバーに「履歴に残さないチャット」を追加。一時チャットはメモリ上だけで扱い、履歴・エクスポート・LocalStorageへ保存しない。再読み込みや画面移動で破棄されることを画面にも表示。
+- 一時チャットから保存済み会話や通常チャットへ移動する際、入力済みの一時会話を破棄する確認を追加。
+- 設定画面の「会話データ」に「履歴をすべて削除」を追加。件数を確認ダイアログに表示し、確認後に保存済み履歴を一括削除。
+- 一時チャット中に保存済み履歴を全削除しても、現在の一時チャットは維持する。
+- バージョンとキャッシュ識別子をv2.9.4へ更新。
+
 ## v2.9.3
 
 - サイドバー下部の「設定・APIキー」「会話をインポート」「会話をエクスポート」を削除し、右上の設定ボタンから開く設定画面に集約。
@@ -40,7 +48,7 @@
 
 # Kotoha
 
-**Current app version: `v2.9.3`**.
+**Current app version: `v2.9.4`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
