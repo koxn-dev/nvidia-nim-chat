@@ -100,7 +100,7 @@
  function isMathIntent(prompt){
   const text=String(prompt||'').trim();if(!text)return false;
   if(fallbackCalcTasks(text).length)return true;
-  return /(?:計算|算出|求め|解いて|微分|導関数|積分|原始関数|因数分解|展開|簡単化|整理|極限|総和|平方根|立方根|行列|平均|中央値|分散|標準偏差|evaluate|differentiate|integrate)/i.test(text);
+  return /(?:計算|算出|求め|解き|解いて|証明|導出|示せ|示して|応用問題|発展問題|数学の問題|数学問題|微分|導関数|積分|原始関数|因数分解|展開|簡単化|整理|極限|総和|平方根|立方根|行列|平均|中央値|分散|標準偏差|evaluate|differentiate|integrate)/i.test(text);
  }
  function extractPythonCode(prompt){
   const source=String(prompt||'');
@@ -213,7 +213,7 @@
   '出力キーはthought / next_action / effort / instruction / is_finalの5個。',
   'thoughtはUI向けの短い作業状況だけ。内部推論や思考の逐語的な説明を出さない。',
   '通常会話・一般説明・文章生成だけならツールを呼ばず、短い依頼はlightning、中程度はvl、厳密な証明や複雑な設計だけultraを使う。',
-  'ルーティングの目安: Lightning (30B) は短い会話と単純な数値計算だけ。文字式を含む数学、方程式、関数、文章題は最低でもSuper VL (120B)、証明・漸化式・微分方程式・複数条件の難問はUltraを優先。',
+  'ルーティングの目安: 軽い一問一答はlightning、中程度の推論はvl、複雑な推論・厳密な証明はultra。ただし数学の処理ではLightning (30B) は単純な数値計算に限定し、文字式・方程式・関数・文章題は最低でもSuper VL (120B)、証明・漸化式・微分方程式・複数条件の難問はUltraを優先。',
   'tool:calcを利用する場合はJSONオブジェクト文字列をinstructionに指定し、exprには数式だけを入れる。',
   '記号積分はNerdamerが解けた場合だけ結果として返し、数値積分はGauss-Kronrod法の推定誤差を確認する。',
   '対応する計算操作: evaluate, simplify, factor, expand, differentiate_symbolic, differentiate_numeric, integrate_symbolic, integrate_numeric, solve, solve_system, limit, sum。',
