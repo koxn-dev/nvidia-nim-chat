@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchInternals } from "../worker/search.js";
+import { searchInternals, handleSearchRequest } from "../worker/search.js";
 
 test("normalizes search inputs and enforces result bounds", () => {
   assert.equal(searchInternals.normalizeQuery("  climate   change "), "climate change");
@@ -53,4 +53,41 @@ test("academic results merge DOI duplicates while preserving both sources", () =
   assert.equal(merged[0].doi, "10.1234/example");
   assert.equal(merged[0].year, 2023);
   assert.equal(merged[0].authors[0], "A. Author");
+});
+
+test("paper search retries one transient provider error and reports both providers", async () => {
+  const originalFetch = globalThis.fetch; let openAlexCalls = 0;
+  globalThis.fetch = async input => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "api.openalex.org") {
+      openAlexCalls++;
+      if (openAlexCalls === 1) return new Response("temporary", { status: 503 });
+      return Response.json({ results: [{ doi: "https://doi.org/10.1234/retry", title: "Retry Recovered Paper", publication_year: 2024, authorships: [{ author: { display_name: "R. Author" } }] }] });
+    }
+    if (url.hostname === "api.crossref.org") return Response.json({ message: { items: [] } });
+    throw new Error("unexpected provider " + url.hostname);
+  };
+  try {
+    const result = await handleSearchRequest({ provider: "papers", query: "reliable retry test", limit: 4 });
+    assert.equal(openAlexCalls, 2); assert.deepEqual(result.providerStatus, { openAlex: "ok", crossref: "ok" });
+    assert.equal(result.results[0].title, "Retry Recovered Paper"); assert.deepEqual(result.warnings, []);
+  } finally { globalThis.fetch = originalFetch; }
+});
+test("paper search returns partial results when one provider remains unavailable", async () => {
+  const originalFetch = globalThis.fetch; let openAlexCalls = 0;
+  globalThis.fetch = async input => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "api.openalex.org") { openAlexCalls++; return new Response("provider unavailable", { status: 503 }); }
+    if (url.hostname === "api.crossref.org") return Response.json({ message: { items: [{
+      DOI: "10.5678/crossref-only", title: ["Crossref Only Paper"], author: [{ given: "C.", family: "Author" }],
+      published: { "date-parts": [[2022, 5, 1]] }, URL: "https://doi.org/10.5678/crossref-only"
+    }] } });
+    throw new Error("unexpected provider " + url.hostname);
+  };
+  try {
+    const result = await handleSearchRequest({ provider: "papers", query: "partial provider test", limit: 4 });
+    assert.equal(openAlexCalls, 2); assert.deepEqual(result.providerStatus, { openAlex: "failed", crossref: "ok" });
+    assert.equal(result.results[0].title, "Crossref Only Paper"); assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0], /OpenAlex/);
+  } finally { globalThis.fetch = originalFetch; }
 });
