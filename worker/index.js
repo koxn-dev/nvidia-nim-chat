@@ -1,4 +1,5 @@
 import { handleSearchRequest } from "./search.js";
+import { handleFetchUrlRequest } from "./fetch.js";
 
 const UPSTREAM = "https://integrate.api.nvidia.com";
 const ALLOWED_ORIGINS = new Set([
@@ -85,6 +86,8 @@ export default {
     const path = url.pathname;
     const routeKind = path === "/v1/search"
       ? "search"
+      : path === "/v1/fetch-url"
+        ? "fetch-url"
       : path === "/v1/models"
         ? "models"
       : path === "/v1/chat/completions"
@@ -121,7 +124,7 @@ export default {
       ? env.NIM_MODELS_LIMIT
       : routeKind === "asset"
         ? env.NIM_ASSET_LIMIT
-        : routeKind === "search"
+        : routeKind === "search" || routeKind === "fetch-url"
           ? (env.NIM_SEARCH_LIMIT || env.NIM_CHAT_LIMIT)
           : env.NIM_CHAT_LIMIT;
     if (!limiter || typeof limiter.limit !== "function") {
@@ -164,6 +167,26 @@ export default {
         const message = String(error && error.message || "Search provider failed.").slice(0, 900);
         const invalid = /検索語|検索件数|providerは|languageは|year_from|year_to|形式が不正/i.test(message);
         return jsonResponse({ error: { message } }, invalid ? 400 : 502, origin);
+      }
+    }
+
+    if (routeKind === "fetch-url") {
+      const contentType = (request.headers.get("Content-Type") || "").toLowerCase().split(";")[0].trim();
+      if (contentType !== "application/json") return jsonResponse({ error: { message: "Content-Type must be application/json." } }, 415, origin);
+      const received = await readRequestBodyLimited(request.body, 16 * 1024);
+      if (received.tooLarge) return jsonResponse({ error: { message: "Fetch request exceeds the 16 KiB limit." } }, 413, origin);
+      let payload;
+      try { payload = JSON.parse(new TextDecoder().decode(received.bytes)); }
+      catch { return jsonResponse({ error: { message: "Fetch request must contain valid JSON." } }, 400, origin); }
+      try {
+        const result = await handleFetchUrlRequest(payload, request.signal);
+        return jsonResponse({ ok: true, ...result }, 200, origin);
+      } catch (error) {
+        const message = String(error && error.message || "Page fetch failed.").slice(0, 900);
+        const status = Number(error && error.status);
+        const responseStatus = status === 400 || status === 413 || status === 415 ? status : (status === 504 ? 504 : 502);
+        console.error(JSON.stringify({ message: "fetch-url failed", status: status || responseStatus, error: message }));
+        return jsonResponse({ error: { message } }, responseStatus, origin);
       }
     }
 
