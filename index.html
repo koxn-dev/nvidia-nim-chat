@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Kotoha — 質問、調査、プログラミング、ファイル分析を支援するAIアシスタント">
   <title>Kotoha Studio</title>
-  <link rel="stylesheet" href="style.css?v=2.11.1">
+  <link rel="stylesheet" href="style.css?v=2.12.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
@@ -41,7 +41,7 @@
         
         <button class="icon-button mobile-new-chat" id="newChatTop" title="新しいチャット" aria-label="新しいチャット"><span class="material-symbols-rounded" aria-hidden="true">edit_square</span></button>
         <button class="icon-button" id="settingsTop" title="設定" aria-label="設定"><span class="material-symbols-rounded" aria-hidden="true">settings</span></button>
-        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.11.1</span>
+        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.12.0</span>
       </div>
     </header>
 
@@ -168,7 +168,7 @@
         <p class="help">モデルの動作確認状態はこのブラウザに保存されます。APIキーを変更すると再確認が必要です。</p>
       </section>
 
-      <section class="settings-section">
+      <section class="settings-section connection-section">
         <h3>接続</h3>
         <label>API Base URL<input id="base" type="url" value="https://nim-studio-proxy.study-eval-demo.workers.dev/v1" required></label>
         <label>メイン NVIDIA API Key<input id="key" type="password" placeholder="nvapi-…" autocomplete="off" required></label>
@@ -189,14 +189,14 @@
         <p class="help">継続実行を有効にすると、NIMへの実際のChat Completionsリクエストを60秒間の移動窓で制限します。上限に達すると自動待機し、生成中の停止ボタンで待機中も中断できます。同じ処理の再利用やエラーが続く場合は停滞保護で停止します。総実行時間・総リクエスト数は固定しないため、API利用量に注意してください。Web検索などのWorker側リクエスト数はこのNIM API上限とは別です。</p>
       </section>
 
-      <details class="settings-section settings-disclosure">
+      <details class="settings-section settings-disclosure system-prompt-section">
         <summary><span>システム指示</span><small>AIの役割や回答スタイルを指定</small></summary>
         <div class="settings-disclosure-body">
           <label>System Prompt<textarea id="systemPrompt" rows="3" placeholder="AIの役割や回答スタイルを指定…"></textarea></label>
         </div>
       </details>
 
-      <details class="settings-section settings-disclosure">
+      <details class="settings-section settings-disclosure generation-section">
         <summary><span>生成パラメータ</span><small>Temperature・Top P・出力トークンなど</small></summary>
         <div class="settings-disclosure-body">
           <div class="settings-grid">
@@ -223,7 +223,7 @@
         </div>
       </details>
 
-      <details class="settings-section settings-disclosure">
+      <details class="settings-section settings-disclosure structured-output-section">
         <summary><span>構造化出力</span><small>JSON・JSON Schema</small></summary>
         <div class="settings-disclosure-body">
           <label>Response format
@@ -244,7 +244,7 @@
         </div>
       </details>
 
-      <details class="settings-section settings-disclosure">
+      <details class="settings-section settings-disclosure function-tools-section">
         <summary><span>ツール呼び出し (Function Calling)</span><small>ツール定義と実行設定</small></summary>
         <div class="settings-disclosure-body">
           <label>Tool definitions (JSON) <textarea id="tools" rows="7" spellcheck="false">[]</textarea></label>
@@ -256,7 +256,7 @@
         </div>
       </details>
 
-      <details class="settings-section settings-disclosure">
+      <details class="settings-section settings-disclosure model-options-section">
         <summary><span>モデル固有パラメータ</span><small>追加JSON・互換性情報</small></summary>
         <div class="settings-disclosure-body">
           <label>追加JSON <textarea id="extraJson" rows="5" spellcheck="false" placeholder='{ "chat_template_kwargs": { "enable_thinking": true } }'></textarea></label>
@@ -299,24 +299,24 @@
 
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
-<script src="markdown.js?v=2.11.1"></script>
-<script src="rich-content.js?v=2.11.1"></script>
-<script src="model-adapter.js?v=2.11.1"></script>
-<script src="model-catalog.js?v=2.11.1"></script>
-<script src="file-lab.js?v=2.11.1"></script>
-<script src="python-runner.js?v=2.11.1"></script>
-<script src="artifact-lab.js?v=2.11.1"></script>
-<script src="reasoning-config.js?v=2.11.1"></script>
-<script src="nvcf.js?v=2.11.1"></script>
-<script src="image-transport.js?v=2.11.1"></script>
-<script src="nemotron-auto.js?v=2.11.1"></script>
-<script src="math-engine-client.js?v=2.11.1"></script>
-<script src="orchestrator-tools.js?v=2.11.1"></script>
-<script src="welcome-intelligence.js?v=2.11.1"></script>
-<script src="chat-context.js?v=2.11.1"></script>
-<script src="tool-batch.js?v=2.11.1"></script>
-<script src="request-rate-limiter.js?v=2.11.1"></script>
-<script src="kotoha-profiles.js?v=2.11.1"></script>
-<script src="app.js?v=2.11.1"></script>
+<script src="markdown.js?v=2.12.0"></script>
+<script src="rich-content.js?v=2.12.0"></script>
+<script src="model-adapter.js?v=2.12.0"></script>
+<script src="model-catalog.js?v=2.12.0"></script>
+<script src="file-lab.js?v=2.12.0"></script>
+<script src="python-runner.js?v=2.12.0"></script>
+<script src="artifact-lab.js?v=2.12.0"></script>
+<script src="reasoning-config.js?v=2.12.0"></script>
+<script src="nvcf.js?v=2.12.0"></script>
+<script src="image-transport.js?v=2.12.0"></script>
+<script src="nemotron-auto.js?v=2.12.0"></script>
+<script src="math-engine-client.js?v=2.12.0"></script>
+<script src="orchestrator-tools.js?v=2.12.0"></script>
+<script src="welcome-intelligence.js?v=2.12.0"></script>
+<script src="chat-context.js?v=2.12.0"></script>
+<script src="tool-batch.js?v=2.12.0"></script>
+<script src="request-rate-limiter.js?v=2.12.0"></script>
+<script src="kotoha-profiles.js?v=2.12.0"></script>
+<script src="app.js?v=2.12.0"></script>
 </body>
 </html>

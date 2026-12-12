@@ -1,3 +1,10 @@
+## v2.12.0
+
+- メイン画面をビューポート内に固定し、ページ全体の縦スクロールを無効化。回答エリアだけを独立したスクロール領域として維持。
+- 設定画面の全項目を削除せず、「表示」「接続」「継続実行」「指示」「生成」「出力」「ツール」「モデル固有」「会話データ」の9カテゴリへ再編。カテゴリ切替で設定画面自体の縦スクロールをなくし、キーボード操作にも対応。
+- スマートフォン・低い画面高でヘッダー、入力欄、ウェルカム領域を圧縮し、入力欄やCanvas操作が画面外へ押し出されにくいように調整。
+- DOM項目の存在、設定カテゴリの構成、スクロール領域の制約を確認する回帰テストを追加。バージョンとキャッシュ識別子を2.12.0へ更新。
+
 ## v2.11.1
 
 - v2.11.0でHTMLから削除済みの \`#welcomeSettings\` に対する古いイベント登録を削除。存在しないDOM要素への \`addEventListener\` 呼び出しによって \`wire()\` が中断し、他のボタンやAPI初期化が停止する不具合を修正。
@@ -85,7 +92,7 @@
 
 # Kotoha
 
-**Current app version: `v2.9.7`**.
+**Current app version: `v2.12.0`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
