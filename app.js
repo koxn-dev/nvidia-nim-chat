@@ -250,7 +250,7 @@ function renderModelOptions(preferredSelection) {
     const autoOption=document.createElement('option');
     autoOption.value=NEMOTRON_AUTO_ID;
     autoOption.className='auto-model-option';
-    autoOption.textContent='Kotoha';
+    autoOption.textContent='Kotoha-Nexus';
     autoOption.title='依頼内容に合わせて利用モデルとツールを自動選択します。';
     autoGroup.append(autoOption);el.model.append(autoGroup);
   }
@@ -617,7 +617,7 @@ function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
   renderComposerControls(chat);
   if(!chat){
-    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span></div><p class="eyebrow">KOTOHA</p><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage">質問、調査、プログラミング、ファイル分析まで。気軽に話しかけてください。</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button></div><button class="primary-button" id="welcomeSettings2" type="button">接続を設定する →</button></div>';
+    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span></div><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage"></p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button></div><button class="primary-button" id="welcomeSettings2" type="button">接続を設定する →</button></div>';
     $('#welcomeSettings2').addEventListener('click',openSettings);refreshWelcomeIntelligence();return;
   }
   chat.messages.forEach((message)=>{
@@ -1306,7 +1306,7 @@ async function runNemotronAuto(chat,message){
   let metrics={apiCalls:0,apiDurationMs:0,inputTokens:0,outputTokens:0,models:{}},calcDurationMs=0;
   state.activeAutoMetrics=metrics;
   state.agentRateLimiter=state.prefs.agentContinuousMode===true?globalThis.NimRequestRateLimiter.create(state.prefs.agentRequestsPerMinute):null;
-  message.model='Kotoha';message.content='';message.orchestrationLogs=[];message.reasoningSummary='';message.internalReasoning='';
+  message.model='Kotoha-Nexus';message.content='';message.orchestrationLogs=[];message.reasoningSummary='';message.internalReasoning='';
   el.send.textContent='■';el.send.title='生成を停止';
   try{
     const userMessage=[...chat.messages].reverse().find(item=>item&&item.role==='user');
