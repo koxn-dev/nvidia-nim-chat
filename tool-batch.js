@@ -37,7 +37,7 @@
         serialTails.set(serialKey,promise.then(()=>undefined,()=>undefined));
       }else promise=run();
       if(key){
-        promise=promise.then(result=>{cache.set(key,result);return result;});
+        promise=promise.then(result=>{if(result&&result.ok===false)return result;cache.set(key,result);return result;});
         inFlight.set(key,promise);
       }
       return promise.then(result=>({item,index,result,reused:false}));
