@@ -235,7 +235,6 @@
     function blankHtml(){return ['<!doctype html>','<html lang="ja">','<head>','  <meta charset="utf-8">','  <meta name="viewport" content="width=device-width, initial-scale=1">','  <title>新しいCanvas</title>','  <style>body{font-family:system-ui,sans-serif;padding:2rem;line-height:1.6}</style>','</head>','<body>','  <h1>Hello, Canvas!</h1>','  <p>ここから編集を始めましょう。</p>','</body>','</html>'].join('\n');}
     async function newCanvas(){
       if(canvasState.open){
-        if(canvasState.dirty&&!confirm('現在のCanvasを閉じて新規作成しますか？'))return;
         loadCanvas({type:'html',title:'新しいCanvas.html',content:blankHtml()},'canvas-new-'+Date.now());return;
       }
       let draft=null;try{draft=JSON.parse(localStorage.getItem('nim-studio.v3.canvasDraft')||'null');}catch(_){}
