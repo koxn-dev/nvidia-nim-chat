@@ -473,3 +473,26 @@ test('only transient provider and network errors are retryable',()=>{
  assert.equal(auto.isRetryableToolFailure('HTTP 403 forbidden'),false);
  assert.equal(auto.isRetryableToolFailure('ツール引数が正しいJSONではありません'),false);
 });
+
+
+test("greetings, thanks, reactions and explicit small talk are classified as conversation",()=>{
+  for(const prompt of ["こんにちは","こんにちは！","やっほー","おはようございます","ありがとう！","ちょっと雑談しよう","暇だなー","元気？","最近どう？","ちょっと聞いて","了解","はい","いいえ","OK"]){
+    const result=auto.classifyTask(prompt,[]);
+    assert.equal(result.kind,"conversation",prompt);
+    assert.equal(result.execution,"nim-direct",prompt);
+    assert.equal(result.requiresToolLoop,false,prompt);
+    assert.deepEqual([...result.allowedTools],[],prompt);
+  }
+});
+
+test("greeting followed by an explicit task is not mistaken for small talk",()=>{
+  const result=auto.classifyTask("こんにちは。最新のNVIDIAの発表を調べて",[]);
+  assert.equal(result.kind,"web-search");
+  assert.equal(result.requiresToolLoop,true);
+});
+
+test("router guidance treats casual chat as normal conversation",()=>{
+  const prompt=auto.routerSystemPrompt();
+  assert.match(prompt,/挨拶・お礼・雑談・相づち/);
+  assert.match(prompt,/根拠データ、計算結果、ツール実行/);
+});

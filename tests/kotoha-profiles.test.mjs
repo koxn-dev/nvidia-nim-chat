@@ -10,11 +10,15 @@ const profiles = context.module.exports;
 
 test("four Kotoha specialist profiles retain stable IDs and labels", () => {
   assert.deepEqual([...profiles.list()].map((item) => item.label), [
-    "Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"
+    "Kotoha-Orbit"
   ]);
   assert.equal(profiles.get("nemotron-auto").key, "orbit");
   assert.equal(profiles.isProfileId("kotoha-atlas"), true);
   assert.equal(profiles.isProfileId("nvidia/example-model"), false);
+  assert.equal(profiles.resolveSpecialist({kind:"math"}).key,"axiom");
+  assert.equal(profiles.resolveSpecialist({kind:"research"}).key,"atlas");
+  assert.equal(profiles.resolveSpecialist({kind:"artifact"}).key,"forge");
+  assert.equal(profiles.resolveSpecialist({kind:"conversation"}).key,"orbit");
 });
 
 test("Axiom prioritizes Math Worker and rigorous reasoning for mathematical proofs", () => {

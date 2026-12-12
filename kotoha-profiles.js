@@ -11,7 +11,19 @@
   const UNIQUE=items=>[...new Set(items.filter(value=>typeof value==='string'&&value))];
   function get(id){return BY_ID.get(String(id||''))||null;}
   function isProfileId(id){return BY_ID.has(String(id||''));}
-  function list(){return DEFINITIONS.slice();}
+  function list(){return [DEFINITIONS[0]];}
+  function resolveSpecialist(taskProfile,prompt){
+    const kind=String(taskProfile&&taskProfile.kind||'general');
+    if(kind==='math')return DEFINITIONS.find(item=>item.key==='axiom');
+    if(['web','web-search','paper-search','wiki-search','research','document'].includes(kind))return DEFINITIONS.find(item=>item.key==='atlas');
+    const text=String(prompt||'');
+    if(['python','javascript','artifact'].includes(kind)
+      ||(/(?:コード|プログラム|プログラミング|実装|開発|デバッグ|Python|JavaScript|TypeScript|HTML|CSS|React|Node\.js|API)/i.test(text)
+        &&/(?:作って|作成|書いて|実装|開発|修正|生成|テスト|動作確認|レビュー)/i.test(text))){
+      return DEFINITIONS.find(item=>item.key==='forge');
+    }
+    return DEFINITIONS[0];
+  }
   function bestModel(available,hard){
     const keys=Array.isArray(available)?available:[];
     if(hard&&keys.includes('ultra'))return 'ultra';
@@ -124,7 +136,7 @@
     };
     return prompts[selected.key]||'';
   }
-  const api=Object.freeze({AUTO_ID,DEFINITIONS,get,isProfileId,list,specializeTaskProfile,systemPrompt,toolPrompt});
+  const api=Object.freeze({AUTO_ID,DEFINITIONS,get,isProfileId,list,resolveSpecialist,specializeTaskProfile,systemPrompt,toolPrompt});
   root.KotohaProfiles=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

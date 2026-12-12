@@ -227,6 +227,7 @@
   '必ずJSONオブジェクト1個だけを出力。Markdown・コードフェンス・JSON以外の文章は禁止。',
   '出力キーはthought / next_action / effort / instruction / is_finalの5個。',
   'thoughtはUI向けの短い作業状況だけ。内部推論や思考の逐語的な説明を出さない。',
+  '挨拶・お礼・雑談・相づち・ちょっとした会話は普通の会話として返す。根拠データ、計算結果、ツール実行、見出し付きレポートを求めず、検索やツールも呼ばない。',
   '通常会話・一般説明・文章生成だけならツールを呼ばず、短い依頼はlightning、中程度はvl、厳密な証明や複雑な設計だけultraを使う。',
   'ルーティングの目安: 軽い一問一答はlightning、中程度の推論はvl、複雑な推論・厳密な証明はultra。ただし数学の処理ではLightning (30B) は単純な数値計算に限定し、文字式・方程式・関数・文章題は最低でもSuper VL (120B)、証明・漸化式・微分方程式・複数条件の難問はUltraを優先。',
   'tool:calcを利用する場合はJSONオブジェクト文字列をinstructionに指定し、exprには数式だけを入れる。',
@@ -391,6 +392,14 @@ function stableValue(value){
  const serialized=JSON.stringify(value);
  return serialized===undefined?'null':serialized;
 }
+function isCasualConversation(input){
+ const text=String(input||'').trim();
+ if(!text||text.length>180)return false;
+ const greetings=/^(?:やあ|やっほー?|こんにちは|こんばんは|おはよう(?:ございます)?|どうも)(?:[、, ]*(?:元気(?:ですか)?|調子どう|今日はどう|最近どう)[？?！!]*)?[。！!？?、, ]*$/i;
+ const smallTalk=/^(?:ちょっと\s*)?(?:雑談|世間話|おしゃべり)(?:しよう|したい|しよ|しませんか)?[。！!？? ]*$/i;
+ const reactions=/^(?:了解|はい|いいえ|OK|ok|どういたしまして|暇だな(?:あ|ー|ぁ)?|暇です|元気(?:ですか)?[？?]?|最近どう[？?]?|何してる(?:の)?[？?]?|どうしてた[？?]?|お疲れ(?:さま)?|おつかれ(?:さま)?|ありがとう(?:ございます)?|助かった|なるほど|そうなんだ|聞いて|ちょっと聞いて|話聞いて|笑|ｗ+)[。！!？? ]*$/i;
+ return greetings.test(text)||smallTalk.test(text)||reactions.test(text);
+}
 function toolCallSignature(toolId,args){
  return String(toolId||'')+'|'+stableValue(args);
 }
@@ -399,7 +408,8 @@ function classifyTask(prompt,mediaKinds,options={}){
  const text=contextual.text,kinds=new Set(Array.isArray(mediaKinds)?mediaKinds:[]);
  const hasDocuments=Number(options&&options.documentCount)>0;
  const complexity=assessComplexity(text);
- const simple=/^(こんにちは|こんばんは|おはよう(?:ございます)?|ありがとう(?:ございます)?|了解|はい|いいえ|OK|ok|ありがとう！?)[。！! ]*$/i.test(text)
+ const casualConversation=isCasualConversation(currentText);
+ const simple=casualConversation
   ||/^(?:この文を英語にして|英語に訳して|誤字だけ直して|一言で返して|短く言い換えて|短く挨拶して)[。！! ]*$/i.test(text)
   ||(text.length<=36&&/(とは何|って何|何度|どこですか|いつですか|誰ですか|首都|人口|面積|単位|定義)/i.test(text)&&!/(なぜ|理由|仕組み|説明|比較|証明)/i.test(text));
  const localMath=fallbackCalcTasks(text);
@@ -542,7 +552,7 @@ function modelRoutingSystemPrompt(){
   '必ずJSONオブジェクト1個だけを出力し、Markdown・コードフェンス・説明文を付けません。',
   '出力形式: {"model":"lightning|vl|ultra","reason":"短い判断理由"}。',
   '候補モデル: lightning = Nemotron 3.5 Lightning 30B、vl = Nemotron 3.5 Super VL 120B、ultra = Nemotron 3 Ultra 550B。',
-  'Lightningは挨拶・短い一問一答・単純な数値処理後の短い回答など、軽い処理に限定。',
+  'Lightningは挨拶・短い一問一答・雑談・単純な数値処理後の短い回答など、軽い処理に限定。',
   'Super VL 120Bは通常の説明、数学的な解釈、プログラミング、文書理解、検索結果の統合、ツール実行を伴う一般的な作業の標準候補。',
   'Ultraは厳密な証明、高度な設計、非常に複雑な多段階推論、複数分野を統合する難しい分析に限定。数学では、競技数学・数学オリンピック・最難関入試・整数/数論・不等式の厳密証明・複数条件の難問・複数段階の図形証明もUltra候補として扱う。',
   'task_profile.complexity_levelがhard、または数学難易度スコアが5以上なら、利用可能モデルにUltraがある限り必ずultraを選択。ユーザーが「難問」と書いていなくても、問題文の条件・場合分け・証明負荷から判断する。',
