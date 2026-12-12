@@ -157,7 +157,12 @@
     const editorView=document.getElementById('canvasEditorView'),previewView=document.getElementById('canvasPreviewView');
     const titleNode=document.getElementById('canvasPanelTitle'),closeButton=document.getElementById('canvasClose');
     const saveButton=document.getElementById('canvasSave'),previewTab=document.getElementById('canvasPreviewTab');
-    const codeTab=document.getElementById('canvasCodeTab');
+    const codeTab=document.getElementById('canvasCodeTab'),expandButton=document.getElementById('canvasExpand'),copyButton=document.getElementById('canvasCopy');
+    const footnote=document.querySelector('.canvas-panel-footnote');
+    function setExpanded(expanded){
+      const shell=document.getElementById('appShell');if(shell)shell.classList.toggle('canvas-expanded',!!expanded);
+      if(expandButton){expandButton.setAttribute('aria-pressed',String(!!expanded));expandButton.title=expanded?'通常表示に戻す':'Canvasを画面いっぱいに拡大';expandButton.setAttribute('aria-label',expandButton.title);}
+    }
     function setTab(tab){
       const showPreview=tab==='preview';previewTab.setAttribute('aria-selected',showPreview?'true':'false');
       codeTab.setAttribute('aria-selected',showPreview?'false':'true');previewView.hidden=!showPreview;editorView.hidden=showPreview;
@@ -195,11 +200,32 @@
       canvasState.key=key;canvasState.type=data.type;canvasState.title=data.title;canvasState.source=data.content;canvasState.dirty=false;
       titleNode.textContent=data.title;editor.value=data.content;setTab('preview');showPanel();
     }
-    editor.addEventListener('input',()=>{canvasState.source=editor.value;canvasState.dirty=true;});
+    editor.addEventListener('input',()=>{canvasState.source=editor.value;canvasState.dirty=true;if(footnote)footnote.textContent='未保存の変更があります · Ctrl/Cmd+Enterでプレビュー';});
+    editor.addEventListener('keydown',event=>{
+      if(event.key==='Tab'){
+        event.preventDefault();const start=editor.selectionStart,end=editor.selectionEnd;
+        editor.setRangeText('  ',start,end,'end');editor.dispatchEvent(new Event('input',{bubbles:true}));
+      }else if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();setTab('preview');}
+    });
     previewTab.addEventListener('click',()=>setTab('preview'));codeTab.addEventListener('click',()=>setTab('code'));
+    if(expandButton)expandButton.addEventListener('click',()=>setExpanded(!document.getElementById('appShell').classList.contains('canvas-expanded')));
+    if(copyButton)copyButton.addEventListener('click',async()=>{
+      try{
+        if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(canvasState.source);
+        else{editor.focus();editor.select();if(!document.execCommand('copy'))throw new Error('コピーできません');}
+        copyButton.title='コードをコピーしました';copyButton.setAttribute('aria-label','コードをコピーしました');
+      }catch(_){copyButton.title='コピーできませんでした';copyButton.setAttribute('aria-label','コピーできませんでした');}
+    });
     closeButton.addEventListener('click',()=>{
       canvasState.open=false;const shell=document.getElementById('appShell');
-      if(shell)shell.classList.remove('canvas-open');panel.setAttribute('inert','');panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');
+      if(shell){shell.classList.remove('canvas-open');shell.classList.remove('canvas-expanded');}setExpanded(false);
+      panel.setAttribute('inert','');panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&canvasState.open&&!document.getElementById('artifactViewer')?.open){
+        if(document.getElementById('appShell')?.classList.contains('canvas-expanded'))setExpanded(false);
+        else closeButton.click();
+      }
     });
     saveButton.addEventListener('click',save);
     panel._loadCanvas=loadCanvas;panel._showCanvas=showPanel;panel._renderPreview=renderPreview;panel._setCanvasTab=setTab;
@@ -255,6 +281,6 @@
     body.replaceChildren(fragment);
   }
   root.NimRichContent=Object.freeze({
-    parseBlocks,buildSrcdoc,renderInto,frameSandbox:FRAME_SANDBOX,version:'1.0.0'
+    parseBlocks,buildSrcdoc,renderInto,openCanvas,frameSandbox:FRAME_SANDBOX,version:'1.1.0'
   });
 })(globalThis);
