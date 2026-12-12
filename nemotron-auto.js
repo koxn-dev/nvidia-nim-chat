@@ -316,7 +316,7 @@ function resolveClassificationText(prompt,options={}){
 }
 function assessComplexity(text){
  const value=String(text||'');
- const strong=/(数学的帰納法|一般項.{0,24}証明|一般解.{0,24}証明|厳密な.{0,20}証明|抽象的な.{0,20}証明|複雑な証明|形式的証明|計算量.{0,20}証明|正しさ.{0,16}証明|安全性.{0,16}証明|未解決問題|難問|高度な推論|微分方程式|積分方程式)/i.test(value);
+ const strong=/(数学的帰納法|一般項.{0,24}証明|一般解.{0,24}証明|厳密な.{0,20}証明|抽象的な.{0,20}証明|複雑な証明|形式的証明|計算量.{0,20}証明|正しさ.{0,16}証明|安全性.{0,16}証明|未解決問題|難問|複数条件.{0,40}(?:比較|分析|検証|設計)|高度な推論|微分方程式|積分方程式)/i.test(value);
  const groups=[
   {name:'multi_step',pattern:/多段階|段階的に検証|複数段階|一連の処理|end[- ]to[- ]end/i,weight:1},
   {name:'constraints',pattern:/複数条件|制約条件|制約を満た|条件をすべて|複数の要件|要件定義/i,weight:2},
