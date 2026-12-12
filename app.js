@@ -1363,11 +1363,12 @@ async function executeAutoToolCall(normalizedCall,documentSources,signal){
   return JSON.stringify({success:true,updated:true,title:snapshot.title,type:snapshot.type,characters:snapshot.content.length,previewOpened:snapshot.open}).slice(0,4000);
  }
  if(normalizedCall.toolId==='tool:run_canvas_python'){
-  const args=normalizedCall.value||{},snapshot=NimRichContent.getCanvasSnapshot(),code=typeof args.code==='string'&&args.code.trim()?args.code:snapshot.content;
+  const args=normalizedCall.value||{},snapshot=NimRichContent.getCanvasSnapshot(),hasExplicitCode=typeof args.code==='string'&&args.code.trim(),code=hasExplicitCode?args.code:snapshot.content;
+  if(!hasExplicitCode&&snapshot.type!=='code')throw new Error('現在のCanvasはPythonコードとして扱えません。Pythonファイルを開くか、code引数を指定してください');
   if(!code||!code.trim())throw new Error('実行するPythonコードがCanvasにありません');
   const result=await NimPythonRunner.execute({code,packages:Array.isArray(args.packages)?args.packages:[],timeout_ms:args.timeout_ms},signal),artifacts=[];
   for(const file of result.files){const format=(file.name.split('.').pop()||'file').toLowerCase();artifacts.push(await saveGeneratedArtifact(file.name,file.blob,file.blob.type,format,'CanvasからPythonで生成'));}
-  return JSON.stringify({success:true,source:args.code?'argument':'canvas',stdout:result.stdout,stderr:result.stderr,result:result.result,loadedPackages:result.packages,artifacts}).slice(0,14000);
+  return JSON.stringify({success:true,source:hasExplicitCode?'argument':'canvas',stdout:result.stdout,stderr:result.stderr,result:result.result,loadedPackages:result.packages,__nimStudioArtifacts:artifacts}).slice(0,14000);
  }
  if(['tool:search_web','tool:search_papers','tool:search_wikipedia'].includes(normalizedCall.toolId))return executeAutoSearchTool(normalizedCall,signal);
  if(normalizedCall.toolId==='tool:fetch_url')return executeAutoFetchUrlTool(normalizedCall,signal);
