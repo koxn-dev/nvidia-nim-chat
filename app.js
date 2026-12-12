@@ -1356,7 +1356,7 @@ async function executeAutoFetchUrlTool(call,signal){
  return JSON.stringify(payload,null,2).slice(0,26000);
 }
 async function executeAutoToolCall(normalizedCall,documentSources,signal){
- if(normalizedCall.toolId==='tool:read_canvas')return JSON.stringify(NimRichContent.getCanvasSnapshot()).slice(0,18000);
+ if(normalizedCall.toolId==='tool:read_canvas'){const snapshot=NimRichContent.getCanvasSnapshot();return JSON.stringify({...snapshot,characters:snapshot.content.length,content:snapshot.content.slice(0,24000),truncated:snapshot.content.length>24000});}
  if(normalizedCall.toolId==='tool:update_canvas'){
   const value=normalizedCall.value||{};if(typeof value.content!=='string')throw new Error('Canvasへ反映するcontentが必要です');
   const snapshot=NimRichContent.updateCanvas({type:['html','markdown','code'].includes(value.type)?value.type:'code',title:String(value.title||'AI編集Canvas').slice(0,140),content:value.content});
