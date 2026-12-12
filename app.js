@@ -1292,6 +1292,37 @@ async function runNemotronAuto(chat,message){
       }
     }
     profile=NimNemotronAuto.normalizeTaskProfile(NimNemotronAuto.classifyTask(classificationPrompt,[],{documentCount:documentSources.length,previousUserPrompt}),state.models);
+    if(state.models.some(item=>item.id===NEMOTRON_IDS.vl)){
+      log('Super VL 120B','off','初期モデル振り分けを思考なしで実行します。依頼内容とタスク分類を比較し、最終担当モデルを1つ選びます。');
+      try{
+        const routingInput={
+          user_request:classificationPrompt.slice(0,14000),
+          task_profile:{
+            kind:profile.kind,
+            execution:profile.execution,
+            complexity_level:profile.level,
+            complexity_score:profile.complexityScore,
+            rule_based_model_suggestion:profile.model,
+            suggested_effort:profile.effort,
+            available_tools:profile.allowedTools,
+            task_summary:profile.reason
+          },
+          recent_context:autoHistoryText(context,5000)
+        };
+        const routing=await invokeAuto('vl',[
+          {role:'system',content:NimNemotronAuto.modelRoutingSystemPrompt()},
+          {role:'user',content:'次の依頼に最適な最終担当モデルを選択してください。JSONだけで回答してください。\n'+JSON.stringify(routingInput)}
+        ],'off',{stream:false,maxTokens:500,temperature:0});
+        const routeDecision=NimNemotronAuto.parseModelRouting(routing.text);
+        profile=NimNemotronAuto.applyModelRouting(profile,routeDecision,state.models);
+        log('Super VL 120B','off','初期振り分け完了: '+autoModelLabel(profile.model)+'。'+routeDecision.reason);
+      }catch(error){
+        if(error.name==='AbortError')throw error;
+        log('Super VL 120B','off','初期振り分けに失敗したため、ルールベースの安全な候補を使用します: '+error.message);
+      }
+    }else{
+      log('Super VL 120B','off','120Bモデルが利用できないため、ルールベースのモデル振り分けを使用します。');
+    }
     log('Task Optimizer',profile.effort,'分類: '+profile.kind+' / 複雑度: '+profile.complexityScore+'/10 / 実行経路: '+profile.execution+' / 回答モデル: '+autoModelLabel(profile.model)+'。'+profile.reason+(profile.contextualPromptUsed?'（直前の依頼文脈を引き継ぎ）':''));
     let plan={route:profile.model==='ultra'?'ultra':'super_vl',reasoning_effort:profile.effort==='high'?'high':(profile.effort==='medium'?'medium':'low'),calc_tasks:[],reason:profile.reason};
     const calcIntent=profile.kind==='math'||(['document','artifact'].includes(profile.kind)&&NimNemotronAuto.fallbackCalcTasks(classificationPrompt).length>0);
@@ -1307,7 +1338,7 @@ async function runNemotronAuto(chat,message){
           const planner=await invokeAuto(plannerKey,[
             {role:'system',content:NimNemotronAuto.plannerSystemPrompt()},
             {role:'user',content:'ユーザーの依頼と解析済みメディア内容:\n'+classificationPrompt.slice(0,12000)+'\n\n添付メディア種別: '+(mediaKinds.join(', ')||'なし')+'\n\n会話の要点:\n'+autoHistoryText(context,9000)+'\n\n初期分類: '+profile.level+' / '+profile.model+' / '+profile.effort+'\n計算タスクを厳格なJSONで抽出してください。'}
-          ],'low',{stream:false,maxTokens:3000,temperature:0.1});
+          ],'off',{stream:false,maxTokens:3000,temperature:0});
           plan=NimNemotronAuto.parsePlan(planner.text,profile);
           if(!plan.calc_tasks.length)log(autoModelLabel(plannerKey),'low','実行可能な計算式を確定できませんでした。ツールエージェントへ引き継ぎます。');
           else log(autoModelLabel(plannerKey),'low','式の構造化が完了。計算はローカルMath Workerで実行します。');
@@ -1377,10 +1408,9 @@ async function runNemotronAuto(chat,message){
     if(shouldRunTools&&allowedToolNames.length&&state.models.some(item=>item.id===NEMOTRON_IDS[finalRoute])){
       log('AI Tool Router',responseProfile.effort,'必要なツールだけを公開して処理します（最大 '+profile.toolBudget.calls+' 呼び出し）。不要な追加ループは省略します。');
       try{
-        const preferredToolModel=profile.toolModel||'lightning';
-        const toolModel=state.models.some(item=>item.id===NEMOTRON_IDS[preferredToolModel])?preferredToolModel:
-          (state.models.some(item=>item.id===NEMOTRON_IDS.lightning)?'lightning':(state.models.some(item=>item.id===NEMOTRON_IDS.vl)?'vl':'ultra'));
-        const toolEffort=toolModel==='lightning'?'low':(toolModel==='ultra'?'medium':'low');
+        const toolModel=state.models.some(item=>item.id===NEMOTRON_IDS.vl)?'vl':
+          (state.models.some(item=>item.id===NEMOTRON_IDS.ultra)?'ultra':'lightning');
+        const toolEffort=toolModel==='vl'?'off':(toolModel==='lightning'?'off':'medium');
         const toolRun=await runAutoToolLoop(invokeAuto,toolModel,toolEffort,prompt,context,log,documentSources,(created)=>{
           message.artifacts=(message.artifacts||[]).concat(created);persist();updateMessage(message);
         },directPythonExecuted,allowedToolNames,localMathAttempted,profile);

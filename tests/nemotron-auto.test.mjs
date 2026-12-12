@@ -89,7 +89,7 @@ test("math formula planning prefers capable models and only falls back to Lightn
  const ordinary=auto.classifyTask("二次方程式 x^2 - 5x + 6 = 0 を解いて",[]);
  const hard=auto.classifyTask("微分方程式の一般解を求めて証明して",[]);
  assert.equal(auto.choosePlannerModel(ordinary,all),"vl");
- assert.equal(auto.choosePlannerModel(hard,all),"ultra");
+ assert.equal(auto.choosePlannerModel(hard,all),"vl");
  assert.equal(auto.choosePlannerModel(hard,all.filter(item=>item.id!==auto.IDS.ultra)),"vl");
  assert.equal(auto.choosePlannerModel(hard,[{id:auto.IDS.lightning}]),"lightning");
 });
@@ -408,4 +408,26 @@ test("planner accepts validated custom function and operator definitions",()=>{
  const plan=auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"medium",calc_tasks:[{op:"evaluate",expr:"I(2) ⋄ 3",definitions}]}),auto.classifyTask("独自記号の問題を解いて",[]));
  assert.equal(plan.calc_tasks[0].definitions.length,2);
  assert.match(auto.plannerSystemPrompt(),/definitions/);
+});
+
+test("initial model router uses a compact schema and accepts only supported response models",()=>{
+ const prompt=auto.modelRoutingSystemPrompt();
+ assert.match(prompt,/初期モデルルーター/);
+ assert.match(prompt,/内部推論や思考過程は出力せず/);
+ assert.match(prompt,/"model":"lightning\|vl\|ultra"/);
+ assert.deepEqual(auto.parseModelRouting('{"model":"vl","reason":"通常の複合タスク"}'),{model:"vl",reason:"通常の複合タスク"});
+ assert.equal(auto.parseModelRouting('prefix {"model":"super_vl","reason":"画像を含む通常作業"} tail').model,"vl");
+ assert.throws(()=>auto.parseModelRouting('{"model":"omni","reason":"bad"}'));
+ assert.throws(()=>auto.parseModelRouting('{"model":"vl","reason":"ok","tool":"run_python"}'));
+});
+test("initial model routing respects availability and the hard-task safety floor",()=>{
+ const all=auto.ORDER.map(key=>({id:auto.IDS[key]}));
+ const base=auto.classifyTask("こんにちは",[]);
+ assert.equal(auto.applyModelRouting(base,{model:"vl",reason:"通常処理"},all).model,"vl");
+ assert.equal(auto.applyModelRouting(base,{model:"lightning",reason:"短い挨拶"},all).model,"lightning");
+ const hard=auto.classifyTask("数学的帰納法で一般項を厳密に証明して",[]);
+ assert.equal(auto.applyModelRouting(hard,{model:"lightning",reason:"誤判定"},all).model,"ultra");
+ const vlOnly=[{id:auto.IDS.vl}];
+ assert.equal(auto.applyModelRouting(hard,{model:"ultra",reason:"難問"},vlOnly).model,"vl");
+ assert.equal(auto.applyModelRouting(base,{model:"ultra",reason:"未接続"},vlOnly).model,"vl");
 });
