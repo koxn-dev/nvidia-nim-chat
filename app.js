@@ -742,9 +742,12 @@ async function requestCompletion(body,signal) {
     const response=await fetch(endpoint('chat/completions'),{method:'POST',headers,body:JSON.stringify(body),signal});
     if(response.ok){state.ui.apiKeyCursor=(keyIndex+1)%keys.length;return response;}
     const raw=await response.text();
-    if(response.status===429&&response.headers.get('X-NIM-Rate-Limit')==='worker'){
-      const failure=new Error('Cloudflare Worker側の共有レート制限に達しました。APIキーを切り替えても回避できないため、少し待ってから再試行してください。');
-      failure.status=429;throw failure;
+    const workerRateLimitScope=response.headers.get('X-NIM-Rate-Limit');
+    if(response.status===429&&workerRateLimitScope){
+      const message=workerRateLimitScope==='api-key'
+        ?'このNVIDIA API Keyのリクエスト上限に達しました。別キーへの切り替えでは回避せず、約1分後に再試行してください。'
+        :'Cloudflare Worker側の接続元IP共有レート制限に達しました。APIキーを切り替えても回避できないため、約1分後に再試行してください。';
+      const failure=new Error(message);failure.status=429;throw failure;
     }
     if(response.status===429&&keys.length>1&&keyAttempts<keys.length-1){
       keyIndex=(keyIndex+1)%keys.length;keyAttempts++;state.ui.apiKeyCursor=keyIndex;
@@ -1764,9 +1767,22 @@ function wire() {
   $('#welcomeIntelligence').addEventListener('change',()=>{state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;persist();welcomeGenerationKey='';if(state.active===null)refreshWelcomeIntelligence();});
   $('#weatherLocation').addEventListener('change',()=>{state.ui.weatherLocation=String($('#weatherLocation').value||'飛騨市').trim().slice(0,80)||'飛騨市';persist();welcomeGenerationKey='';if(state.active===null)refreshWelcomeIntelligence();});
   $('#clearKey').addEventListener('click',()=>{
-    state.config.key='';persist();$('#key').value='';el.model.disabled=true;
-    el.model.replaceChildren(new Option('APIキーを設定してください',''));state.modelChecks={};state.modelProfiles={};persist();el.connection.textContent='未接続';
-    el.connection.classList.remove('ok');enableComposer(false);setStatus('APIキーを削除しました',true);
+    state.config.key='';
+    state.config.keys=[];
+    state.ui.apiKeyCursor=0;
+    localStorage.removeItem(OLD+'.config');
+    $('#key').value='';
+    $('#keyPool').value='';
+    el.model.disabled=true;
+    el.model.replaceChildren(new Option('APIキーを設定してください',''));
+    state.models=[];
+    state.modelChecks={};
+    state.modelProfiles={};
+    persist();
+    el.connection.textContent='未接続';
+    el.connection.classList.remove('ok');
+    enableComposer(false);
+    setStatus('登録済みのAPIキー（メイン・追加）をすべて削除しました',true);
   });
   $('#settings').addEventListener('submit',async(event)=>{
     event.preventDefault();
