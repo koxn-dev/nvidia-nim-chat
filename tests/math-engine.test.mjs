@@ -160,7 +160,7 @@ test("normalizes common Unicode math symbols, Greek letters and superscripts",()
 });
 test("translates common extended LaTeX operators and roots",()=>{
  const slash=String.fromCharCode(92);
- assert.equal(evaluateExpression(slash+"frac{1}{2} + "+slash+"sqrt[3]{8}"),"1.5");
+ assert.equal(evaluateExpression(slash+"frac{1}{2} + "+slash+"sqrt[3]{8}"),"2.5");
  assert.equal(evaluateExpression("2 "+slash+"times 3 "+slash+"leq 6"),"true");
  assert.equal(evaluateExpression(slash+"alpha^2+1",{variables:{alpha:2}}),"5");
 });
