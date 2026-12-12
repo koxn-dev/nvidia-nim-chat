@@ -2049,7 +2049,6 @@ function wire() {
     }
   });
   $('#settingsTop').addEventListener('click',openSettings);
-  $('#welcomeSettings').addEventListener('click',openSettings);
   $('#modelTestSelect').addEventListener('change',renderModelTestOptions);
   $('#modelTestButton').addEventListener('click',verifySelectedModel);
   $('#closeSettings').addEventListener('click',()=>el.modal.classList.add('hidden'));

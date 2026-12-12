@@ -104,3 +104,16 @@ test("Intelligent UI and Canvas hooks are available in the chat surface", () => 
   assert.ok(css.includes('.app-shell.canvas-open'));
   assert.match(css, /#18181b/);
 });
+
+
+test("all static DOM event targets referenced by wire() exist in index.html", () => {
+  const wireStart = app.indexOf("function wire()");
+  const wireEnd = app.indexOf("\n}\nlet migratedProfiles", wireStart);
+  assert.ok(wireStart >= 0 && wireEnd > wireStart, "wire() boundaries exist");
+  const wire = app.slice(wireStart, wireEnd);
+  const ids = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]));
+  const selectors = [...wire.matchAll(/\\$\\(['"]#([^'"]+)['"]\\)/g)].map((match) => match[1]);
+  const missing = [...new Set(selectors.filter((id) => !ids.has(id)))];
+  assert.deepEqual(missing, [], "wire() must not bind listeners to removed DOM elements");
+  assert.doesNotMatch(wire, /#welcomeSettings['"]/);
+});
