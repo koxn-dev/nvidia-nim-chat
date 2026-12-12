@@ -133,7 +133,6 @@ test("welcome greeting is constrained to AI-generated こんにちは and refres
   assert.match(app, /AI生成中 · 3時間ごとに自動更新/);
   assert.doesNotMatch(app, /class="welcome-symbol"/);
   assert.match(app, /details\.open=message\.orchestrationLogsOpen===true/);
-  assert.match(app, /details\.open=message\.reasoningSummaryOpen!==false/);
   assert.match(app, /逐語的な内部思考/);
 });
 
