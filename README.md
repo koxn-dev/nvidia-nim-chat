@@ -30,9 +30,11 @@
 - 論文検索の一時障害を1回再試行し、片方のDBが停止しても部分結果を返す。
 - 検索・原文取得の呼び出し回数を制限し、恒久エラーの同一再試行を停止。
 
-# NIM Studio
+# Kotoha
 
-**Current app version: `v2.8.24`**.
+**Current app version: `v2.8.28`**.
+
+Kotoha is the user-facing name of the assistant and its automatic model-routing mode. It is powered by NVIDIA NIM models available to the configured account; it is not a separate model checkpoint.
 
 ## Python / Math Workerの起動修正（v2.8.24）
 - Pyodide 314.0.8の仕様に合わせ、Python WorkerをES Module Workerへ変更。公式の`pyodide.mjs`から`loadPyodide`を読み込み、旧式`importScripts()`を廃止しました。
