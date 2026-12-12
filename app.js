@@ -510,6 +510,7 @@ async function openArtifactViewer(item){
  if(!dialog.open)dialog.showModal();
  try{
   const blob=await NimFileLab.get(item.blobId);if(!blob)throw new Error('保存されたファイルが見つかりません');
+  if(artifactViewerCurrent!==item||!dialog.open)return;
   const format=String(item.format||'').toLowerCase();
   if(['png','jpg','jpeg','gif','webp','avif','bmp','svg'].includes(format)){
    artifactViewerUrl=URL.createObjectURL(blob);
@@ -521,8 +522,8 @@ async function openArtifactViewer(item){
    const source=await blob.text();frame.srcdoc=globalThis.NimRichContent.buildSrcdoc(source,'artifact-'+Date.now());
    stage.append(frame);note.textContent='安全な隔離環境でHTMLをプレビューしています。';
   }else if(TEXT_ARTIFACT_FORMATS.has(format)){
-   const source=await blob.text(),pre=document.createElement('pre');pre.className='artifact-viewer-text';
-   pre.textContent=source.slice(0,300000);stage.append(pre);
+   const source=await blob.slice(0,300001).text();if(artifactViewerCurrent!==item||!dialog.open)return;
+   const pre=document.createElement('pre');pre.className='artifact-viewer-text';pre.textContent=source.slice(0,300000);stage.append(pre);
    note.textContent=source.length>300000?'先頭300,000文字を表示しています。完全なファイルは保存してください。':'テキストプレビュー';
   }else{
    const message=document.createElement('p');message.className='artifact-viewer-empty';message.textContent='この形式はプレビューに対応していません。保存して対応アプリで開いてください。';stage.append(message);
