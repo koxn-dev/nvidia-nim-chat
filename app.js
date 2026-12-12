@@ -246,12 +246,12 @@ function renderModelOptions(preferredSelection) {
   el.model.replaceChildren();
   if(autoReady){
     const autoGroup=document.createElement('optgroup');
-    autoGroup.label='Nemotron Multi-Agent';
+    autoGroup.label='Kotoha';
     const autoOption=document.createElement('option');
     autoOption.value=NEMOTRON_AUTO_ID;
     autoOption.className='auto-model-option';
-    autoOption.textContent='Nemotron Auto · 5モデル連携';
-    autoOption.title='Lightning司令塔がタスクを判断し、Bolt / Omni / Super VL / Ultraとローカルツールを連携します。';
+    autoOption.textContent='Kotoha';
+    autoOption.title='依頼内容に合わせて利用モデルとツールを自動選択します。';
     autoGroup.append(autoOption);el.model.append(autoGroup);
   }
   if(selectable.length){
@@ -277,7 +277,7 @@ function selectedModel() {
 }
 function updateModelTooltip() {
   if(el.model.value===NEMOTRON_AUTO_ID){
-    el.model.title='Nemotron Auto: Lightning / Bolt / Omni / Super VL / Ultraを連携';
+    el.model.title='Kotoha：依頼内容に合わせてモデルとツールを自動選択';
     return;
   }
   const model=selectedModel(),info=model&&globalThis.NimModelCatalog?.get(model.id);
@@ -286,7 +286,7 @@ function updateModelTooltip() {
 function updateCaps() {
   updateModelTooltip();
   if(el.model.value===NEMOTRON_AUTO_ID){
-    el.compat.textContent='Nemotron Autoが各モデルの公式API仕様に合わせて思考量を動的に設定します。';
+    el.compat.textContent='Kotohaが依頼内容に合わせて利用モデル・思考量・ツールを自動選択します。';
     return;
   }
   const model=selectedModel(),caps=capsFor(model),details=model?NimModelAdapter.describe(modelProfile(model.id)):[];
@@ -513,7 +513,7 @@ function buildMessage(message,chat) {
   const row=document.createElement('article');row.className='message '+message.role+(message.role==='assistant'&&!message.done?' is-streaming':'')+(message._node?' is-updating':'');
   const head=document.createElement('div');head.className='message-head';
   const role=document.createElement('span');role.className='role-label';
-  role.textContent=message.role==='user'?'あなた':(message.role==='tool'?'ツール結果':'AIアシスタント');head.append(role);
+  role.textContent=message.role==='user'?'あなた':(message.role==='tool'?'ツール結果':'Kotoha');head.append(role);
   if(message.model){const name=document.createElement('span');name.className='model-label';name.textContent=message.model;head.append(name);}
   else if(message.name){const name=document.createElement('span');name.className='model-label';name.textContent=message.name;head.append(name);}
   row.append(head);
@@ -576,6 +576,10 @@ function buildMessage(message,chat) {
 function updateAgentModeControl(){
   const button=$('#agentContinuousToggle'),label=$('#agentContinuousToggleLabel'),rate=$('#agentRateSummary');
   if(!button||!label||!rate)return;
+  const modelId=activeChat()?.model||el.model.value||'';
+  const visible=modelId===NEMOTRON_AUTO_ID;
+  button.hidden=!visible;rate.hidden=!visible;
+  if(!visible)return;
   const enabled=state.prefs.agentContinuousMode===true;
   const rpm=globalThis.NimRequestRateLimiter
     ?globalThis.NimRequestRateLimiter.normalizeLimit(state.prefs.agentRequestsPerMinute||40)
@@ -583,7 +587,7 @@ function updateAgentModeControl(){
   button.classList.toggle('is-enabled',enabled);
   button.setAttribute('aria-pressed',enabled?'true':'false');
   button.title=enabled
-    ?'継続実行 ON：Nemotron Autoが完了まで処理します。停止ボタンで中断できます。'
+    ?'継続実行 ON：Kotohaが完了まで処理します。停止ボタンで中断できます。'
     :'継続実行 OFF：通常の実行回数制限を使用します。';
   label.textContent=enabled?'継続 ON':'継続 OFF';
   rate.textContent=rpm+'回/分';
@@ -595,7 +599,7 @@ function renderComposerControls(chat=activeChat()) {
   const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
   if(modelId===NEMOTRON_AUTO_ID){
     select.replaceChildren(new Option('自動調整','default'));select.value='default';select.disabled=true;
-    $('#reasoningHint').textContent='各タスクの思考量をNemotron Autoが自動調整';
+    $('#reasoningHint').textContent='Kotohaが依頼内容に合わせて調整';
     el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
     return;
   }
@@ -613,7 +617,7 @@ function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
   renderComposerControls(chat);
   if(!chat){
-    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true">✳</div><p class="eyebrow">NVIDIA NIM CHAT</p><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage">モデルを選んで、メッセージを入力してください。</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><button class="primary-button" id="welcomeSettings2" type="button">APIキーを設定する →</button></div>';
+    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span></div><p class="eyebrow">KOTOHA</p><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage">質問、調査、プログラミング、ファイル分析まで。気軽に話しかけてください。</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button></div><button class="primary-button" id="welcomeSettings2" type="button">接続を設定する →</button></div>';
     $('#welcomeSettings2').addEventListener('click',openSettings);refreshWelcomeIntelligence();return;
   }
   chat.messages.forEach((message)=>{
@@ -1297,12 +1301,12 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
 }
 async function runNemotronAuto(chat,message){
   const availability=nemotronAutoAvailability();
-  if(!availability.available){message.done=true;message.error='Nemotron Autoで利用できる回答モデル（Lightning / Super VL / Ultra）がありません。モデル一覧を更新してください。';updateMessage(message);return;}
+  if(!availability.available){message.done=true;message.error='Kotohaで利用できる回答モデルがありません。モデル一覧を更新して、利用可能なモデルを確認してください。';updateMessage(message);return;}
   const started=performance.now();state.busy=true;state.controller=new AbortController();
   let metrics={apiCalls:0,apiDurationMs:0,inputTokens:0,outputTokens:0,models:{}},calcDurationMs=0;
   state.activeAutoMetrics=metrics;
   state.agentRateLimiter=state.prefs.agentContinuousMode===true?globalThis.NimRequestRateLimiter.create(state.prefs.agentRequestsPerMinute):null;
-  message.model='Nemotron Auto';message.content='';message.orchestrationLogs=[];message.reasoningSummary='';message.internalReasoning='';
+  message.model='Kotoha';message.content='';message.orchestrationLogs=[];message.reasoningSummary='';message.internalReasoning='';
   el.send.textContent='■';el.send.title='生成を停止';
   try{
     const userMessage=[...chat.messages].reverse().find(item=>item&&item.role==='user');
@@ -1862,14 +1866,14 @@ async function loadModels() {
     const selected=renderModelOptions(previousAvailable?previous:(preferred||''));
     if(activeChat()&&selected)activeChat().model=selected;
     renderComposerControls(activeChat());updateModelSummary();el.connection.classList.add('ok');
-    enableComposer(!!selected);updateCaps();setStatus(selected===NEMOTRON_AUTO_ID?'Nemotron Autoを利用できます。5モデルを連携して処理します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);if(state.active===null)refreshWelcomeIntelligence();
+    enableComposer(!!selected);updateCaps();setStatus(selected===NEMOTRON_AUTO_ID?'Kotohaを利用できます。依頼内容に合わせてモデルを自動選択します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);if(state.active===null)refreshWelcomeIntelligence();
     $('#modal').classList.add('hidden');persist();
   }catch(error){el.connection.textContent='接続エラー';setStatus(error.message);enableComposer(false);openSettings();}
 }
 function exportHistory() {
   const blob=new Blob([JSON.stringify({version:3,exportedAt:new Date().toISOString(),conversations:state.history},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;
-  link.download='nim-studio-conversations.json';link.click();URL.revokeObjectURL(url);setStatus('会話をエクスポートしました',true);
+  link.download='kotoha-conversations.json';link.click();URL.revokeObjectURL(url);setStatus('会話をエクスポートしました',true);
 }
 async function importHistory(file) {
   if(!file)return;
@@ -1893,6 +1897,12 @@ function wire() {
   el.messages.addEventListener('touchstart',pauseAutoFollow,{passive:true});
   el.messages.addEventListener('keydown',(event)=>{if(['PageUp','ArrowUp','Home'].includes(event.key))pauseAutoFollow();},{passive:true});
   el.messages.addEventListener('click',(event)=>{
+    const promptButton=event.target.closest('.welcome-prompt');
+    if(promptButton){
+      const prompt=String(promptButton.dataset.prompt||'').trim();
+      if(prompt&&!state.busy){el.prompt.value=prompt;el.prompt.focus();el.prompt.dispatchEvent(new Event('input',{bubbles:true}));}
+      return;
+    }
     const download=event.target.closest('.code-download');
     if(download){
       const code=download.closest('.markdown-code-block')?.querySelector('code');
@@ -1977,8 +1987,8 @@ function wire() {
     persist();
     updateAgentModeControl();
     setStatus(state.prefs.agentContinuousMode
-      ?'Nemotron Autoの継続実行をONにしました。毎分'+(state.prefs.agentRequestsPerMinute||40)+'回まで。停止ボタンでいつでも中断できます。'
-      :'Nemotron Autoの継続実行をOFFにしました。通常の実行回数制限を使用します。',true);
+      ?'Kotohaの継続実行をONにしました。毎分'+(state.prefs.agentRequestsPerMinute||40)+'回まで。停止ボタンでいつでも中断できます。'
+       :'Kotohaの継続実行をOFFにしました。通常の実行回数制限を使用します。',true);
   });
   el.reasoning.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.reasoningEffort=el.reasoning.value;}else{state.ui.defaultReasoningEffort=el.reasoning.value;}persist();});
   el.explainSummary.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.explainSummary=el.explainSummary.checked;}else{state.ui.defaultExplainSummary=el.explainSummary.checked;}persist();});
