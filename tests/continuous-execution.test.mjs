@@ -36,3 +36,15 @@ test("continuous mode includes progress-stall and conversation-compaction guards
   assert.match(app, /messages\.length>30/);
   assert.match(app, /evidence\.length>100/);
 });
+
+
+test("chat composer exposes a persisted toggle for continuous mode and displays the configured rate", () => {
+  assert.match(html, /id="agentContinuousToggle" aria-pressed="false"/);
+  assert.match(html, /id="agentContinuousToggleLabel">継続 OFF/);
+  assert.match(html, /id="agentRateSummary"/);
+  assert.match(app, /function updateAgentModeControl\(\)/);
+  assert.match(app, /agentContinuousToggle'\)\.addEventListener\('click'/);
+  assert.match(app, /state\.prefs\.agentContinuousMode=state\.prefs\.agentContinuousMode!==true/);
+  assert.match(app, /persist\(\);\s*updateAgentModeControl\(\)/);
+  assert.match(app, /if\(state\.busy\)\{setStatus\('実行中のモード変更はできません/);
+});
