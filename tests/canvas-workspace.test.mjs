@@ -29,7 +29,7 @@ test("Canvas supports local text-file import and IndexedDB draft autosave", () =
 test("agent can read, update and execute the active Canvas with Python", () => {
   for (const name of ["read_canvas", "update_canvas", "run_canvas_python"]) {
     assert.ok(app.includes("name:'" + name + "'"), name);
-    assert.ok(orch.includes(name + ":{toolId:"), name);
+    assert.ok(orchestrator.includes(name + ":{toolId:"), name);
   }
   assert.match(rich, /function updateCanvas\(data\)/);
   assert.match(auto, /workflow:\['read_canvas','update_canvas','run_canvas_python'/);
