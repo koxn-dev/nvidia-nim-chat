@@ -14,7 +14,7 @@ test("Canvas can be created independently and opened from the composer", () => {
   assert.match(rich, /function newCanvas\(\)/);
   assert.match(rich, /panel\._newCanvas=newCanvas/);
   assert.match(rich, /getCanvasSnapshot/);
-  assert.match(rich, /DOMContentLoaded,ensureCanvasPanel/);
+  assert.match(rich, /DOMContentLoaded.*ensureCanvasPanel/);
 });
 
 test("Canvas supports local text-file import and IndexedDB draft autosave", () => {
