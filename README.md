@@ -1,3 +1,9 @@
+## v2.13.1
+
+- サイドバーのKotohaワードマークとCanvasヘッダーの装飾ロゴを削除。画面内のブランドロゴ・マークを非表示にし、操作に必要な機能アイコンは維持。
+- 画面幅によって大きくなりすぎていた挨拶・回答本文・見出し・推論ログ・設定・入力欄の文字サイズを再調整。PC・タブレット・スマートフォンで共通の上限を設け、回答本文は読みやすさを保ちながら14〜14.5pxを基準に統一。
+- Markdown見出し、コード、表、数式のサイズも個別に制御し、長い回答や大きな画面で見出しだけが過剰に拡大しないよう修正。スマートフォンの入力欄はiOSの自動ズーム防止のため16pxを維持。
+
 ## v2.13.0
 
 - ウェルカム画面の挨拶をAI生成に統一。必ず「こんにちは」で始まる短い挨拶を生成し、生成状態・キャッシュ状態を画面に表示。
@@ -108,7 +114,7 @@
 
 # Kotoha
 
-**Current app version: `v2.13.0`**.
+**Current app version: `v2.13.1`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 

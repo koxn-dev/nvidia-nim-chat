@@ -1941,3 +1941,73 @@ body{
 .orchestration-log>summary{font-size:12px}
 .orchestration-note{max-width:760px}
 @media(max-width:600px){.welcome-status{font-size:9px}.orchestration-log>summary{font-size:11px}}
+
+
+/* v2.13.1 — consistent typography and brand-free interface */
+:root{
+  --ui-font-size:14px;
+  --chat-font-size:14.5px;
+  --chat-heading-1:22px;
+  --chat-heading-2:19px;
+  --chat-heading-3:17px;
+}
+.brand,.brand-mark,.canvas-panel-mark,.welcome-symbol,[class*="logo-mark"],[class*="brand-mark"]{display:none!important}
+.sidebar{padding-top:14px}
+.new-chat{margin-top:2px}
+.canvas-panel-heading{gap:0}
+body{font-size:var(--ui-font-size);line-height:1.55}
+.topbar,#model,.topbar-right{font-size:12px}
+.connection,.app-version,.docs-link{font-size:10px}
+.side-heading{font-size:10px;letter-spacing:.08em}
+.history-open,.side-action{font-size:12px;line-height:1.4}
+.new-chat{font-size:12px}
+.message-body{font-size:var(--chat-font-size);line-height:1.75}
+.message-body h1{font-size:min(1.35em,var(--chat-heading-1));line-height:1.3}
+.message-body h2{font-size:min(1.22em,var(--chat-heading-2));line-height:1.35}
+.message-body h3{font-size:min(1.1em,var(--chat-heading-3));line-height:1.4}
+.message-body h4,.message-body h5,.message-body h6{font-size:1em;line-height:1.45}
+.message-body p,.message-body li{font-size:1em;line-height:inherit}
+.message-body blockquote{font-size:.96em;line-height:1.65}
+.message-body pre,.message-body pre code{font-size:12px;line-height:1.6}
+.message-body .markdown-table{font-size:12px;line-height:1.5}
+.message-body .markdown-inline-code{font-size:.9em}
+.message-body .markdown-code-header,.message-body .code-copy{font-size:10px}
+.message-body .markdown-code-block pre{font-size:12px}
+.message-body .katex{font-size:1em}
+.reasoning summary,.orchestration-log>summary{font-size:12px}
+.reasoning>div,.orchestration-note{font-size:12.5px;line-height:1.65}
+.message-stats,.model-label{font-size:10px}
+.message-actions button,.tool-result-button{font-size:10px}
+.welcome h1{font-size:clamp(24px,3vw,32px);line-height:1.25;letter-spacing:-.025em}
+.welcome-copy{font-size:13px;line-height:1.6}
+.welcome-status,.welcome-context{font-size:10px;line-height:1.5}
+.welcome-prompt{font-size:11px;line-height:1.4}
+.composer textarea{font-size:15px;line-height:1.5}
+.tool-button,.composer-hint,.agent-rate-summary{font-size:10px}
+.settings-section h3,.dialog-header h2{font-size:16px}
+.settings-section label,.settings-tab{font-size:11px}
+.settings-section .help,.settings-dialog .privacy-note{font-size:10px;line-height:1.45}
+.settings-section input:not([type="checkbox"]),.settings-section textarea,.settings-section select{font-size:12px}
+.canvas-panel-title-wrap h2{font-size:16px}
+.kotoha-rich-card-header strong,.kotoha-canvas-card-meta strong{font-size:12px}
+.kotoha-canvas-description,.kotoha-canvas-open,.kotoha-rich-pending{font-size:11px}
+@media(max-width:760px){
+  :root{--chat-font-size:14px;--chat-heading-1:21px;--chat-heading-2:19px;--chat-heading-3:17px}
+  .message-body{font-size:14px;line-height:1.72}
+  .message-body h1{font-size:min(1.35em,var(--chat-heading-1))}
+  .message-body h2{font-size:min(1.22em,var(--chat-heading-2))}
+  .message-body h3{font-size:min(1.1em,var(--chat-heading-3))}
+  .message-body pre,.message-body pre code{font-size:11.5px}
+  .message-body .markdown-table{font-size:11px}
+  .welcome{margin-top:clamp(22px,7vh,56px)}
+  .welcome h1{font-size:clamp(23px,6vw,29px);line-height:1.28}
+  .welcome-copy{font-size:12px}
+  .composer textarea{font-size:16px}
+  .settings-dialog .privacy-note{font-size:9px}
+}
+@media(max-width:390px){
+  .message-body{font-size:13.5px}
+  .welcome h1{font-size:24px}
+  .welcome-copy{font-size:11.5px}
+  .message-body pre,.message-body pre code{font-size:11px}
+}

@@ -12,7 +12,8 @@ const welcome = read("welcome-intelligence.js");
 
 test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<title>Kotoha Studio<\/title>/);
-  assert.match(html, /<strong>Kotoha<\/strong>/);
+  assert.doesNotMatch(html, /class="brand(?:-mark)?"/, "sidebar wordmark and logo must be removed");
+  assert.doesNotMatch(html, /class="canvas-panel-mark"/, "Canvas logo mark must be removed");
   assert.doesNotMatch(html, /class="brand-mark"/, "sidebar logo icon must stay removed");
   assert.doesNotMatch(html, /class="welcome-symbol"/, "welcome logo icon must stay removed");
   assert.match(html, /id="welcomeGreeting">こんにちは。/);
@@ -134,4 +135,24 @@ test("welcome greeting is constrained to AI-generated こんにちは and refres
   assert.match(app, /details\.open=message\.orchestrationLogsOpen!==false/);
   assert.match(app, /details\.open=message\.reasoningSummaryOpen!==false/);
   assert.match(app, /逐語的な内部思考/);
+});
+
+
+test("brand marks are absent across every main application surface", () => {
+  for (const selector of ["brand", "brand-mark", "canvas-panel-mark", "welcome-symbol"]) {
+    assert.doesNotMatch(html, new RegExp('class="[^"]*' + selector + '[^"]*"'));
+  }
+  assert.match(css, /\.brand,\.brand-mark,\.canvas-panel-mark,\.welcome-symbol/);
+  assert.doesNotMatch(html, /<strong>Kotoha<\/strong>/);
+});
+
+test("typography has consistent desktop and mobile upper bounds", () => {
+  assert.match(css, /--chat-font-size:14\.5px/);
+  assert.match(css, /--chat-heading-1:22px/);
+  assert.match(css, /--chat-heading-2:19px/);
+  assert.match(css, /--chat-heading-3:17px/);
+  assert.match(css, /--chat-font-size:14px/);
+  assert.match(css, /\.welcome h1\{font-size:clamp\(24px,3vw,32px\)/);
+  assert.match(css, /\.message-body h1\{font-size:min\(1\.35em,var\(--chat-heading-1\)\)/);
+  assert.match(css, /\.message-body pre,.message-body pre code\{font-size:12px/);
 });
