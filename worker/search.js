@@ -1,7 +1,7 @@
 const MAX_QUERY_LENGTH = 400;
 const MAX_SEARCH_RESULTS = 8;
 const MAX_RESPONSE_BYTES = 900 * 1024;
-const USER_AGENT = "NIM-Studio-Search/2.8.13 (+https://koxn-dev.github.io/nvidia-nim-chat/)";
+const USER_AGENT = "NIM-Studio-Search/2.8.23 (+https://koxn-dev.github.io/nvidia-nim-chat/)";
 
 function normalizeQuery(value) {
   const query = String(value || "").trim().replace(/\s+/g, " ");
@@ -84,27 +84,30 @@ async function readLimited(response, maxBytes = MAX_RESPONSE_BYTES) {
 }
 
 async function requestText(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const response = await fetch(url, {
-      ...init,
-      redirect: "error",
-      signal: controller.signal,
-      headers: {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/json,text/html;q=0.9,*/*;q=0.5",
-        ...(init.headers || {})
+  const maxAttempts = 2; let lastError = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal,
+        headers: { "User-Agent": USER_AGENT, "Accept": "application/json,text/html;q=0.9,*/*;q=0.5", ...(init.headers || {}) } });
+      if (!response.ok) {
+        const error = new Error("検索プロバイダーがHTTP " + response.status + "を返しました。");
+        error.status = response.status; error.retryAfter = response.headers.get("Retry-After") || ""; throw error;
       }
-    });
-    if (!response.ok) throw new Error("検索プロバイダーがHTTP " + response.status + "を返しました。");
-    return await readLimited(response, maxBytes);
-  } catch (error) {
-    if (error && error.name === "AbortError") throw new Error("検索がタイムアウトしました。");
-    throw error;
-  } finally {
-    clearTimeout(timer);
+      return await readLimited(response, maxBytes);
+    } catch (error) {
+      lastError = error && error.name === "AbortError"
+        ? Object.assign(new Error("検索がタイムアウトしました。"), { status: 504, retryable: true }) : error;
+      const status = Number(lastError && lastError.status);
+      const retryable = status === 408 || status === 425 || status === 429 || status >= 500
+        || (!status && (lastError instanceof TypeError || /network|fetch failed|接続|タイムアウト/i.test(String(lastError && lastError.message || ""))));
+      if (!retryable || attempt + 1 >= maxAttempts) throw lastError;
+      const retryAfter = Number(lastError.retryAfter);
+      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(1000, retryAfter * 1000) : 250 * (attempt + 1);
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    } finally { clearTimeout(timer); }
   }
+  throw lastError || new Error("検索プロバイダーへの接続に失敗しました。");
 }
 
 async function requestJson(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
@@ -200,7 +203,7 @@ async function searchWithDuckDuckGo(query, limit) {
     headers: {
       "Accept": "text/html,application/xhtml+xml",
       "Referer": "https://duckduckgo.com/",
-      "User-Agent": "Mozilla/5.0 (compatible; NIMStudioSearch/2.8.13; +https://koxn-dev.github.io/nvidia-nim-chat/)"
+      "User-Agent": "Mozilla/5.0 (compatible; NIMStudioSearch/2.8.23; +https://koxn-dev.github.io/nvidia-nim-chat/)"
     }
   });
   const results = parseDuckDuckGoResults(html, limit);
@@ -352,22 +355,21 @@ async function searchPapers(body) {
   ]);
   const openAlex = settled[0].status === "fulfilled" ? settled[0].value : null;
   const crossref = settled[1].status === "fulfilled" ? settled[1].value : null;
-  const openItems = openAlex && openAlex.results || [];
-  const crossItems = crossref && crossref.message && crossref.message.items || [];
+  const openItems = openAlex && Array.isArray(openAlex.results) ? openAlex.results : [];
+  const crossItems = crossref && crossref.message && Array.isArray(crossref.message.items) ? crossref.message.items : [];
   const results = mergePaperResults(openItems, crossItems, limit);
+  const providerStatus = { openAlex: settled[0].status === "fulfilled" ? "ok" : "failed",
+    crossref: settled[1].status === "fulfilled" ? "ok" : "failed" };
+  const warnings = settled.map((item, index) => item.status === "rejected"
+    ? (index === 0 ? "OpenAlex" : "Crossref") + ": " + String(item.reason && item.reason.message || "接続に失敗").slice(0, 240) : null).filter(Boolean);
   if (!results.length) {
     const errors = settled.filter(item => item.status === "rejected").map(item => item.reason && item.reason.message).filter(Boolean);
     throw new Error(errors.length
       ? "論文データベースに接続できませんでした: " + errors.join(" / ")
       : "条件に一致する論文が見つかりませんでした。検索語や出版年を調整してください。");
   }
-  return {
-    provider: "OpenAlex + Crossref",
-    query,
-    filters: { yearFrom, yearTo },
-    fetchedAt: new Date().toISOString(),
-    results
-  };
+  return { provider: "OpenAlex + Crossref", providerStatus, query, filters: { yearFrom, yearTo },
+    fetchedAt: new Date().toISOString(), warnings, results };
 }
 
 async function searchWikipedia(body) {
