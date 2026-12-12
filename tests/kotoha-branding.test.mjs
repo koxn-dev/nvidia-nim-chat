@@ -8,7 +8,7 @@ const app = read("app.js");
 const auto = read("nemotron-auto.js");
 
 test("Kotoha is the visible product and assistant name", () => {
-  assert.match(html, /<title>Kotoha<\/title>/);
+  assert.match(html, /<title>Kotoha-Nexus<\/title>/);
   assert.match(html, /<strong>Kotoha<\/strong>/);
   assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
   assert.match(app, /autoOption\.textContent='Kotoha-Nexus'/);

@@ -1,6 +1,7 @@
-## v2.8.29
+## v2.8.30
 
 - 自動ルーティングの表示名を **Kotoha-Nexus** に変更。製品ブランドは **Kotoha** のまま維持し、NVIDIA NIMの実モデルIDとルーティングは変更なし。
+- ブラウザーのタブに表示されるサイトタイトルを **Kotoha-Nexus** に統一。
 - 新規チャット画面に「数学を解説」「コードを作成」「調べて比較」の入力例を追加。クリックすると入力欄へ挿入され、送信は利用者が行う。
 - 継続実行トグルと毎分上限の表示はKotoha自動選択モードのときだけ表示し、個別NVIDIAモデル選択時の入力欄をすっきり整理。
 - サイドバーの重複ラベルと補足表示を整理し、ウェルカム画面のブランド重複表記を削除。
@@ -32,7 +33,7 @@
 
 # Kotoha
 
-**Current app version: `v2.8.29`**.
+**Current app version: `v2.8.30`**.
 
 Kotoha is the product brand. **Kotoha-Nexus** is its automatic routing assistant identity, powered by NVIDIA NIM models available to the configured account; it is not a separate model checkpoint.
 
