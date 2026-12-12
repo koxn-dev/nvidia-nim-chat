@@ -136,7 +136,7 @@
   if(toolId==='tool:inspect_json')return inspectJson(instruction);
   if(toolId==='tool:calculate_statistics')return calculateStatistics(instruction);
   if(toolId==='tool:fetch_url')return fetchUrl(instruction);
-  if(toolId==='tool:js_eval'){const result=await runJsSandbox(instruction);return result.ok?'実行ログ:\n'+(result.logs.join('\n')||'(console出力なし)')+'\n戻り値: '+result.result:'実行ログ:\n'+(result.logs.join('\n')||'(なし)')+'\nエラー: '+result.error;}
+  if(toolId==='tool:js_eval'){const result=await runJsSandbox(instruction);if(!result.ok)throw new Error('JavaScript実行エラー: '+String(result.error||'隔離実行に失敗しました'));return '実行ログ:\n'+(result.logs.join('\n')||'(console出力なし)')+'\n戻り値: '+result.result;}
   throw new Error('許可されていないツールです');
  }
  const AUTO_TOOL_CALLS=Object.freeze({
@@ -196,5 +196,32 @@
    toolId:spec.toolId,value:spec.field?args[spec.field]:(spec.fields?args:'') ,label:spec.label
   };
  }
- root.NimOrchestratorTools=Object.freeze({tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,convertUnits,analyzeText,inspectJson,calculateStatistics,execute});
+
+ function verifyToolResult(toolId,rawResult){
+  let content;
+  if(typeof rawResult==='string')content=rawResult;
+  else if(rawResult===null||rawResult===undefined)content='';
+  else{
+   try{content=JSON.stringify(rawResult);}catch(_){content=String(rawResult);}
+  }
+  if(!content.trim())return {ok:false,content:'',error:'ツールが空の結果を返しました',kind:'empty_result'};
+  const id=String(toolId||'');
+  if(id==='tool:js_eval'&&/(?:^|\\n)エラー\\s*[:：]/.test(content)){
+   const match=content.match(/エラー\\s*[:：]\\s*([^\\n]+)/);
+   return {ok:false,content,error:match?match[1]:'JavaScript実行に失敗しました',kind:'execution_error'};
+  }
+  if(/^TOOL_ERROR\\s*:/i.test(content.trim()))return {ok:false,content,error:content.trim().slice(11,1200),kind:'execution_error'};
+  let payload=null;
+  try{payload=JSON.parse(content);}catch(_){}
+  if(payload&&typeof payload==='object'&&!Array.isArray(payload)){
+   const failed=payload.ok===false||payload.success===false||payload.status==='error';
+   if(failed){
+    const detail=payload.error&&typeof payload.error==='object'?(payload.error.message||payload.error.code):payload.error;
+    const message=detail||payload.message||payload.reason||'ツールが失敗状態を返しました';
+    return {ok:false,content,error:String(message).slice(0,1200),kind:'execution_error',status:Number(payload.statusCode||payload.httpStatus||payload.error&&payload.error.status)||undefined};
+   }
+  }
+  return {ok:true,content,error:'',kind:'success'};
+ }
+ root.NimOrchestratorTools=Object.freeze({verifyToolResult,tokenize,evaluateExpression,getCurrentTime,safeUrl,validateJsCode,runJsSandbox,normalizeAutoToolCall,convertUnits,analyzeText,inspectJson,calculateStatistics,execute});
 })(globalThis);
