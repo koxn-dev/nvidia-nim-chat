@@ -1253,7 +1253,7 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
   noProgressRounds=madeProgress?0:noProgressRounds+1;
   if(continuousMode&&evidence.length>100){
    const older=evidence.splice(0,evidence.length-60);
-   context.push('[過去のツール実行根拠（要約）]\\n'+NimNemotronAuto.formatExecutionEvidence(older,10000));
+   context.push('[過去のツール実行根拠（要約）]\n'+NimNemotronAuto.formatExecutionEvidence(older,10000));
   }
   if(continuousMode&&messages.length>30){
    let retainFrom=Math.max(2,messages.length-18);
@@ -1261,7 +1261,7 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
    if(retainFrom>2){
     const older=evidence.slice(0,Math.max(0,evidence.length-8));
     const summary=NimNemotronAuto.formatExecutionEvidence(older,9000);
-    messages.splice(2,retainFrom-2,{role:'user',content:'[過去のツール実行結果の要約]\\n'+(summary||'以前のツール実行はありました。詳細は初期コンテキストを参照してください。')});
+    messages.splice(2,retainFrom-2,{role:'user',content:'[過去のツール実行結果の要約]\n'+(summary||'以前のツール実行はありました。詳細は初期コンテキストを参照してください。')});
    }
   }
   if(continuousMode&&noProgressRounds>=3){
@@ -1270,10 +1270,10 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
    break;
   }
  }
- const executionSummary=executed.slice(-80).map((item,index)=>(Math.max(1,totalExecuted-executed.length)+index+1)+'. '+item.name+' — '+(item.ok?'成功':'未完了: '+item.error)).join('\\n');
- context.push('[AIツール実行ログ]\\n'+(totalExecuted?executionSummary+(totalExecuted>executed.length?'\\n（直近80件を表示。総実行数 '+totalExecuted+' 件）':''):'AIは追加ツールを必要と判断しませんでした。')+'\\n実行モード: '+(continuousMode?'継続実行':'通常')+' / エージェント反復: '+roundsUsed+'/'+(continuousMode?'制限なし':budget.rounds)+'、ツール呼び出し: '+totalExecuted+'/'+(continuousMode?'制限なし':budget.calls));
+ const executionSummary=executed.slice(-80).map((item,index)=>(Math.max(1,totalExecuted-executed.length)+index+1)+'. '+item.name+' — '+(item.ok?'成功':'未完了: '+item.error)).join('\n');
+ context.push('[AIツール実行ログ]\n'+(totalExecuted?executionSummary+(totalExecuted>executed.length?'\n（直近80件を表示。総実行数 '+totalExecuted+' 件）':''):'AIは追加ツールを必要と判断しませんでした。')+'\n実行モード: '+(continuousMode?'継続実行':'通常')+' / エージェント反復: '+roundsUsed+'/'+(continuousMode?'制限なし':budget.rounds)+'、ツール呼び出し: '+totalExecuted+'/'+(continuousMode?'制限なし':budget.calls));
  context.push(NimNemotronAuto.formatExecutionEvidence(evidence,18000));
- if(!continuousMode&&(roundsUsed>=budget.rounds||totalExecuted>=budget.calls))context.push('[ツール実行予算]\\n通常モードの実行上限に到達しました。継続実行を有効にすると固定の総回数上限を解除できます。');
+ if(!continuousMode&&(roundsUsed>=budget.rounds||totalExecuted>=budget.calls))context.push('[ツール実行予算]\n通常モードの実行上限に到達しました。継続実行を有効にすると固定の総回数上限を解除できます。');
  if(stalled)context.push('[継続実行の停滞保護]\n新しい情報や成功した処理が増えない状態が3ラウンド続いたため停止しました。依頼文や検索条件を調整して再実行してください。');
  if(artifacts.length)context.push('[生成ファイル]\n'+artifacts.map(item=>item.filename+' ('+item.format+', '+formatBytes(item.size)+')').join('\\n')+'。ファイルはチャットの添付カードから保存できます。');
  return {executed,artifacts};
