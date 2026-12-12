@@ -492,7 +492,8 @@ function flushStreamingMessage(message) {
   const wasFollowing = autoFollowMessages && isMessagesNearBottom();
   const previousTop = container.scrollTop;
   body.innerHTML = globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
-  // KaTeX runs once when updateMessage renders the completed response.
+  // Re-typeset complete formulas on every streamed Markdown refresh; incomplete delimiters stay plain until closed.
+  typesetMath(body);
   if (wasFollowing) {
     autoFollowMessages = true;
     scrollMessagesToBottom();
