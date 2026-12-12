@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - name: Install pinned math dependencies
         run: npm install --no-audit --no-fund --package-lock=false
-      - name: Build math engine and isolated Worker
+      - name: Build browser-side math engine
         run: npm run build:math
       - name: Remove development dependencies from deployment artifact
         run: rm -rf node_modules
