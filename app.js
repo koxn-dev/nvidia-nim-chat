@@ -1093,7 +1093,7 @@ async function postWorkerJson(path,payload,signal,label){
  const raw=await response.text();let data=null;try{data=JSON.parse(raw);}catch(_){}
  if(!response.ok){
   const message=data&&data.error&&data.error.message||(label+'がHTTP '+response.status+'を返しました');
-  const embeddedStatus=Number(data&&data.error&&data.error.status)||Number((String(message).match(/HTTP\\s+(\\d{3})/i)||[])[1]);
+  const embeddedStatus=Number(data&&data.error&&data.error.status)||Number((String(message).match(/HTTP\s+(\d{3})/i)||[])[1]);
   const error=new Error(message);error.status=embeddedStatus||response.status;
   error.retryAfter=response.headers.get('Retry-After')||'';
   if(data&&data.error&&typeof data.error.retryable==='boolean')error.retryable=data.error.retryable;
