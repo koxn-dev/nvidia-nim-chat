@@ -28,7 +28,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.13\.2/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.13\.3/);
   for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -98,7 +98,7 @@ test("manual model selection only exposes Kotoha profiles and the Super VL fallb
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.13.2'));
+  assert.ok(html.includes('rich-content.js?v=2.13.3'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);
@@ -155,4 +155,11 @@ test("typography has consistent desktop and mobile upper bounds", () => {
   assert.match(css, /\.welcome h1\{font-size:clamp\(24px,3vw,32px\)/);
   assert.match(css, /\.message-body h1\{font-size:min\(1\.35em,var\(--chat-heading-1\)\)/);
   assert.match(css, /\.message-body pre,.message-body pre code\{font-size:12px/);
+});
+
+
+test("reasoning summaries and orchestration logs are collapsed by default", () => {
+  assert.match(app, /details\.open=message\.reasoningSummaryOpen===true/);
+  assert.match(app, /details\.open=message\.orchestrationLogsOpen===true/);
+  assert.doesNotMatch(app, /details\.open=message\.(?:reasoningSummaryOpen|orchestrationLogsOpen)!==false/);
 });

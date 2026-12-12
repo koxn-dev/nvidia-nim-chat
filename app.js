@@ -623,14 +623,14 @@ function buildMessage(message,chat) {
   row.append(head);
   if(message.reasoningSummary){
     const details=document.createElement('details');details.className='reasoning';
-    details.open=message.reasoningSummaryOpen!==false;
+    details.open=message.reasoningSummaryOpen===true;
     details.addEventListener('toggle',()=>{message.reasoningSummaryOpen=details.open;});
     const summary=document.createElement('summary');summary.textContent='考え方の要点（モデル提供）';
     const content=document.createElement('div');content.textContent=message.reasoningSummary;details.append(summary,content);row.append(details);
   }
   if(Array.isArray(message.orchestrationLogs)&&message.orchestrationLogs.length){
     const details=document.createElement('details');details.className='orchestration-log';
-    details.open=message.orchestrationLogsOpen!==false;
+    details.open=message.orchestrationLogsOpen===true;
     details.addEventListener('toggle',()=>{message.orchestrationLogsOpen=details.open;});
     const summary=document.createElement('summary');summary.textContent='処理過程・判断ログ ('+message.orchestrationLogs.length+')';
     const note=document.createElement('small');note.className='orchestration-note';note.textContent='使用モデル・処理段階・判断理由の要約・ツール結果を表示します。非公開の内部思考を逐語的に表示するものではありません。';
