@@ -50,10 +50,31 @@ const WK = [
 const WG = [0.1294849661688697,0.2797053914892766,0.3818300505051189,0.4179591836734694];
 
 function error(message) { throw new Error(message); }
+const GREEK_SYMBOLS=Object.freeze({
+ 'α':'alpha','β':'beta','γ':'gamma','δ':'delta','ε':'epsilon','ζ':'zeta','η':'eta','θ':'theta','ι':'iota','κ':'kappa','λ':'lambda','μ':'mu','ν':'nu','ξ':'xi','ο':'omicron','ρ':'rho','σ':'sigma','ς':'sigma','τ':'tau','υ':'upsilon','φ':'phi','χ':'chi','ψ':'psi','ω':'omega',
+ 'Α':'Alpha','Β':'Beta','Γ':'Gamma','Δ':'Delta','Ε':'Epsilon','Ζ':'Zeta','Η':'Eta','Θ':'Theta','Ι':'Iota','Κ':'Kappa','Λ':'Lambda','Μ':'Mu','Ν':'Nu','Ξ':'Xi','Ο':'Omicron','Π':'Pi','Ρ':'Rho','Σ':'Sigma','Τ':'Tau','Υ':'Upsilon','Φ':'Phi','Χ':'Chi','Ψ':'Psi','Ω':'Omega'
+});
+const SUPERSCRIPT_DIGITS=Object.freeze({'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-','⁼':'='});
+const SUBSCRIPT_DIGITS=Object.freeze({'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','₊':'+','₋':'-','₌':'='});
+function normalizeUnicodeMath(input) {
+  let source=String(input??'').replace(/^\uFEFF/,'');
+  source=source.replace(/([A-Za-zΑ-Ωα-ω][A-Za-z0-9_Α-Ωα-ω]*|\([^()]+\)|\d+(?:\.\d+)?)([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/g,
+    (_,base,power)=>base+'^('+Array.from(power).map(ch=>SUPERSCRIPT_DIGITS[ch]||ch).join('')+')');
+  source=source.replace(/([A-Za-zΑ-Ωα-ω][A-Za-z0-9_Α-Ωα-ω]*)([₀-₉₊₋₌]+)/g,
+    (_,base,index)=>base+'_'+Array.from(index).map(ch=>SUBSCRIPT_DIGITS[ch]||ch).join(''));
+  source=source.replace(/[Α-Ωα-ω]/g,ch=>GREEK_SYMBOLS[ch]||ch)
+    .replace(/[−–—﹣－]/g,'-').replace(/[×✕✖·⋅∙∗]/g,'*').replace(/[÷∕]/g,'/')
+    .replace(/[≤≦]/g,'<=').replace(/[≥≧]/g,'>=').replace(/[≠≢]/g,'!=').replace(/[＝]/g,'=')
+    .replace(/π/g,'pi').replace(/τ/g,'tau').replace(/∞/g,'Infinity')
+    .replace(/∧/g,' and ').replace(/∨/g,' or ').replace(/¬/g,'not ')
+    .replace(/⌊([^⌋]+)⌋/g,'floor($1)').replace(/⌈([^⌉]+)⌉/g,'ceil($1)');
+  source=source.replace(/√\s*([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?)/g,'sqrt($1)')
+    .replace(/∛\s*([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?)/g,'cbrt($1)')
+    .replace(/∜\s*([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?)/g,'($1^(1/4))');
+  return source;
+}
 function normalizeText(input) {
-  return String(input ?? '').replace(/^\uFEFF/,'').replace(/[−–—]/g,'-')
-    .replace(/[×·⋅]/g,'*').replace(/÷/g,'/').replace(/π/g,'pi').replace(/τ/g,'tau')
-    .replace(/∞/g,'Infinity').replace(/\*\*/g,'^').replace(/\s+/g,' ').trim();
+  return normalizeUnicodeMath(input).replace(/\*\*/g,'^').replace(/\s+/g,' ').trim();
 }
 function balancedGroup(source, index) {
   if (source[index] !== '{') return null;
@@ -70,17 +91,29 @@ function balancedGroup(source, index) {
 function translateLatex(input) {
   let source=String(input ?? '').trim();
   if (!source.includes('\\')) return normalizeText(source);
-  source=source.replace(/\\(?:left|right|displaystyle|textstyle)\b/g,'')
-    .replace(/\\(?:,|;|:|!|quad|qquad)\s*/g,' ')
-    .replace(/\\(?:cdot|times)\b/g,'*').replace(/\\div\b/g,'/')
-    .replace(/\\int\b/g,'int').replace(/\\pi\b/g,'pi').replace(/\\tau\b/g,'tau')
-    .replace(/\\infty\b/g,'Infinity')
-    .replace(/\\(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt)\b/g,'$1')
-    .replace(/\\(?:mathrm|operatorname)\s*\{([^{}]+)\}/g,'$1')
+  source=source.replace(/\\(?:left|right|displaystyle|textstyle|limits|nolimits)\b/g,'')
+    .replace(/\\(?:,|;|:|!|quad|qquad|enspace|thinspace)\s*/g,' ')
+    .replace(/\\(?:cdot|times|ast|star)\b/g,'*').replace(/\\div\b/g,'/')
+    .replace(/\\(?:leq|le)\b/g,'<=').replace(/\\(?:geq|ge)\b/g,'>=')
+    .replace(/\\(?:neq|ne)\b/g,'!=').replace(/\\(?:equiv|cong|sim)\b/g,'==')
+    .replace(/\\(?:land|wedge)\b/g,' and ').replace(/\\(?:lor|vee)\b/g,' or ')
+    .replace(/\\neg\b/g,'not ').replace(/\\pm\b/g,'±').replace(/\\mp\b/g,'∓')
+    .replace(/\\int\b/g,'int').replace(/\\sum\b/g,'sum').replace(/\\prod\b/g,'prod')
+    .replace(/\\pi\b/g,'pi').replace(/\\tau\b/g,'tau').replace(/\\infty\b/g,'Infinity')
+    .replace(/\\alpha\b/g,'alpha').replace(/\\beta\b/g,'beta').replace(/\\gamma\b/g,'gamma')
+    .replace(/\\delta\b/g,'delta').replace(/\\epsilon\b/g,'epsilon').replace(/\\theta\b/g,'theta')
+    .replace(/\\lambda\b/g,'lambda').replace(/\\mu\b/g,'mu').replace(/\\sigma\b/g,'sigma')
+    .replace(/\\omega\b/g,'omega').replace(/\\Delta\b/g,'Delta').replace(/\\Omega\b/g,'Omega')
+    .replace(/\\diamond\b/g,'⋄').replace(/\\lozenge\b/g,'◇').replace(/\\oplus\b/g,'⊕')
+    .replace(/\\otimes\b/g,'⊗').replace(/\\odot\b/g,'⊙').replace(/\\circ\b/g,'∘')
+    .replace(/\\(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|cbrt|floor|ceil|abs)\b/g,'$1')
+    .replace(/\\(?:mathrm|operatorname|mathbf|mathit|mathnormal)\s*\{([^{}]+)\}/g,'$1')
+    .replace(/\\(?:vec|hat|bar|overline|underline)\s*\{([^{}]+)\}/g,'$1')
+    .replace(/\\(?:lvert|rvert|vert)\b/g,'|')
     .replace(/\\[()\[\]]/g,'');
-  for(let pass=0;pass<8;pass+=1){
+  for(let pass=0;pass<12;pass+=1){
     let changed=false;
-    for(const command of ['frac','dfrac','tfrac']){
+    for(const command of ['frac','dfrac','tfrac','binom']){
       const pattern=new RegExp('\\\\'+command+'\\s*\\{','g');
       const match=pattern.exec(source);
       if(!match)continue;
@@ -89,7 +122,10 @@ function translateLatex(input) {
       let next=numerator.end;while(/\s/.test(source[next]||''))next+=1;
       const denominator=balancedGroup(source,next);
       if(!denominator)error('LaTeXの分数の分母が閉じていません');
-      source=source.slice(0,match.index)+'(('+numerator.value+')/('+denominator.value+'))'+source.slice(denominator.end);
+      const replacement=command==='binom'
+        ? '(factorial('+numerator.value+')/(factorial('+denominator.value+')*factorial(('+numerator.value+')-('+denominator.value+'))))'
+        : '(('+numerator.value+')/('+denominator.value+'))';
+      source=source.slice(0,match.index)+replacement+source.slice(denominator.end);
       changed=true;break;
     }
     if(changed)continue;
@@ -102,7 +138,11 @@ function translateLatex(input) {
     }
     break;
   }
-  source=source.replace(/\^\s*\{([^{}]+)\}/g,'^($1)').replace(/[{}]/g,(ch)=>ch==='{'?'(':')');
+  source=source.replace(/\\sqrt\s*\[(\d+)\]\s*\{([^{}]+)\}/g,'($2^(1/$1))')
+    .replace(/\\(?:abs|lvert)\s*\{([^{}]+)\}/g,'abs($1)')
+    .replace(/\^\s*\{([^{}]+)\}/g,'^($1)')
+    .replace(/_\s*\{([^{}]+)\}/g,'_($1)')
+    .replace(/[{}]/g,(ch)=>ch==='{'?'(':')');
   return normalizeText(source);
 }
 function validateExpression(input,max=LIMIT.expressionLength) {
@@ -253,6 +293,129 @@ function validateVariable(variable) {
   const v=String(variable||'x').toLowerCase();
   if(!/^[a-z][a-z0-9_]{0,31}$/.test(v)||dangerousNames.has(v))error('変数名が不正です: '+variable);
   return v;
+}
+const CUSTOM_OPERATOR_SYMBOLS=new Set(['⋄','◇','◆','☆','★','⊙','⊗','⊕','⊖','⊘','⊞','⊠','∘','⋆','△','▽']);
+function splitTopLevelArguments(source) {
+  const parts=[];let depth=0,start=0;
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='('||ch==='['||ch==='{')depth++;
+    else if(ch===')'||ch===']'||ch==='}')depth--;
+    else if(ch===','&&depth===0){parts.push(source.slice(start,i).trim());start=i+1;}
+  }
+  parts.push(source.slice(start).trim());return parts;
+}
+function matchingGroupEnd(source,index) {
+  const pairs={'(':')','[':']','{':'}'},stack=[];
+  if(!pairs[source[index]])return -1;
+  for(let i=index;i<source.length;i++){
+    if(pairs[source[i]])stack.push(pairs[source[i]]);
+    else if(source[i]===stack[stack.length-1]){stack.pop();if(!stack.length)return i;}
+  }
+  return -1;
+}
+function normalizeCustomDefinitions(input) {
+  if(input===undefined||input===null)return [];
+  if(!Array.isArray(input)||input.length>12)error('独自記号の定義は配列で最大12件まで指定してください');
+  const definitions=[],names=new Set(),symbols=new Set();
+  for(const item of input){
+    if(!item||typeof item!=='object'||Array.isArray(item))error('独自記号の定義形式が不正です');
+    if(Object.keys(item).some(key=>!['kind','name','symbol','parameters','expression','precedence'].includes(key)))error('独自定義に未対応フィールドがあります');
+    const kind=String(item.kind||((item.symbol)?'operator':'function'));
+    if(!['function','operator'].includes(kind))error('独自定義はfunctionまたはoperatorを指定してください');
+    if(!Array.isArray(item.parameters)||item.parameters.length<1||item.parameters.length>(kind==='operator'?2:4))error('独自定義の引数は1〜4個、演算子は2個必要です');
+    const parameters=item.parameters.map(value=>String(value||'').trim());
+    if(parameters.some(value=>!/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(value))||new Set(parameters).size!==parameters.length)error('独自定義の引数名が不正または重複しています');
+    const expression=translateLatex(String(item.expression||'').trim());
+    if(!expression||expression.length>1200||expression.includes(String.fromCharCode(96))||/[;]|=>|:=/.test(expression)||/[\u3040-\u30ff\u3400-\u9fff]/.test(expression))error('独自定義の式が空、不正、または長すぎます');
+    if(expression.includes('='))error('独自定義の右辺には等号を含めないでください');
+    if(kind==='function'){
+      const name=String(item.name||'').trim();
+      if(!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(name)||dangerousNames.has(name)||dangerousFunctions.has(name))error('独自関数名が不正です');
+      if(names.has(name))error('独自関数名が重複しています: '+name);
+      names.add(name);definitions.push({kind,name,parameters,expression});
+    }else{
+      const symbol=String(item.symbol||'').trim();
+      if(!CUSTOM_OPERATOR_SYMBOLS.has(symbol)||symbols.has(symbol))error('未対応または重複した独自演算子です: '+symbol);
+      if(parameters.length!==2)error('独自演算子は2個の引数が必要です');
+      symbols.add(symbol);definitions.push({kind,symbol,parameters,expression,precedence:Number.isInteger(item.precedence)?Math.max(1,Math.min(9,item.precedence)):1});
+    }
+  }
+  return definitions;
+}
+function substituteDefinition(definition,args) {
+  let result=definition.expression;
+  definition.parameters.forEach((parameter,index)=>{
+    result=result.replace(new RegExp('(^|[^A-Za-z0-9_])'+parameter+'(?=$|[^A-Za-z0-9_])','g'),(_,prefix)=>prefix+'('+args[index]+')');
+  });
+  return result;
+}
+function stripOuterParentheses(source) {
+  let value=source.trim(),changed=true;
+  while(changed&&value[0]==='('&&matchingGroupEnd(value,0)===value.length-1){value=value.slice(1,-1).trim();changed=true;}
+  return value;
+}
+function findCustomOperator(source,definitions) {
+  let depth=0,candidates=[];
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='('||ch==='['||ch==='{'){depth++;continue;}
+    if(ch===')'||ch===']'||ch==='}'){depth--;continue;}
+    if(depth!==0)continue;
+    for(const definition of definitions){
+      if(definition.kind==='operator'&&source.startsWith(definition.symbol,i)){
+        candidates.push({index:i,definition});i+=definition.symbol.length-1;break;
+      }
+    }
+  }
+  if(!candidates.length)return null;
+  const lowest=Math.min(...candidates.map(item=>item.definition.precedence));
+  const selected=candidates.filter(item=>item.definition.precedence===lowest).at(-1);
+  return {index:selected.index,definition:selected.definition};
+}
+function expandCustomExpression(input,definitions,depth=0,active=[]) {
+  if(depth>24)error('独自記号の展開が再帰上限を超えました。定義の循環を確認してください');
+  let source=translateLatex(String(input||'').trim());
+  source=stripOuterParentheses(source);
+  const operator=findCustomOperator(source,definitions);
+  if(operator){
+    const left=source.slice(0,operator.index).trim(),right=source.slice(operator.index+operator.definition.symbol.length).trim();
+    if(!left||!right)error('独自演算子の左右に式が必要です: '+operator.definition.symbol);
+    const signature='operator:'+operator.definition.symbol;
+    if(active.includes(signature))error('独自演算子の循環定義を検出しました: '+operator.definition.symbol);
+    const expandedLeft=expandCustomExpression(left,definitions,depth+1,active);
+    const expandedRight=expandCustomExpression(right,definitions,depth+1,active);
+    return expandCustomExpression(substituteDefinition(operator.definition,[expandedLeft,expandedRight]),definitions,depth+1,[...active,signature]);
+  }
+  for(let index=0;index<source.length;){
+    const matcher=/[A-Za-z][A-Za-z0-9_]*/g;matcher.lastIndex=index;
+    const found=matcher.exec(source);if(!found)break;
+    const definition=definitions.find(item=>item.kind==='function'&&item.name===found[0]);
+    const afterName=found.index+found[0].length;
+    let open=afterName;while(/\s/.test(source[open]||''))open++;
+    if(definition&&source[open]==='('){
+      if(active.includes(definition.name))error('独自関数の循環定義を検出しました: '+definition.name);
+      const end=matchingGroupEnd(source,open);if(end<0)error('独自関数の引数の括弧が閉じていません: '+definition.name);
+      const args=splitTopLevelArguments(source.slice(open+1,end));
+      if(args.length!==definition.parameters.length)error(definition.name+'の引数の個数が定義と一致しません');
+      const expandedArgs=args.map(value=>expandCustomExpression(value,definitions,depth+1,active));
+      const replacement=expandCustomExpression(substituteDefinition(definition,expandedArgs),definitions,depth+1,[...active,definition.name]);
+      source=source.slice(0,found.index)+'('+replacement+')'+source.slice(end+1);
+      index=0;continue;
+    }
+    index=afterName;
+  }
+  let result='',cursor=0;
+  while(cursor<source.length){
+    const offset=source.slice(cursor).search(/[([{]/);
+    if(offset<0){result+=source.slice(cursor);break;}
+    const start=cursor+offset,open=source[start],end=matchingGroupEnd(source,start);
+    if(end<0)error('数式の括弧が閉じていません');
+    const close={'(':')','[':']','{':'}'}[open];
+    result+=source.slice(cursor,start+1)+expandCustomExpression(source.slice(start+1,end),definitions,depth+1,active)+close;
+    cursor=end+1;
+  }
+  return normalizeText(result);
 }
 function validateCasText(input) {
   const text=String(input??'').trim();
@@ -456,7 +619,8 @@ export function validateCalcTask(task) {
     solve:'solve',solve_system:'solve_system',solve_equations:'solve_system',limit:'limit',sum:'sum',summation:'sum'
   };
   if(!map[op])error('計算タスクの操作が未対応です: '+op);
-  const target=map[op],allowed=['op'];
+  const target=map[op],allowed=['op','definitions'];
+  const definitions=normalizeCustomDefinitions(task.definitions);
   if(target==='solve_system')allowed.push('equations','variables');
   else {
     allowed.push('expr','var');
@@ -477,7 +641,7 @@ export function validateCalcTask(task) {
     });
     const variables=task.variables.map(validateVariable);
     if(new Set(variables).size!==variables.length)error('連立方程式の未知数が重複しています');
-    return {op:'solve_system',equations,variables};
+    return {op:'solve_system',equations,variables,...(definitions.length?{definitions}:{})};
   }
   if(typeof task.expr!=='string'||!task.expr.trim())error('計算タスクのexprは空でない文字列で指定してください');
   const raw=task.expr.trim();
@@ -488,7 +652,7 @@ export function validateCalcTask(task) {
   for(const command of commands)if(!allowedLatex.test(command))error('未対応のLaTeX記号です: '+command);
   const compact=raw.replace(/\s+/g,'');
   const functionDefinition=/^[A-Za-z][A-Za-z0-9_]*\([^()]*\)=/.test(compact);
-  if(functionDefinition)error('関数定義形式の式は計算ツールで扱えません。推論モデルへ引き継いでください');
+  if(functionDefinition&&!definitions.length)error('関数定義はdefinitionsに分けて指定してください');
   const expr=validateExpression(raw,1200),variable=validateVariable(task.var||'x');
   if(target!=='solve'&&/(^|[^<>=])=([^=]|$)/.test(raw))error('等式を含む式はsolve以外では扱えません');
   if(target==='integrate_numeric'){
@@ -514,13 +678,14 @@ export function validateCalcTask(task) {
   if(target==='differentiate'&&op==='differentiate_numeric')error('数値微分にはatが必要です');
   if(target==='differentiate'&&task.order!==undefined)return {op:'differentiate',expr,variable,order:task.order};
   if(target==='differentiate_symbolic'&&task.order!==undefined)return {op:target,expr,variable,order:task.order};
+  const definitionField=definitions.length?{definitions}:{};
   if(target==='evaluate'){
-    const request={op:'evaluate',expr};
+    const request={op:'evaluate',expr,...definitionField};
     if(task.mode!==undefined)request.mode=task.mode;
     if(task.variables!==undefined)request.variables=task.variables;
     return request;
   }
-  return {op:target,expr,variable};
+  return {op:target,expr,variable,...definitionField};
 }
 
 function parseRequest(input) {
@@ -537,41 +702,45 @@ export function executeMathRequest(input) {
   if(!request||typeof request!=='object'||Array.isArray(request))error('計算指示はJSONオブジェクトまたは数式文字列で指定してください');
   const op=String(request.op||'evaluate').toLowerCase();
   const schemas={
-    evaluate:['op','expr','expression','mode','variables'],
-    eval:['op','expr','expression','mode','variables'],
-    simplify:['op','expr','expression','variable'],
-    factor:['op','expr','expression','variable'],
-    expand:['op','expr','expression','variable'],
-    differentiate:['op','expr','expression','variable','order','at','step'],
-    differentiate_symbolic:['op','expr','expression','variable','order'],
-    diff:['op','expr','expression','variable','order','at','step'],
-    integrate:['op','expr','expression','variable','lower','upper','tolerance','absoluteTolerance','relativeTolerance'],
-    integrate_numeric:['op','expr','expression','variable','lower','upper','tolerance','absoluteTolerance','relativeTolerance'],
-    definite_integral:['op','expr','expression','variable','lower','upper','tolerance','absoluteTolerance','relativeTolerance'],
-    integrate_symbolic:['op','expr','expression','variable'],
-    antiderivative:['op','expr','expression','variable'],
-    solve:['op','expr','expression','variable'],
-    solve_equation:['op','expr','expression','variable'],
-    solve_system:['op','equations','variables'],
-    solve_equations:['op','equations','variables'],
-    limit:['op','expr','expression','variable','point'],
-    sum:['op','expr','expression','variable','from','to','step'],
-    summation:['op','expr','expression','variable','from','to','step'],
-    matrix:['op','expr','expression','variables','mode'],
-    statistics:['op','expr','expression','variables','mode']
+    evaluate:['op','expr','expression','mode','variables','definitions'],
+    eval:['op','expr','expression','mode','variables','definitions'],
+    simplify:['op','expr','expression','variable','definitions'],
+    factor:['op','expr','expression','variable','definitions'],
+    expand:['op','expr','expression','variable','definitions'],
+    differentiate:['op','expr','expression','variable','order','at','step','definitions'],
+    differentiate_symbolic:['op','expr','expression','variable','order','definitions'],
+    diff:['op','expr','expression','variable','order','at','step','definitions'],
+    integrate:['op','expr','expression','variable','lower','upper','tolerance','absoluteTolerance','relativeTolerance','definitions'],
+    integrate_numeric:['op','expr','expression','variable','lower','upper','tolerance','absoluteTolerance','relativeTolerance','definitions'],
+    definite_integral:['op','expr','expression','variable','lower','upper','tolerance','absoluteTolerance','relativeTolerance','definitions'],
+    integrate_symbolic:['op','expr','expression','variable','definitions'],
+    antiderivative:['op','expr','expression','variable','definitions'],
+    solve:['op','expr','expression','variable','definitions'],
+    solve_equation:['op','expr','expression','variable','definitions'],
+    solve_system:['op','equations','variables','definitions'],
+    solve_equations:['op','equations','variables','definitions'],
+    limit:['op','expr','expression','variable','point','definitions'],
+    sum:['op','expr','expression','variable','from','to','step','definitions'],
+    summation:['op','expr','expression','variable','from','to','step','definitions'],
+    matrix:['op','expr','expression','variables','mode','definitions'],
+    statistics:['op','expr','expression','variables','mode','definitions']
   };
   const allowed=schemas[op];
   if(!allowed)error('未対応の計算操作です: '+op);
   for(const key of Object.keys(request)){
     if(!allowed.includes(key))error(op+'では'+key+'を指定できません');
   }
+  const definitions=normalizeCustomDefinitions(request.definitions);
   const rawExpr=request.expr??request.expression;
-  const expr=typeof rawExpr==='string'?extractMathExpression(rawExpr):rawExpr;
+  const expr=typeof rawExpr==='string'
+    ?(definitions.length?expandCustomExpression(extractMathExpression(rawExpr),definitions):extractMathExpression(rawExpr))
+    :rawExpr;
   if(op==='evaluate'||op==='eval'){
     if(typeof expr!=='string')error('evaluateにはexprが必要です');
     const mode=['decimal','exact','high_precision'].includes(request.mode)?request.mode:'decimal';
     const compiled=compileExpression(expr,mode),scope=buildScope(request.variables,mode),value=ensureFiniteResult(evaluateCompiled(compiled,scope));
-    return {op:'evaluate',value:textValue(value),mode,nodes:compiled.nodes,expression:compiled.source};
+    return {op:'evaluate',value:textValue(value),mode,nodes:compiled.nodes,expression:compiled.source,
+      customDefinitions:definitions.map(item=>item.kind==='function'?item.name+'('+item.parameters.join(',')+') = '+item.expression:item.parameters.join(' '+item.symbol+' ')+' = '+item.expression)};
   }
   if(['simplify','factor','expand'].includes(op)){
     if(typeof expr!=='string')error(op+'にはexprが必要です');
@@ -594,7 +763,10 @@ export function executeMathRequest(input) {
     return {op:'integrate_numeric',...integrateNumeric(expr,request.variable||'x',request.lower,request.upper,{absoluteTolerance:request.absoluteTolerance??request.tolerance,relativeTolerance:request.relativeTolerance})};
   }
   if(op==='solve'||op==='solve_equation'){if(typeof expr!=='string')error('solveにはexprが必要です');return {op:'solve',...solveEquation(expr,request.variable||'x')};}
-  if(op==='solve_system'||op==='solve_equations')return {op:'solve_system',...solveSystem(request.equations,request.variables)};
+  if(op==='solve_system'||op==='solve_equations'){
+    const equations=(request.equations||[]).map(value=>definitions.length?expandCustomExpression(value,definitions):extractMathExpression(value));
+    return {op:'solve_system',...solveSystem(equations,request.variables)};
+  }
   if(op==='limit'){if(typeof expr!=='string')error('limitにはexprが必要です');return {op:'limit',result:casOperation('limit',expr,request.variable||'x',{point:request.point})};}
   if(op==='sum'||op==='summation'){if(typeof expr!=='string')error('sumにはexprが必要です');return {op:'sum',...sumExpression(expr,request.variable||'n',request.from,request.to,request.step)};}
   if(op==='matrix'||op==='statistics'){
@@ -606,7 +778,7 @@ export function executeMathRequest(input) {
 }
 export function executeMathText(input) {
   const r=executeMathRequest(input);
-  if(r.op==='evaluate')return '計算結果: '+r.value+'\n計算モード: '+r.mode+'\n数式ノード数: '+r.nodes;
+  if(r.op==='evaluate')return '計算結果: '+r.value+'\n計算モード: '+r.mode+'\n数式ノード数: '+r.nodes+(r.customDefinitions?.length?'\n適用した独自定義: '+r.customDefinitions.join(' / '):'');
   if(r.op==='integrate_numeric')return '定積分の数値近似: '+r.value+'\n推定絶対誤差: '+r.estimatedError+'\n評価回数: '+r.evaluations+'\n分割区間数: '+r.intervals+'\n計算法: '+r.method;
   if(r.op==='differentiate_numeric')return '数値微分: '+r.value+'\n推定誤差: '+r.estimatedError+'\n相対推定誤差: '+r.relativeEstimatedError+'\n刻み幅: '+r.step+'\n計算法: '+r.method;
   if(r.op==='integrate_symbolic')return '記号積分: '+r.result+' + C\\n微分による数値サンプル検証: '+(r.verification?.verified?'一致':'未確認')+' ('+(r.verification?.checks?.filter(item=>item.expected!==undefined).length||0)+'点を評価)';
@@ -622,7 +794,7 @@ export function evaluateExpression(expression,options={}) {
   return textValue(value);
 }
 export const NimMathEngineAPI=Object.freeze({
-  executeMathRequest,executeText:executeMathText,evaluateExpression,extractMathExpression,validateCalcTask,
+  executeMathRequest,executeText:executeMathText,evaluateExpression,extractMathExpression,validateCalcTask,normalizeUnicodeMath,normalizeCustomDefinitions,expandCustomExpression,
   compileExpression,integrateNumeric,solveExpression:solveEquation
 });
 if(typeof globalThis!=='undefined')globalThis.NimMathEngine=NimMathEngineAPI;
