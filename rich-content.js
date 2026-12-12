@@ -232,7 +232,7 @@
       return getCanvasSnapshot();
     }
     function getCanvasSnapshot(){return {open:canvasState.open,key:canvasState.key,type:canvasState.type,title:canvasState.title,content:canvasState.source,dirty:canvasState.dirty,savedBlobId:canvasState.savedBlobId};}
-    function blankHtml(){return '<!doctype html>\\n<html lang="ja">\\n<head>\\n  <meta charset="utf-8">\\n  <meta name="viewport" content="width=device-width, initial-scale=1">\\n  <title>新しいCanvas</title>\\n  <style>body{font-family:system-ui,sans-serif;padding:2rem;line-height:1.6}</style>\\n</head>\\n<body>\\n  <h1>Hello, Canvas!</h1>\\n  <p>ここから編集を始めましょう。</p>\\n</body>\\n</html>';}
+    function blankHtml(){return ['<!doctype html>','<html lang="ja">','<head>','  <meta charset="utf-8">','  <meta name="viewport" content="width=device-width, initial-scale=1">','  <title>新しいCanvas</title>','  <style>body{font-family:system-ui,sans-serif;padding:2rem;line-height:1.6}</style>','</head>','<body>','  <h1>Hello, Canvas!</h1>','  <p>ここから編集を始めましょう。</p>','</body>','</html>'].join('\n');}
     async function newCanvas(){
       if(canvasState.open){
         if(canvasState.dirty&&!confirm('現在のCanvasを閉じて新規作成しますか？'))return;
@@ -283,6 +283,10 @@
     if(openFileButton&&openFileInput){openFileButton.addEventListener('click',()=>openFileInput.click());openFileInput.addEventListener('change',()=>{const file=openFileInput.files&&openFileInput.files[0];openLocalFile(file).catch(error=>{if(footnote)footnote.textContent='ファイルを開けませんでした: '+String(error.message||error);});openFileInput.value='';});}
     if(newCanvasButton)newCanvasButton.addEventListener('click',()=>newCanvas());
     panel._loadCanvas=loadCanvas;panel._showCanvas=showPanel;panel._renderPreview=renderPreview;panel._setCanvasTab=setTab;panel._updateCanvas=updateCanvas;panel._getCanvasSnapshot=getCanvasSnapshot;panel._newCanvas=newCanvas;
+  }
+  if(typeof document!=='undefined'){
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureCanvasPanel,{once:true});
+    else ensureCanvasPanel();
   }
   function getMessageId(identity){
     if(!identity||typeof identity!=='object')return 'anonymous';
