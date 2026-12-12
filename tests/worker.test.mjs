@@ -134,6 +134,37 @@ test("rate limit returns 429 and Retry-After", async () => {
   assert.equal(called, false);
 });
 
+test("rate limits NVIDIA API credentials using a SHA-256 fingerprint", async () => {
+  const limits = env();
+  limits.NIM_CHAT_LIMIT.limit = async function(value) {
+    this.calls.push(value);
+    return { success: this.calls.length === 1 };
+  };
+  let upstreamCalled = false;
+  globalThis.fetch = async () => {
+    upstreamCalled = true;
+    throw new Error("upstream must not be called");
+  };
+
+  const response = await worker.fetch(request("/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-key",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ model: "test-model", messages: [] })
+  }), limits);
+
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("X-NIM-Rate-Limit"), "api-key");
+  assert.equal(response.headers.get("Retry-After"), "60");
+  assert.equal(limits.NIM_CHAT_LIMIT.calls.length, 2);
+  assert.deepEqual(limits.NIM_CHAT_LIMIT.calls[0], { key: IP });
+  assert.match(limits.NIM_CHAT_LIMIT.calls[1].key, /^api-key:[0-9a-f]{64}$/);
+  assert.doesNotMatch(limits.NIM_CHAT_LIMIT.calls[1].key, /test-key/);
+  assert.equal(upstreamCalled, false);
+});
+
 test("forwards chat request and preserves streamed SSE response and Vary headers", async () => {
   let captured;
   globalThis.fetch = async (upstreamRequest) => {
