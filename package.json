@@ -1,7 +1,7 @@
 {
   "name": "kotoha",
   "private": true,
-  "version": "2.12.0",
+  "version": "2.12.1",
   "type": "module",
   "scripts": {
     "build:math": "esbuild math-engine.js --bundle --platform=browser --format=iife --target=es2020 --minify --outfile=math-engine.bundle.js",

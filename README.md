@@ -1,3 +1,7 @@
+## v2.12.1
+
+- チャット画面のサイドバーからロゴアイコンを削除。Kotohaの文字表示とナビゲーションは維持。
+
 ## v2.12.0
 
 - メイン画面をビューポート内に固定し、ページ全体の縦スクロールを無効化。回答エリアだけを独立したスクロール領域として維持。
@@ -92,7 +96,7 @@
 
 # Kotoha
 
-**Current app version: `v2.12.0`**.
+**Current app version: `v2.12.1`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
