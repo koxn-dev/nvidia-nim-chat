@@ -1302,11 +1302,13 @@ async function runNemotronAuto(chat,message){
             execution:profile.execution,
             complexity_level:profile.level,
             complexity_score:profile.complexityScore,
+            classification_signals:profile.classificationSignals,
             rule_based_model_suggestion:profile.model,
             suggested_effort:profile.effort,
             available_tools:profile.allowedTools,
             task_summary:profile.reason
           },
+          available_models:['lightning','vl','ultra'].map(key=>({key,model_id:NEMOTRON_IDS[key],available:state.models.some(item=>item.id===NEMOTRON_IDS[key])})),
           recent_context:autoHistoryText(context,5000)
         };
         const routing=await invokeAuto('vl',[
@@ -1315,6 +1317,10 @@ async function runNemotronAuto(chat,message){
         ],'off',{stream:false,maxTokens:500,temperature:0});
         const routeDecision=NimNemotronAuto.parseModelRouting(routing.text);
         profile=NimNemotronAuto.applyModelRouting(profile,routeDecision,state.models);
+        const ultraAvailable=state.models.some(item=>item.id===NEMOTRON_IDS.ultra);
+        if(profile.level==='hard'&&!ultraAvailable){
+          log('Ultra 550B','', '難問として判定しましたが、このNVIDIA API接続の利用可能モデル一覧にUltraがありません。Super VLへフォールバックしています。');
+        }
         log('Super VL 120B','off','初期振り分け完了: '+autoModelLabel(profile.model)+'。'+routeDecision.reason);
       }catch(error){
         if(error.name==='AbortError')throw error;

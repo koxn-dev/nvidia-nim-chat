@@ -431,3 +431,31 @@ test("initial model routing respects availability and the hard-task safety floor
  assert.equal(auto.applyModelRouting(hard,{model:"ultra",reason:"難問"},vlOnly).model,"vl");
  assert.equal(auto.applyModelRouting(base,{model:"ultra",reason:"未接続"},vlOnly).model,"vl");
 });
+
+test("hard math detection catches competition, integer and multi-condition problems",()=>{
+ const cases=[
+  "数学コンテストの整数問題を解いて",
+  "正の整数a,b,cで a^2+b^2+c^2=abc を満たす組をすべて求めて",
+  "すべての正の実数x,yについて成り立つ不等式を証明して",
+  "場合分けが必要な難関図形問題を解き、最大値を求めて",
+  "数学オリンピックの発展問題に別解も付けて答えて"
+ ];
+ for(const prompt of cases){
+  const profile=auto.classifyTask(prompt,[]);
+  assert.equal(profile.level,"hard",prompt+" should be hard");
+  assert.equal(profile.model,"ultra",prompt+" should route to Ultra");
+ }
+});
+test("routine school algebra remains on VL while proof-heavy multi-condition math rises to Ultra",()=>{
+ const routine=auto.classifyTask("中学数学の一次方程式 3x+5=20 を解いて",[]);
+ const hard=auto.classifyTask("整数x,y,zが複数の条件を満たすとき、全ての解を場合分けして必要十分性も証明して",[]);
+ assert.equal(routine.model,"vl");
+ assert.equal(hard.model,"ultra");
+ assert.ok(hard.classificationSignals.length>0);
+});
+test("VL initial router decision cannot downgrade a deterministically hard math profile",()=>{
+ const models=auto.ORDER.map(key=>({id:auto.IDS[key]}));
+ const hard=auto.classifyTask("数学コンテストの難問を解いて",[]);
+ const result=auto.applyModelRouting(hard,{model:"vl",reason:"120B judge chose VL"},models);
+ assert.equal(result.model,"ultra");
+});
