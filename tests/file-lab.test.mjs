@@ -48,7 +48,7 @@ test('preserves headings, lists, tables and image alt text from HTML',()=>{
  assert.match(text,/A \| B/);assert.match(text,/1 \| 2/);assert.match(text,/\[画像: Chart\]/);
 });
 test('extracts RTF paragraph, tab and Unicode content',()=>{
- const text=files.rtfToText(String.raw`{\rtf1\ansi Hello\par World\tab test \u2605?}`);
+ const text=files.rtfToText(String.raw`{\rtf1\ansi Hello\par World\tab test \u9733?}`);
  assert.match(text,/Hello/);assert.match(text,/World/);assert.match(text,/test/);assert.match(text,/★/);
 });
 test('ZIP budget skips oversized, high-ratio and unknown-size entries',()=>{
