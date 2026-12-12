@@ -1286,7 +1286,7 @@ async function runNemotronAuto(chat,message){
     log('Task Optimizer',profile.effort,'分類: '+profile.kind+' / 複雑度: '+profile.complexityScore+'/10 / 実行経路: '+profile.execution+' / 回答モデル: '+autoModelLabel(profile.model)+'。'+profile.reason+(profile.contextualPromptUsed?'（直前の依頼文脈を引き継ぎ）':''));
     let plan={route:profile.model==='ultra'?'ultra':'super_vl',reasoning_effort:profile.effort==='high'?'high':(profile.effort==='medium'?'medium':'low'),calc_tasks:[],reason:profile.reason};
     const calcIntent=profile.kind==='math'||(['document','artifact'].includes(profile.kind)&&NimNemotronAuto.fallbackCalcTasks(classificationPrompt).length>0);
-    const plannerKey=state.models.some(item=>item.id===NEMOTRON_IDS.lightning)?'lightning':(state.models.some(item=>item.id===NEMOTRON_IDS.vl)?'vl':(state.models.some(item=>item.id===NEMOTRON_IDS.ultra)?'ultra':null));
+    const plannerKey=NimNemotronAuto.choosePlannerModel(profile,state.models);
     if(calcIntent){
       const localTasks=NimNemotronAuto.fallbackCalcTasks(classificationPrompt);
       if(localTasks.length){

@@ -69,6 +69,37 @@ test("routes quick prompts to Bolt, medium prompts to VL, and difficult tasks to
  assert.equal(auto.classifyTask("中学数学の一次方程式を説明して",[]).model,"vl");
  assert.equal(auto.classifyTask("このアルゴリズムの詳細設計と計算量証明を行って",[]).model,"ultra");
 });
+test("Lightning is reserved for trivial arithmetic; mathematical reasoning uses VL or Ultra",()=>{
+ const arithmetic=auto.classifyTask("17*23を計算して",[]);
+ assert.equal(arithmetic.model,"lightning");
+ assert.equal(arithmetic.effort,"off");
+ const algebra=auto.classifyTask("二次方程式 x^2 - 5x + 6 = 0 を解いて",[]);
+ assert.equal(algebra.model,"vl");
+ assert.equal(algebra.effort,"medium");
+ const functionProblem=auto.classifyTask("二次関数 y=x^2-4x+1 の最大値と最小値を求めて",[]);
+ assert.equal(functionProblem.model,"vl");
+ const hard=auto.classifyTask("数列 a_n の漸化式を解いて一般項を導出し、収束することを厳密に証明して",[]);
+ assert.equal(hard.model,"ultra");
+ assert.equal(hard.effort,"high");
+ assert.ok(hard.complexityScore>=5);
+ assert.ok(hard.classificationSignals.includes("math_proof"));
+});
+test("math formula planning prefers capable models and only falls back to Lightning when necessary",()=>{
+ const all=auto.ORDER.map(key=>({id:auto.IDS[key]}));
+ const ordinary=auto.classifyTask("二次方程式 x^2 - 5x + 6 = 0 を解いて",[]);
+ const hard=auto.classifyTask("微分方程式の一般解を求めて証明して",[]);
+ assert.equal(auto.choosePlannerModel(ordinary,all),"vl");
+ assert.equal(auto.choosePlannerModel(hard,all),"ultra");
+ assert.equal(auto.choosePlannerModel(hard,all.filter(item=>item.id!==auto.IDS.ultra)),"vl");
+ assert.equal(auto.choosePlannerModel(hard,[{id:auto.IDS.lightning}]),"lightning");
+});
+test("does not downgrade hard math to Lightning when a preferred model is available",()=>{
+ const all=auto.ORDER.map(key=>({id:auto.IDS[key]}));
+ const hard=auto.classifyTask("難しい数学の応用問題を場合分けして解き、解の個数を厳密に証明して",[]);
+ assert.equal(hard.model,"ultra");
+ assert.equal(auto.applyRoutingPolicy({thought:"route",next_action:"lightning",effort:"off",instruction:"",is_final:true},hard,[]).next_action,"ultra");
+ assert.equal(auto.normalizeTaskProfile(hard,all.filter(item=>item.id!==auto.IDS.ultra)).model,"vl");
+});
 test("prefers VL for image tasks and Omni for audio or video",()=>{
  assert.equal(auto.classifyTask("この問題を解いて",["image"]).model,"vl");
  assert.equal(auto.classifyTask("会話を文字起こしして",["audio"]).model,"omni");

@@ -1,10 +1,15 @@
 # NIM Studio
 
-**Current app version: `v2.8.14`**.
+**Current app version: `v2.8.15`**.
 
 GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで動く、NVIDIA NIM専用チャットクライアントです。フロントエンドに専用バックエンドやビルド工程は不要です。
 
-## Nemotron Auto v2.8.14
+## Nemotron Auto v2.8.15
+
+- Lightning (30B) は短い会話・単純な数値計算に限定。文字式、方程式、関数、文章題はSuper VL (120B)以上で処理
+- 証明・漸化式・微分方程式・複数条件の難問はUltra (550B total / 55B active)を優先
+- 数式構造化用のプランナーも通常はSuper VL、難問時はUltraを選び、上位モデルが利用可能なのにLightningへ落ちる経路を抑制
+- 式の複雑さ、未知数の数、方程式の数、難問・証明の指標を使う数学専用難易度判定を追加
 
 Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果を使って実行経路を再選択します。
 

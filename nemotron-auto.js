@@ -213,7 +213,7 @@
   '出力キーはthought / next_action / effort / instruction / is_finalの5個。',
   'thoughtはUI向けの短い作業状況だけ。内部推論や思考の逐語的な説明を出さない。',
   '通常会話・一般説明・文章生成だけならツールを呼ばず、短い依頼はlightning、中程度はvl、厳密な証明や複雑な設計だけultraを使う。',
-  'ルーティングの目安: 軽い一問一答はlightning、中程度の推論はvl、複雑な推論・厳密な証明はultra。',
+  'ルーティングの目安: Lightning (30B) は短い会話と単純な数値計算だけ。文字式を含む数学、方程式、関数、文章題は最低でもSuper VL (120B)、証明・漸化式・微分方程式・複数条件の難問はUltraを優先。',
   'tool:calcを利用する場合はJSONオブジェクト文字列をinstructionに指定し、exprには数式だけを入れる。',
   '記号積分はNerdamerが解けた場合だけ結果として返し、数値積分はGauss-Kronrod法の推定誤差を確認する。',
   '対応する計算操作: evaluate, simplify, factor, expand, differentiate_symbolic, differentiate_numeric, integrate_symbolic, integrate_numeric, solve, solve_system, limit, sum。',
@@ -336,6 +336,36 @@ function assessComplexity(text){
  score=Math.min(10,score);
  return {score,hard:strong||score>=5,signals};
 }
+function assessMathDifficulty(prompt,tasks=[]){
+ const value=String(prompt||'');
+ let score=0;const signals=[];
+ const rules=[
+  {name:'math_proof',pattern:/(数学的帰納法|厳密な.{0,16}証明|証明せよ|証明して|証明する|示せ|示して|導出して|一般項.{0,24}(?:求め|導出|証明)|一般解.{0,24}(?:求め|導出|証明)|必要十分条件|反例を示)/i,weight:5},
+  {name:'advanced_math_topic',pattern:/(微分方程式|偏微分|重積分|多重積分|線形代数|固有値|固有ベクトル|行列式|複素解析|複素数平面|フーリエ変換|ラプラス変換|無限級数|収束判定|関数方程式|合同式|整数問題|数学オリンピック|多変数解析)/i,weight:5},
+  {name:'math_challenge',pattern:/(難問|難しい.{0,12}(?:数学|問題|計算)|発展問題|応用問題|大学数学|数学III|数学C|数III|数C|競技数学)/i,weight:3},
+  {name:'multi_step_math',pattern:/(場合分け|複数の条件|条件をすべて満た|条件を満たす.{0,20}(?:整数|数|解)|解の個数|最大値.{0,20}最小値|複数の式|別解|途中式を含め|段階的に解)/i,weight:2},
+  {name:'higher_math_topic',pattern:/(漸化式|数列|極限|微積分|微分積分|ベクトル|三角関数|確率分布|条件付き確率|行列|級数|収束|不等式)/i,weight:2}
+ ];
+ for(const rule of rules)if(rule.pattern.test(value)){score+=rule.weight;signals.push(rule.name);}
+ const expressions=(Array.isArray(tasks)?tasks:[]).map(task=>String(task&&task.expr||''));
+ const variables=new Set(expressions.flatMap(expr=>Array.from(expr.matchAll(/\b[a-z]\b/gi),match=>match[0].toLowerCase())));
+ const operators=expressions.reduce((sum,expr)=>sum+(expr.match(/[+\-*/^=<>]/g)||[]).length,0);
+ const equations=expressions.reduce((sum,expr)=>sum+(expr.match(/=/g)||[]).length,0);
+ if(variables.size>=3){score++;signals.push('multiple_math_variables');}
+ if(operators>=8){score++;signals.push('long_math_expression');}
+ if(operators>=14){score++;signals.push('dense_math_expression');}
+ if(equations>=2){score+=2;signals.push('multiple_equations');}
+ if(Array.isArray(tasks)&&tasks.length>=3){score++;signals.push('multiple_calc_tasks');}
+ return {score:Math.min(10,score),hard:score>=5,signals};
+}
+function isTrivialNumericMath(prompt,tasks=[]){
+ const text=String(prompt||'').trim();
+ if(text.length>100||/(文章題|解法|解き方|考え方|理由|説明|証明|条件|場合分け|関数|方程式|難問|難しい|応用|発展|途中式)/i.test(text))return false;
+ if(!Array.isArray(tasks)||tasks.length!==1||tasks[0]?.op!=='evaluate')return false;
+ const expression=String(tasks[0].expr||'').replace(/\s+/g,'');
+ if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[+\-*/^%][+-]?(?:\d+(?:\.\d*)?|\.\d+))*$/.test(expression))return false;
+ return (expression.match(/[+\-*/^%]/g)||[]).length<=3;
+}
 function stableValue(value){
  if(Array.isArray(value))return '['+value.map(stableValue).join(',')+']';
  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableValue(value[key])).join(',')+'}';
@@ -349,12 +379,15 @@ function classifyTask(prompt,mediaKinds,options={}){
  const currentText=String(prompt||'').trim(),contextual=resolveClassificationText(currentText,options);
  const text=contextual.text,kinds=new Set(Array.isArray(mediaKinds)?mediaKinds:[]);
  const hasDocuments=Number(options&&options.documentCount)>0;
- const complexity=assessComplexity(text),hard=complexity.hard;
+ const complexity=assessComplexity(text);
  const simple=/^(こんにちは|こんばんは|おはよう(?:ございます)?|ありがとう(?:ございます)?|了解|はい|いいえ|OK|ok|ありがとう！?)[。！! ]*$/i.test(text)
   ||/^(?:この文を英語にして|英語に訳して|誤字だけ直して|一言で返して|短く言い換えて|短く挨拶して)[。！! ]*$/i.test(text)
   ||(text.length<=36&&/(とは何|って何|何度|どこですか|いつですか|誰ですか|首都|人口|面積|単位|定義)/i.test(text)&&!/(なぜ|理由|仕組み|説明|比較|証明)/i.test(text));
  const localMath=fallbackCalcTasks(text);
  const mathIntent=isMathIntent(text);
+ const mathDifficulty=mathIntent?assessMathDifficulty(text,localMath):{score:0,hard:false,signals:[]};
+ const hard=complexity.hard||mathDifficulty.hard;
+ const trivialNumericMath=mathIntent&&isTrivialNumericMath(text,localMath);
  const pythonCode=(()=>{try{return extractPythonCode(text);}catch(_){return null;}})();
  const explicitPython=!!pythonCode&&/(?:実行|動か|走らせ|試して|run|execute)/i.test(text);
  const timeIntent=/(?:今何時|現在時刻|現在の時刻|今日の日付|現在の日付|何月何日|何曜日)/i.test(text);
@@ -410,7 +443,11 @@ function classifyTask(prompt,mediaKinds,options={}){
   kind='artifact';execution='local-artifact-generation';requiresToolLoop=true;allowedTools=TOOL_GROUPS.artifact;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='必要なデータを整理して実ファイルを生成する';toolBudget={rounds:5,calls:8};
  }else if(mathIntent){
   kind='math';execution=localMath.length?'math-worker':'nim-parse-then-math-worker';requiresToolLoop=!localMath.length;allowedTools=localMath.length?[]:TOOL_GROUPS.math;
-  model=hard?'ultra':(localMath.length<=1?'lightning':'vl');effort=hard?'high':(localMath.length<=1?'off':'low');toolModel=hard?'ultra':'vl';reason=localMath.length?'確定できる式はブラウザ内Math Workerで直接計算する':'式の構造化だけNIMに依頼し、計算本体はローカルで行う';toolBudget={rounds:3,calls:4};
+  model=hard?'ultra':(trivialNumericMath?'lightning':'vl');
+  effort=hard?'high':(trivialNumericMath?'off':'medium');
+  toolModel=hard?'ultra':'vl';
+  reason=hard?'数学的な難易度・証明要件・式の複雑さを検出したためUltraを優先':(trivialNumericMath?'単純な数値式なのでLightningで即時計算':'数学的な解法・解釈が必要なためSuper VLを使用');
+  toolBudget={rounds:3,calls:4};
  }else if(simple){
   kind='conversation';execution='nim-direct';reason='短い会話・定型変換なのでLightningで直接回答';
  }
@@ -423,12 +460,12 @@ function classifyTask(prompt,mediaKinds,options={}){
   if(toolModel==='lightning')toolModel='vl';
  }
  return {
-  level:kind==='media'?'media':(kind==='visual'?'visual':(hard?'hard':(simple?'simple':'medium'))),
+  level:kind==='media'?'media':(kind==='visual'?'visual':(hard?'hard':((simple||trivialNumericMath)?'simple':'medium'))),
   model,effort,reason,kind,execution,requiresToolLoop,
   allowedTools:[...new Set(allowedTools)],toolModel,toolBudget,
   localMathTaskCount:localMath.length,
-  complexityScore:complexity.score,
-  classificationSignals:[...complexity.signals,...(contextual.usedContext?['follow_up_context']:[])],
+  complexityScore:Math.max(complexity.score,mathDifficulty.score),
+  classificationSignals:[...complexity.signals,...mathDifficulty.signals,...(contextual.usedContext?['follow_up_context']:[])],
   contextualPromptUsed:contextual.usedContext
  };
 }
@@ -474,6 +511,11 @@ function normalizeTaskProfile(profile,models){
  const normalized={level,model,effort,reason};
  return hasStrategy?{...normalized,kind,execution,requiresToolLoop,allowedTools,toolModel,toolBudget,localMathTaskCount,complexityScore,classificationSignals,contextualPromptUsed}:normalized;
 }
+function choosePlannerModel(profile,models){
+ const available=new Set((Array.isArray(models)?models:[]).map(item=>String(item&&item.id||'')));
+ const order=profile&&profile.level==='hard'?['ultra','vl','lightning']:['vl','ultra','lightning'];
+ return order.find(key=>available.has(IDS[key]))||null;
+}
 function applyRoutingPolicy(decision,profile,pendingKinds){
   const pending=new Set(Array.isArray(pendingKinds)?pendingKinds:[]);
   if(pending.has('audio')||pending.has('video'))return {...decision,next_action:'omni',effort:'low',is_final:false,instruction:decision.instruction||'未解析の音声・動画だけを解析し、内容を正確なテキストカルテにしてください。'};
@@ -506,5 +548,5 @@ function fallbackModel(model){
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,shouldUseRouter,TOOL_GROUPS,DOCUMENT_TOOL_NAMES,applyRoutingPolicy,fallbackModel,isContextualFollowUp,resolveClassificationText,assessComplexity,toolCallSignature});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,choosePlannerModel,assessMathDifficulty,isTrivialNumericMath,shouldUseRouter,TOOL_GROUPS,DOCUMENT_TOOL_NAMES,applyRoutingPolicy,fallbackModel,isContextualFollowUp,resolveClassificationText,assessComplexity,toolCallSignature});
 })(globalThis);
