@@ -1,10 +1,10 @@
-## v2.8.30
+## v2.9.0
 
-- 自動ルーティングの表示名を **Kotoha-Nexus** に変更。製品ブランドは **Kotoha** のまま維持し、NVIDIA NIMの実モデルIDとルーティングは変更なし。
-- ブラウザーのタブに表示されるサイトタイトルを **Kotoha-Nexus** に統一。
-- 新規チャット画面に「数学を解説」「コードを作成」「調べて比較」の入力例を追加。クリックすると入力欄へ挿入され、送信は利用者が行う。
-- 継続実行トグルと毎分上限の表示はKotoha自動選択モードのときだけ表示し、個別NVIDIAモデル選択時の入力欄をすっきり整理。
-- サイドバーの重複ラベルと補足表示を整理し、ウェルカム画面のブランド重複表記を削除。
+- Kotohaの自動実行機能を4つの専門プロファイルに再編。**Kotoha-Orbit**（統括・自動ルーティング）、**Kotoha-Axiom**（論理・数理検証）、**Kotoha-Atlas**（調査・知識探索）、**Kotoha-Forge**（開発・コード生成）を追加。
+- モードは会話ごとに保存。回答の表示名とオーケストレーションログにも選択したプロファイル名を表示。
+- 各プロファイルは同じNemotron実行基盤を共有し、NVIDIA NIMの実在モデルIDを偽装せず、Math Worker・Python・検索・ファイル生成を依頼内容に応じて使い分ける。
+- Axiomは数式タスクをMath Workerへ優先し、前提・定義・証明・反例を分けて検証。Atlasは調査時にWeb・論文・Wikipedia・原文取得を組み合わせ、Forgeは実行・テスト・成果物作成が必要な開発依頼で対応ツールを優先。
+- ブラウザーのタブ名を **Kotoha Studio** に変更。製品ブランドと4つの専門プロファイルを区別。
 
 ## v2.8.26
 
@@ -33,9 +33,9 @@
 
 # Kotoha
 
-**Current app version: `v2.8.30`**.
+**Current app version: `v2.9.0`**.
 
-Kotoha is the product brand. **Kotoha-Nexus** is its automatic routing assistant identity, powered by NVIDIA NIM models available to the configured account; it is not a separate model checkpoint.
+Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
 ## Python / Math Workerの起動修正（v2.8.24）
 - Pyodide 314.0.8の仕様に合わせ、Python WorkerをES Module Workerへ変更。公式の`pyodide.mjs`から`loadPyodide`を読み込み、旧式`importScripts()`を廃止しました。
@@ -85,7 +85,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - Python / 数学Workerのキャッシュ識別子をアプリのバージョンに統一し、古いWorkerコードが残る可能性を低減。
 
 
-## Nemotron Auto v2.8.24
+## Kotoha専門プロファイルの自動実行エンジン（Nemotron Auto） v2.9.0
 
 - Lightning (30B) は短い会話・単純な数値計算に限定。文字式、方程式、関数、文章題はSuper VL (120B)以上で処理
 - 証明・漸化式・微分方程式・複数条件の難問はUltra (550B total / 55B active)を優先
@@ -239,7 +239,7 @@ PDF・Word・Excel・PowerPointなどは従来どおりブラウザー内でテ�
 - KaTeXはjsDelivr CDNから読み込みます。CDNへの接続がブロックされている環境では数式の組版表示のみ利用できません。
 
 
-## Nemotron Auto（v2.1.0）
+## Nemotron Auto基盤（v2.1.0）
 
 Nemotron Autoは、Omni・Super VL・Ultraの必須3モデルがNVIDIA NIMの `/v1/models` に存在するときに利用できます。Lightningは高速回答・司令塔の優先モデル、Boltは任意の予備モデルです。Lightningがない場合はSuper VLが司令塔を代行します。
 

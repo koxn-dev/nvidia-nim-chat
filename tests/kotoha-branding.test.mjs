@@ -6,23 +6,26 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const html = read("index.html");
 const app = read("app.js");
 const auto = read("nemotron-auto.js");
+const profiles = read("kotoha-profiles.js");
 
 test("Kotoha is the visible product and assistant name", () => {
-  assert.match(html, /<title>Kotoha-Nexus<\/title>/);
+  assert.match(html, /<title>Kotoha Studio<\/title>/);
   assert.match(html, /<strong>Kotoha<\/strong>/);
   assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
-  assert.match(app, /autoOption\.textContent='Kotoha-Nexus'/);
-  assert.match(app, /message\.model='Kotoha-Nexus'/);
+  assert.match(app, /option\.textContent=profile\.label/);
+  assert.match(app, /message\.model=selectedProfile\.label/);
   assert.match(app, /'ツール結果':'Kotoha'/);
 });
 
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.9\.0/);
+  for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
 test("Kotoha continuous controls are only visible when Kotoha auto routing is selected", () => {
-  assert.match(app, /const visible=modelId===NEMOTRON_AUTO_ID/);
+  assert.match(app, /const visible=!!profile/);
   assert.match(app, /button\.hidden=!visible;rate\.hidden=!visible/);
 });
 
