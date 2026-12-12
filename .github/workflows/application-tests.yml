@@ -25,6 +25,7 @@ jobs:
           node --check nemotron-auto.js
           node --check worker/index.js
           node --check worker/search.js
+          node --check worker/fetch.js
           node --check welcome-intelligence.js
           node --check math-engine.js
           node --check math-worker.js
@@ -69,4 +70,8 @@ jobs:
             --data '{"provider":"invalid-provider","query":"route smoke test"}')"
           test "$search_status" = "400"
           grep -Fqi "access-control-allow-origin: $APP_ORIGIN" /tmp/search-route.headers
-          echo "Worker preflight, CORS, credential guard, origin guard and search route passed."
+          unsafe_fetch_status="$(curl -sS -o /tmp/unsafe-fetch.json -w '%{http_code}' \
+            "$WORKER_URL/v1/fetch-url" -X POST -H "Origin: $APP_ORIGIN" \
+            -H 'Content-Type: application/json' --data '{"url":"http://127.0.0.1/"}')"
+          test "$unsafe_fetch_status" = "400"
+          echo "Worker preflight, CORS, credential guard, origin guard, search route and fetch-url validation passed."
