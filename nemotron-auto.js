@@ -441,7 +441,9 @@ function classifyTask(prompt,mediaKinds,options={}){
  let kind='general',execution='nim-only',reason='不要なツールを呼ばず、適切なNIMモデルで直接回答';
  let allowedTools=[],requiresToolLoop=false,toolModel='lightning',toolBudget={rounds:2,calls:3};
  let model=hard?'ultra':(simple?'lightning':'vl'),effort=hard?'high':(simple?'off':'low');
- if(kinds.has('audio')||kinds.has('video')){
+ if(casualConversation&&!kinds.size&&!hasDocuments){
+  kind='conversation';execution='nim-direct';model='lightning';effort='off';reason='挨拶・雑談として直接応答';
+ }else if(kinds.has('audio')||kinds.has('video')){
   kind='media';execution='omni-analysis';model='omni';effort='low';reason='音声・動画はOmniで一度だけ解析し、結果をNIMへ渡す';
  }else if(kinds.has('image')){
   kind='visual';execution='vl-vision';model=hard?'ultra':'vl';effort=hard?'high':'medium';reason='画像・図表は視覚モデルで解析し、必要な推論だけ追加する';
