@@ -9,8 +9,8 @@ const app = read("app.js");
 const pkg = JSON.parse(read("package.json"));
 const layout = css.slice(css.lastIndexOf("/* v2.12.0 — viewport-first layout"));
 
-test("v2.12.0 assets and package version stay in sync", () => {
-  assert.equal(pkg.version, "2.12.0");
+test("v2.12.2 assets and package version stay in sync", () => {
+  assert.equal(pkg.version, "2.12.2");
   assert.match(html, /v2\.12\.0/);
   assert.doesNotMatch(html, /2\.11\.1/);
   assert.match(html, /style\.css\?v=2\.12\.0/);
