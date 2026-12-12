@@ -451,7 +451,7 @@ function typesetMath(element) {
 
 
 let autoFollowMessages = true;
-const STREAM_RENDER_INTERVAL = 52;
+const STREAM_RENDER_INTERVAL = 72;
 
 function isMessagesNearBottom(threshold = 96) {
   if (!el.messages) return true;
@@ -492,7 +492,7 @@ function flushStreamingMessage(message) {
   const wasFollowing = autoFollowMessages && isMessagesNearBottom();
   const previousTop = container.scrollTop;
   body.innerHTML = globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
-  typesetMath(body);
+  // KaTeX runs once when updateMessage renders the completed response.
   if (wasFollowing) {
     autoFollowMessages = true;
     scrollMessagesToBottom();
@@ -669,7 +669,13 @@ function buildMessages(chat) {
   const summaryInstruction=shouldExplain?'回答には必要に応じて「考え方の要点」を3項目以内で簡潔に添えてください。前提・重要な判断基準・確認した事実を利用者向けに要約し、逐語的な内部思考や隠れた推論ログは出力しないでください。':'';
   const systemPrompt=[state.prefs.systemPrompt.trim(),summaryInstruction,'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。'].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
-  chat.messages.slice(0,-1).forEach((m)=>{
+  const selection=globalThis.NimChatContext
+    ?globalThis.NimChatContext.selectRecentMessages(chat.messages.slice(0,-1))
+    :{messages:chat.messages.slice(0,-1),omittedTurns:0};
+  if(selection.omittedTurns){
+    messages.push({role:'system',content:'会話が長くなったため、古い会話 '+selection.omittedTurns+' ターン分を省略しています。直近の会話と今回の依頼を優先して回答してください。'});
+  }
+  selection.messages.forEach((m)=>{
     const item={role:m.role,content:m.content===undefined?null:m.content};
     if(m.name)item.name=m.name;if(m.tool_call_id)item.tool_call_id=m.tool_call_id;
     if(m.tool_calls&&m.tool_calls.length)item.tool_calls=m.tool_calls;
@@ -1160,39 +1166,41 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
   const allowed=normalizedCalls.slice(0,Math.max(0,budget.calls-executed.length));
   if(!allowed.length)break;
   messages.push({role:'assistant',content:result.text||null,tool_calls:allowed.map(call=>call.apiCall)});
-  for(const call of allowed){
+  const batchResults=await NimToolBatch.execute(allowed,async call=>{
    const label=call.label||'ツール';
-   let content,ok=false;
-   if(call.validationError)content='ツール呼び出しを検証できませんでした: '+call.validationError;
-   else{
-    const signature=NimNemotronAuto.toolCallSignature(call.toolId,call.value);
-    const cached=seen.get(signature);
-    if(cached){
-     content=cached.content;ok=cached.ok;
-     log('Tool · '+label,'','同じ引数の実行結果を再利用し、重複実行を省略しました。');
-    }else{
-     log('Tool · '+label,'','AIが選択したツールを実行しています。');
+   if(call.validationError)return {content:'ツール呼び出しを検証できませんでした: '+call.validationError,ok:false};
+   log('Tool · '+label,'','AIが選択したツールを実行しています。');
+   try{
+    let content=await executeAutoToolCall(call,documentSources,state.controller?.signal);
+    if(typeof content==='string'){
      try{
-      content=await executeAutoToolCall(call,documentSources,state.controller?.signal);ok=true;
-      if(typeof content==='string'){
-       try{
-        const payload=JSON.parse(content);
-        if(Array.isArray(payload.__nimStudioArtifacts)){
-         const added=payload.__nimStudioArtifacts.filter(item=>item&&item.blobId&&item.filename);
-         added.forEach(item=>artifacts.push(item));
-         if(added.length)onArtifact(added);
-         delete payload.__nimStudioArtifacts;
-         content=JSON.stringify(payload);
-        }
-       }catch(_){}
+      const payload=JSON.parse(content);
+      if(Array.isArray(payload.__nimStudioArtifacts)){
+       const added=payload.__nimStudioArtifacts.filter(item=>item&&item.blobId&&item.filename);
+       added.forEach(item=>artifacts.push(item));
+       if(added.length)onArtifact(added);
+       delete payload.__nimStudioArtifacts;
+       content=JSON.stringify(payload);
       }
-     }catch(error){if(error.name==='AbortError')throw error;content='ツール実行エラー: '+error.message;}
-     seen.set(signature,{content:String(content??''),ok});
+     }catch(_){}
     }
+    return {content:String(content??''),ok:true};
+   }catch(error){
+    if(error.name==='AbortError')throw error;
+    return {content:'ツール実行エラー: '+error.message,ok:false};
    }
+  },{
+   cache:seen,
+   keyOf:call=>call.validationError?null:NimNemotronAuto.toolCallSignature(call.toolId,call.value),
+   serialKeyOf:call=>call.toolId==='tool:run_python'?'python':null,
+   maxConcurrency:4
+  });
+  for(const item of batchResults){
+   const call=item.item,label=call.label||'ツール',content=item.result.content,ok=item.result.ok;
+   if(item.reused)log('Tool · '+label,'','同じ引数の実行結果を再利用し、重複実行を省略しました。');
    executed.push({name:label,ok,error:ok?'':content});
    evidence.push({tool:call.apiCall.function.name,label,arguments:call.apiCall.function.arguments,ok,output:String(content??'').slice(0,16000)});
-   messages.push({role:'tool',tool_call_id:call.apiCall.id,name:call.apiCall.function.name,content:String(content).slice(0,16000)});
+   messages.push({role:'tool',tool_call_id:call.apiCall.id,name:call.apiCall.function.name,content:String(content??'').slice(0,16000)});
    log('Tool · '+label,'',ok?'実行結果をモデルへ返しました。':'失敗内容をモデルへ返し、修正方法を再判断させます。');
   }
  }
