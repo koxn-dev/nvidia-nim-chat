@@ -35,7 +35,7 @@ test("settings are split into nine complete, keyboard-accessible categories", ()
     ["model", ".model-options-section"],
     ["history", ".conversation-data-section"]
   ];
-  for (const [, selector] of categories) assert.ok(html.includes(selector), `missing settings section ${selector}`);
+  for (const [, selector] of categories) assert.ok(html.includes(selector.slice(1)), `missing settings section ${selector}`);
   for (const [id] of categories) assert.ok(app.includes(`id:'${id}'`), `missing settings tab ${id}`);
   assert.match(app, /function initSettingsTabs\(\)/);
   assert.match(app, /initSettingsTabs\(\);/);

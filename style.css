@@ -1665,7 +1665,7 @@ body{
   height:100%;
   overflow:hidden;
 }
-.main-panel{display:flex;flex-direction:column;min-width:0}
+.main-panel{display:flex;flex-direction:column;min-width:0;overflow:hidden}
 .topbar{
   flex:0 0 58px;
   height:58px;
