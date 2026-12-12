@@ -140,6 +140,9 @@
   throw new Error('許可されていないツールです');
  }
  const AUTO_TOOL_CALLS=Object.freeze({
+  read_canvas:{toolId:'tool:read_canvas',fields:[],label:'Canvas読み取りツール'},
+  update_canvas:{toolId:'tool:update_canvas',fields:['content'],types:{content:'string'},maxLengths:{content:180000},optional:['type','title'],optionalTypes:{type:'string',title:'string'},label:'Canvas更新ツール'},
+  run_canvas_python:{toolId:'tool:run_canvas_python',fields:[],optional:['code','packages','timeout_ms'],optionalTypes:{code:'string',packages:'string_array',timeout_ms:'number'},label:'Canvas Python実行ツール'},
   calculate:{toolId:'tool:calc',field:'expression',types:{expression:'string'},label:'計算ツール'},
   get_current_time:{toolId:'tool:time',field:null,label:'日時ツール'},
   fetch_url:{toolId:'tool:fetch_url',field:'url',label:'Web取得ツール'},

@@ -1,3 +1,11 @@
+## Canvas Workspace（v2.15.0）
+
+- チャット入力欄から新しいCanvasを作成し、HTML / Markdown / ソースコードを編集・プレビューできます。
+- ローカルのHTML・Markdown・テキスト・主要なソースファイルをCanvasへ読み込み、編集後にダウンロードできます（最大2 MiB）。
+- 編集内容はブラウザ内IndexedDBへ自動保存し、次回Canvasを開いたときに下書きを復元します。保存ボタンは下書き保存とファイルダウンロードを行います。
+- Nemotron AutoにCanvas読み取り・更新・Canvas上のPython実行ツールを追加。検索・添付文書の読取・数学計算・Python・成果物生成と組み合わせ、調査から実装・検証まで一連の作業を行えます。CanvasがHTMLのときはPythonとして誤実行しないよう形式を検査します。
+- HTMLプレビューは既存のsandbox iframeで実行し、外部ネットワーク・親ページDOM・ブラウザ保存領域へのアクセスを禁止します。
+
 ## v2.14.0 — Tool workflow & inline visuals
 - Tool orchestration now honors the task classifier's preferred tool model and requested execution budget before generic fallback policies.
 - If a mandatory tool task receives no function call, common deterministic actions (time, explicit URL fetch, web/paper/Wikipedia search, attachment listing) are automatically recovered when the tool is allowed.

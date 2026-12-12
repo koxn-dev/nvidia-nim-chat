@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const rich = readFileSync(new URL("../rich-content.js", import.meta.url), "utf8");
+const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const auto = readFileSync(new URL("../nemotron-auto.js", import.meta.url), "utf8");
+const orchestrator = readFileSync(new URL("../orchestrator-tools.js", import.meta.url), "utf8");
+const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+test("Canvas can be created independently and opened from the composer", () => {
+  assert.match(index, /id="canvasNewButton"/);
+  assert.match(rich, /function newCanvas\(\)/);
+  assert.match(rich, /panel\._newCanvas=newCanvas/);
+  assert.match(rich, /getCanvasSnapshot/);
+  assert.match(app, /truncated:snapshot\.content\.length>24000/);
+  assert.match(rich, /DOMContentLoaded.*ensureCanvasPanel/);
+});
+
+test("Canvas supports local text-file import and IndexedDB draft autosave", () => {
+  assert.match(index, /id="canvasOpenInput"/);
+  assert.match(rich, /function openLocalFile/);
+  assert.match(rich, /function persistDraft/);
+  assert.match(rich, /nim-studio\.v3\.canvasDraft/);
+  assert.match(rich, /scheduleAutosave\(\)/);
+});
+
+test("agent can read, update and execute the active Canvas with Python", () => {
+  for (const name of ["read_canvas", "update_canvas", "run_canvas_python"]) {
+    assert.ok(app.includes("name:'" + name + "'"), name);
+    assert.ok(orch.includes(name + ":{toolId:"), name);
+  }
+  assert.match(rich, /function updateCanvas\(data\)/);
+  assert.match(auto, /workflow:\['read_canvas','update_canvas','run_canvas_python'/);
+});
+
+test("Canvas-oriented requests are routed to cross-tool workflow", () => {
+  assert.match(auto, /workspaceIntent=/);
+  assert.match(auto, /kind='workspace';execution='canvas-cross-tool-workflow'/);
+  assert.match(auto, /'workspace'/);
+});
+
+test("Canvas workspace release metadata is aligned", () => {
+  assert.equal(pkg.version, "2.15.0");
+  assert.match(index, /app\.js\?v=2\.15\.0/);
+});
