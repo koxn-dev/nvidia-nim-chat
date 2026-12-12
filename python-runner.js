@@ -4,7 +4,7 @@
  let worker=null,ready=null,sequence=0,busy=false;
  function ensureWorker(){
   if(worker&&ready)return ready;
-  const instance=new Worker(new URL('./python-worker.js?v=2.8.18',document.baseURI),{name:'NIM Studio Python Sandbox'});
+  const instance=new Worker(new URL('./python-worker.js?v=2.8.22',document.baseURI),{type:'module',name:'NIM Studio Python Sandbox'});
   worker=instance;
   ready=new Promise((resolve,reject)=>{
    const startupTimer=setTimeout(()=>{clean();instance.terminate();if(worker===instance){worker=null;ready=null;}reject(new Error('Pythonランタイムの起動が120秒でタイムアウトしました'));},120000);

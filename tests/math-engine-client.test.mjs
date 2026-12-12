@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-let constructed=0,active=0,maxActive=0;
+let constructed=0,active=0,maxActive=0;const workerUrls=[];
 class FakeWorker{
- constructor(){constructed++;this.terminated=false;}
+ constructor(url){constructed++;workerUrls.push(String(url));this.terminated=false;}
  postMessage(data){
   active++;maxActive=Math.max(maxActive,active);
   setTimeout(()=>{
@@ -28,6 +28,7 @@ test("reuses a bounded worker pool across batches",async()=>{
  ]);
  assert.deepEqual(first.map(item=>item.result),["1+1","2+2","3+3","4+4"]);
  assert.equal(constructed,2);
+ assert.equal(workerUrls.every(url=>/math-worker\\.js\\?v=2\\.8\\.22$/.test(url)),true);
  assert.equal(maxActive,2);
  const second=await pool.executeBatch([{op:"evaluate",expr:"5+5"},{op:"evaluate",expr:"6+6"}]);
  assert.deepEqual(second.map(item=>item.result),["5+5","6+6"]);

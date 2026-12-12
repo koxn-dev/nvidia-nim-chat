@@ -1,6 +1,6 @@
 'use strict';
-importScripts('https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js');
-const emit=self.postMessage.bind(self),nativeFetch=self.fetch;
+import { loadPyodide } from 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs';
+const emit=self.postMessage.bind(self);
 let pyodidePromise=null;
 const PYODIDE_URL='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 function getRuntime(){
@@ -40,8 +40,7 @@ function lockdown(){
 }
 async function run(data){
  const py=await getRuntime();
- Object.defineProperty(self,'fetch',{value:nativeFetch,writable:true,configurable:true});
- const packages=detectedPackages(data.code,data.packages);
+  const packages=detectedPackages(data.code,data.packages);
  if(packages.length)await py.loadPackage(packages);
  lockdown();
  emit({type:'started',id:data.id});

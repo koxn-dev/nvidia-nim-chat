@@ -25,3 +25,29 @@ test('adds NumPy as a shared dependency for SciPy and Pandas',()=>{
  assert.deepEqual(runner.detectPackages('print("ok")',['scipy']),['numpy','scipy']);
  assert.deepEqual(runner.detectPackages('print("ok")',['pandas']),['numpy','pandas']);
 });
+
+test('starts Pyodide in a module Worker and receives a completed execution result',async()=>{
+ const created=[];
+ class FakeModuleWorker{
+  constructor(url,options){
+   this.url=String(url);this.options=options;this.listeners=new Map();this.terminated=false;created.push(this);
+   queueMicrotask(()=>this.emit('message',{data:{type:'ready'}}));
+  }
+  addEventListener(type,handler){if(!this.listeners.has(type))this.listeners.set(type,new Set());this.listeners.get(type).add(handler);}
+  removeEventListener(type,handler){this.listeners.get(type)?.delete(handler);}
+  emit(type,event){for(const handler of [...(this.listeners.get(type)||[])])handler(event);}
+  postMessage(message){
+   queueMicrotask(()=>this.emit('message',{data:{id:message.id,type:'result',stdout:'42\\n',stderr:'',result:'(result変数なし)',files:[],packages:[]}}));
+  }
+  terminate(){this.terminated=true;}
+ }
+ globalThis.Worker=FakeModuleWorker;
+ globalThis.document={baseURI:'https://studio.example/'};
+ const result=await runner.execute({code:'print(6 * 7)'});
+ assert.equal(created.length,1);
+ assert.match(created[0].url,/python-worker\\.js\\?v=2\\.8\\.22$/);
+ assert.equal(created[0].options.type,'module');
+ assert.equal(result.stdout,'42\\n');
+ assert.deepEqual(result.files,[]);
+ runner.stop();
+});
