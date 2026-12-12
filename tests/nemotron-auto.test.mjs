@@ -459,3 +459,17 @@ test("VL initial router decision cannot downgrade a deterministically hard math 
  const result=auto.applyModelRouting(hard,{model:"vl",reason:"120B judge chose VL"},models);
  assert.equal(result.model,"ultra");
 });
+
+test('paper and web searches use bounded per-tool execution budgets',()=>{
+ const papers=auto.toolExecutionPolicy('paper-search');
+ assert.deepEqual(papers,{rounds:3,calls:4,perTool:{search_papers:2,fetch_url:2}});
+ assert.deepEqual(auto.toolExecutionPolicy('web'),{rounds:2,calls:2,perTool:{fetch_url:2}});
+ assert.equal(auto.toolExecutionPolicy('conversation'),null);
+});
+test('only transient provider and network errors are retryable',()=>{
+ assert.equal(auto.isRetryableToolFailure('HTTP 503'),true);
+ assert.equal(auto.isRetryableToolFailure('検索がタイムアウトしました。'),true);
+ assert.equal(auto.isRetryableToolFailure('ページ取得に失敗しました (HTTP 404)'),false);
+ assert.equal(auto.isRetryableToolFailure('HTTP 403 forbidden'),false);
+ assert.equal(auto.isRetryableToolFailure('ツール引数が正しいJSONではありません'),false);
+});
