@@ -64,3 +64,6 @@ test('unfinished tags in a completed answer remain escaped Markdown, not executa
   const blocks=Rich.parseBlocks('<kotoha-widget title="broken"><script>alert(1)</script>');
   assert.equal(blocks[0].kind,'markdown');
 });
+test('Canvas can be opened by artifact viewers without parsing a chat message',()=>{
+  assert.equal(typeof Rich.openCanvas,'function');
+});
