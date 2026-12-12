@@ -48,3 +48,10 @@ test("chat composer exposes a persisted toggle for continuous mode and displays 
   assert.match(app, /persist\(\);\s*updateAgentModeControl\(\)/);
   assert.match(app, /if\(state\.busy\)\{setStatus\('実行中のモード変更はできません/);
 });
+
+
+test("RPM indicator is hidden when continuous execution is off and active only when on",()=>{
+  assert.match(app,/rate\.hidden=!visible\|\|!enabled/);
+  assert.match(app,/rate\.textContent='稼働中 · 上限 '\+rpm\+' RPM'/);
+  assert.match(app,/rate\.classList\.toggle\('is-active',enabled\)/);
+});

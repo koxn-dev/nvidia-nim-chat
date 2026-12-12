@@ -7,6 +7,8 @@ const html = read("index.html");
 const app = read("app.js");
 const auto = read("nemotron-auto.js");
 const profiles = read("kotoha-profiles.js");
+const css = read("style.css");
+const welcome = read("welcome-intelligence.js");
 
 test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<title>Kotoha Studio<\/title>/);

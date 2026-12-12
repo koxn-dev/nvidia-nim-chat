@@ -55,9 +55,7 @@
     return context;
   }
   function buildFallback(context){
-    const weather=context&&context.weather;
-    const message=weather?weather.location+'は'+weather.condition+'で、現在'+weather.temperatureC+'℃です。今日も気になることを一緒に探究してみましょう。':(context.date+'（'+context.weekday+'）です。気になることを、今日も一緒に探究してみましょう。');
-    return {greeting:context.greeting||'こんにちは。',message};
+    return {greeting:context&&context.greeting||'こんにちは。',message:'Kotoha-Orbit が待機中です。質問やアイデアを気軽に聞かせてください。'};
   }
   function parseGreetingResponse(raw){
     let text=String(raw||'').trim();if(!text)return null;

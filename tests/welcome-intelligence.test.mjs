@@ -4,10 +4,12 @@ import '../welcome-intelligence.js';
 
 const welcome=globalThis.NimWelcomeIntelligence;
 
-test('local greeting changes with the browser-local hour',()=>{
+test('local greeting changes with the browser-local hour and time is zero-padded',()=>{
   const morning=welcome.getLocalContext(new Date('2026-12-08T00:00:00Z'),'Asia/Tokyo');
   const daytime=welcome.getLocalContext(new Date('2026-12-08T04:00:00Z'),'Asia/Tokyo');
   const evening=welcome.getLocalContext(new Date('2026-12-08T10:00:00Z'),'Asia/Tokyo');
+  const sixteenOhEight=welcome.getLocalContext(new Date('2026-12-08T07:08:00Z'),'Asia/Tokyo');
+  assert.equal(sixteenOhEight.time,'16:08');
   assert.equal(morning.greeting,'おはようございます。');
   assert.equal(daytime.greeting,'こんにちは。');
   assert.equal(evening.greeting,'こんばんは。');
@@ -21,11 +23,13 @@ test('weather code labels include clear, snow and thunderstorm',()=>{
   assert.equal(welcome.weatherLabel(999),'天気情報');
 });
 
-test('fallback uses only supplied weather and otherwise omits weather claims',()=>{
+test('fallback welcome copy does not duplicate date or weather metadata',()=>{
   const base={greeting:'こんばんは。',date:'12月8日',weekday:'火曜日',weather:null};
-  assert.match(welcome.buildFallback(base).message,/12月8日/);
-  assert.doesNotMatch(welcome.buildFallback(base).message,/気温|℃|雨|雪/);
-  assert.match(welcome.buildFallback({...base,weather:{location:'飛騨市',condition:'雪',temperatureC:1.2}}).message,/雪で、現在1.2℃/);
+  const view=welcome.buildFallback(base);
+  assert.equal(view.greeting,'こんばんは。');
+  assert.match(view.message,/Kotoha-Orbit が待機中/);
+  assert.doesNotMatch(view.message,/12月8日|火曜日|気温|℃|雨|雪/);
+  assert.equal(welcome.buildFallback({...base,weather:{location:'飛騨市',condition:'雪',temperatureC:1.2}}).message,view.message);
 });
 
 test('JSON and plain-text model output are normalized safely',()=>{

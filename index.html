@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Kotoha — 質問、調査、プログラミング、ファイル分析を支援するAIアシスタント">
   <title>Kotoha Studio</title>
-  <link rel="stylesheet" href="style.css?v=2.9.9">
+  <link rel="stylesheet" href="style.css?v=2.10.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
@@ -32,6 +32,7 @@
       <div class="model-area">
         <span class="status-dot"></span>
         <select id="model" disabled aria-label="使用モデル"><option>APIキーを設定してください</option></select>
+        <span class="model-role-badge" id="modelRoleBadge" hidden>自動運転</span>
         <span class="temporary-chat-badge" id="temporaryChatBadge" hidden><span class="material-symbols-rounded" aria-hidden="true">history_toggle_off</span> 一時チャット</span>
         <button class="icon-button" id="refresh" title="モデル一覧を更新・失敗モデルを再確認" aria-label="モデル一覧を更新・失敗モデルを再確認"><span class="material-symbols-rounded" aria-hidden="true">refresh</span></button>
       </div>
@@ -40,7 +41,7 @@
         
         <button class="icon-button mobile-new-chat" id="newChatTop" title="新しいチャット" aria-label="新しいチャット"><span class="material-symbols-rounded" aria-hidden="true">edit_square</span></button>
         <button class="icon-button" id="settingsTop" title="設定" aria-label="設定"><span class="material-symbols-rounded" aria-hidden="true">settings</span></button>
-        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.9.9</span>
+        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.10.0</span>
       </div>
     </header>
 
@@ -54,8 +55,12 @@
           <button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button>
           <button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button>
           <button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button>
+          <button type="button" class="welcome-prompt" data-prompt="この主張の前提・推論・反例を検討し、論理的な矛盾がないか検証して">論理を検証</button>
         </div>
-        <button class="primary-button" id="welcomeSettings">接続を設定する →</button>
+        <div class="welcome-setup-banner" id="welcomeSetupBanner" hidden role="status">
+          <span>APIキーを設定するとKotohaを利用できます。</span>
+          <button class="welcome-setup-button" id="welcomeSettings2" type="button">APIキーを設定</button>
+        </div>
       </div>
     </section>
 
@@ -260,23 +265,23 @@
 
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
-<script src="markdown.js?v=2.9.9"></script>
-<script src="model-adapter.js?v=2.9.9"></script>
-<script src="model-catalog.js?v=2.9.9"></script>
-<script src="file-lab.js?v=2.9.9"></script>
-<script src="python-runner.js?v=2.9.9"></script>
-<script src="artifact-lab.js?v=2.9.9"></script>
-<script src="reasoning-config.js?v=2.9.9"></script>
-<script src="nvcf.js?v=2.9.9"></script>
-<script src="image-transport.js?v=2.9.9"></script>
-<script src="nemotron-auto.js?v=2.9.9"></script>
-<script src="math-engine-client.js?v=2.9.9"></script>
-<script src="orchestrator-tools.js?v=2.9.9"></script>
-<script src="welcome-intelligence.js?v=2.9.9"></script>
-<script src="chat-context.js?v=2.9.9"></script>
-<script src="tool-batch.js?v=2.9.9"></script>
-<script src="request-rate-limiter.js?v=2.9.9"></script>
-<script src="kotoha-profiles.js?v=2.9.9"></script>
-<script src="app.js?v=2.9.9"></script>
+<script src="markdown.js?v=2.10.0"></script>
+<script src="model-adapter.js?v=2.10.0"></script>
+<script src="model-catalog.js?v=2.10.0"></script>
+<script src="file-lab.js?v=2.10.0"></script>
+<script src="python-runner.js?v=2.10.0"></script>
+<script src="artifact-lab.js?v=2.10.0"></script>
+<script src="reasoning-config.js?v=2.10.0"></script>
+<script src="nvcf.js?v=2.10.0"></script>
+<script src="image-transport.js?v=2.10.0"></script>
+<script src="nemotron-auto.js?v=2.10.0"></script>
+<script src="math-engine-client.js?v=2.10.0"></script>
+<script src="orchestrator-tools.js?v=2.10.0"></script>
+<script src="welcome-intelligence.js?v=2.10.0"></script>
+<script src="chat-context.js?v=2.10.0"></script>
+<script src="tool-batch.js?v=2.10.0"></script>
+<script src="request-rate-limiter.js?v=2.10.0"></script>
+<script src="kotoha-profiles.js?v=2.10.0"></script>
+<script src="app.js?v=2.10.0"></script>
 </body>
 </html>

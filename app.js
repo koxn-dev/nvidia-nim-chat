@@ -57,8 +57,10 @@ let welcomeRefreshPromise=null;
 let welcomeRefreshRequested=false;
 let welcomeGenerationKey='';
 let welcomeAbortController=null;
-function welcomeCacheKey(context){return [context.date,context.period,state.ui.weatherLocation||'飛騨市',context.weather?context.weather.condition+'|'+context.weather.temperatureC:'no-weather'].join('|');}
+function welcomeCacheKey(context){return ['v2',context.date,context.period,state.ui.weatherLocation||'飛騨市',context.weather?context.weather.condition+'|'+context.weather.temperatureC:'no-weather'].join('|');}
 function welcomeFallback(context){return globalThis.NimWelcomeIntelligence.buildFallback(context);}
+function updateWelcomeSettingsCTA(){const banner=$('#welcomeSetupBanner');if(banner)banner.hidden=hasApiKey();}
+function updateModelRoleBadge(){const badge=$('#modelRoleBadge');if(!badge)return;const modelId=activeChat()?.model||el.model.value||'';const profile=KOTOHA_PROFILES.get(modelId);badge.hidden=!profile;badge.textContent=profile?'自動運転':'';badge.title=profile?'依頼内容に応じてモデルと専門処理を自動選択します。':'';}
 function setWelcomeView(context,view){
   if(state.active!==null||state.temporaryActive)return;
   const title=$('#welcomeGreeting'),copy=$('#welcomeMessage'),meta=$('#welcomeContext');
@@ -74,8 +76,7 @@ function setWelcomeView(context,view){
       const link=document.createElement('a');link.href='https://open-meteo.com/';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Weather data: Open-Meteo';meta.append(link);
     }
   }
-  const button=$('#welcomeSettings2');
-  if(button)button.textContent=hasApiKey()?'設定を開く →':'APIキーを設定する →';
+  updateWelcomeSettingsCTA();
 }
 function readWelcomeCache(key){
   try{const value=JSON.parse(localStorage.getItem(STORE+'.welcomeMessage')||'null');if(value&&value.key===key&&value.expiresAt>Date.now()&&value.view)return value.view;}catch(_){}
@@ -93,7 +94,7 @@ async function generateWelcomeWithLightModel(context,key){
   const candidates=ids.filter((id,index)=>id&&state.models.some(model=>model.id===id)&&modelCheck(id)!=='unavailable'&&ids.indexOf(id)===index);
   for(const modelId of candidates){
     const body={model:modelId,stream:false,max_tokens:112,temperature:0.75,messages:[
-      {role:'system',content:'あなたはチャット画面のWelcomeメッセージ専用ライターです。渡された日時・天気情報だけを使い、自然で親しみやすい日本語の挨拶を作ってください。天気情報がnullなら天気に触れないでください。現在の天気・気温・地域・日付を推測してはいけません。宣伝、質問の連続、絵文字、過度な長文は避け、短く自然にしてください。JSONだけを返します。形式: {"greeting":"短い見出し","message":"1〜2文のメッセージ"}。greetingは20文字以内、messageは70文字以内。'},
+      {role:'system',content:'あなたはチャット画面のWelcomeメッセージ専用ライターです。自然で親しみやすい短い挨拶を作ってください。greetingは「こんにちは」など短い挨拶だけにし、曜日・日付・時刻・時間帯を入れません。messageはKotoha-Orbitが待機中であることを伝える短い一言にし、日付・曜日・時刻・天気・気温を繰り返しません。与えられていない事実は推測しません。宣伝、絵文字、長文は避けます。JSONだけを返します。形式: {"greeting":"短い挨拶","message":"短い利用案内"}。greetingは20文字以内、messageは70文字以内。'},
       {role:'user',content:JSON.stringify({date:context.date,weekday:context.weekday,time:context.time,period:context.period,season:context.season,weather:context.weather?{location:context.weather.location,condition:context.weather.condition,temperatureC:context.weather.temperatureC,feelsLikeC:context.weather.feelsLikeC,windKmh:context.weather.windKmh}:null})}
     ]};
     welcomeAbortController=new AbortController();
@@ -243,10 +244,9 @@ function updateModelSummary() {
   const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
   const unknown=state.models.filter((model)=>modelCheck(model.id)==='unknown').length;
   const unavailable=state.models.filter((model)=>modelCheck(model.id)==='unavailable').length;
-  el.connection.textContent=state.models.length
-    ?'確認済み '+available+' · 未確認 '+unknown+' · 使用不可 '+unavailable
-    :'未接続';
-  el.connection.title='モデル '+state.models.length+'件 / 動作確認済み '+available+'件 / 未確認 '+unknown+'件 / 使用不可 '+unavailable+'件';
+  el.connection.textContent=state.models.length?(available+' Models'):'未接続';
+  el.connection.title='確認済み '+available+' / 未確認 '+unknown+' / 使用不可 '+unavailable+'（全'+state.models.length+'モデル）';
+  el.connection.setAttribute('aria-label',el.connection.title);
 }
 function recordModelCheck(id,status) {
   if(!id)return;
@@ -634,9 +634,10 @@ function updateAgentModeControl(){
   const modelId=activeChat()?.model||el.model.value||'';
   const profile=KOTOHA_PROFILES.get(modelId);
   const visible=!!profile;
-  button.hidden=!visible;rate.hidden=!visible;
-  if(!visible)return;
+  button.hidden=!visible;
   const enabled=state.prefs.agentContinuousMode===true;
+  rate.hidden=!visible||!enabled;
+  if(!visible)return;
   const rpm=globalThis.NimRequestRateLimiter
     ?globalThis.NimRequestRateLimiter.normalizeLimit(state.prefs.agentRequestsPerMinute||40)
     :40;
@@ -646,17 +647,19 @@ function updateAgentModeControl(){
     ?'継続実行 ON：'+profile.label+'が完了まで処理します。停止ボタンで中断できます。'
     :'継続実行 OFF：通常の実行回数制限を使用します。';
   label.textContent=enabled?'継続 ON':'継続 OFF';
-  rate.textContent=rpm+'回/分';
-  rate.title='NVIDIA NIMの毎分リクエスト上限。変更は設定画面から行えます。';
+  rate.textContent='稼働中 · 上限 '+rpm+' RPM';
+  rate.classList.toggle('is-active',enabled);
+  rate.title='継続実行の有効中、NVIDIA NIMへの毎分リクエストを最大'+rpm+'回に制限します。設定から変更できます。';
 }
 function renderComposerControls(chat=activeChat()) {
   updateAgentModeControl();
   const modelId=chat?.model||el.model.value||'';
   const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
+  updateModelRoleBadge();
   if(isKotohaMode(modelId)){
     const mode=KOTOHA_PROFILES.get(modelId);
     select.replaceChildren(new Option('自動調整','default'));select.value='default';select.disabled=true;
-    $('#reasoningHint').textContent=mode.shortDescription+' · 自動調整';
+    $('#reasoningHint').textContent=mode.shortDescription+' · 依頼に応じて自動調整';
     el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
     return;
   }
@@ -675,12 +678,13 @@ function renderChat() {
   updateTemporaryChatUI();
   renderComposerControls(chat);
   if(!chat||!chat.messages.length){
-    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span></div><h1 id="welcomeGreeting">今日は何をお手伝いできますか？</h1><p class="welcome-copy" id="welcomeMessage"></p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button></div><button class="primary-button" id="welcomeSettings2" type="button">接続を設定する →</button></div>';
+    el.messages.innerHTML='<div class="welcome"><div class="welcome-symbol" aria-hidden="true"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span></div><h1 id="welcomeGreeting">Kotoha-Orbit</h1><p class="welcome-copy" id="welcomeMessage"></p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button><button type="button" class="welcome-prompt" data-prompt="この主張の前提・推論・反例を検討し、論理的な矛盾がないか検証して">論理を検証</button></div><div class="welcome-setup-banner" id="welcomeSetupBanner" hidden role="status"><span>APIキーを設定するとKotohaを利用できます。</span><button class="welcome-setup-button" id="welcomeSettings2" type="button">APIキーを設定</button></div></div>';
     if(state.temporaryActive){
       const note=document.createElement('p');note.className='temporary-chat-notice';
       note.textContent='この会話は履歴・エクスポート・ブラウザー保存に残りません。画面を離れると破棄されます。';
       $('#welcomeGreeting').after(note);
     }
+    updateWelcomeSettingsCTA();
     $('#welcomeSettings2').addEventListener('click',openSettings);refreshWelcomeIntelligence();return;
   }
   chat.messages.forEach((message)=>{

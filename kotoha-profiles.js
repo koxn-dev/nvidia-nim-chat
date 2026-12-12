@@ -14,9 +14,10 @@
   function list(){return [DEFINITIONS[0]];}
   function resolveSpecialist(taskProfile,prompt){
     const kind=String(taskProfile&&taskProfile.kind||'general');
-    if(kind==='math')return DEFINITIONS.find(item=>item.key==='axiom');
-    if(['web','web-search','paper-search','wiki-search','research','document'].includes(kind))return DEFINITIONS.find(item=>item.key==='atlas');
     const text=String(prompt||'');
+    const logicIntent=/(論理|矛盾|命題|推論|前提|反例|妥当性|必要十分条件|パラドックス|逆説|証明)/i.test(text);
+    if(kind==='math'||logicIntent)return DEFINITIONS.find(item=>item.key==='axiom');
+    if(['web','web-search','paper-search','wiki-search','research','document'].includes(kind))return DEFINITIONS.find(item=>item.key==='atlas');
     if(['python','javascript','artifact'].includes(kind)
       ||(/(?:コード|プログラム|プログラミング|実装|開発|デバッグ|Python|JavaScript|TypeScript|HTML|CSS|React|Node\.js|API)/i.test(text)
         &&/(?:作って|作成|書いて|実装|開発|修正|生成|テスト|動作確認|レビュー)/i.test(text))){

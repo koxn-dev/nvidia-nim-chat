@@ -19,6 +19,7 @@ test("four Kotoha specialist profiles retain stable IDs and labels", () => {
   assert.equal(profiles.resolveSpecialist({kind:"research"}).key,"atlas");
   assert.equal(profiles.resolveSpecialist({kind:"artifact"}).key,"forge");
   assert.equal(profiles.resolveSpecialist({kind:"conversation"}).key,"orbit");
+  assert.equal(profiles.resolveSpecialist({kind:"general"},"この主張の論理的な矛盾と反例を検証して").key,"axiom");
 });
 
 test("Axiom prioritizes Math Worker and rigorous reasoning for mathematical proofs", () => {
