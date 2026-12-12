@@ -74,19 +74,15 @@ NIM Studio Localは、Windows PC上のNode.jsサーバーとブラウザで動�
 
 ## 対応APIの範囲
 
-このアプリの既定接続先はCloudflare Worker（`https://nim-studio-proxy.study-eval-demo.workers.dev/v1`）です。Workerの上流APIはNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）で、NVIDIA推論用の `/v1/models` と `/v1/chat/completions` に加え、検索用の独立した `/v1/search` を実装しています。
+このアプリの既定接続先はPC内のローカルAPI（`http://127.0.0.1:8787/v1`）です。ローカルサーバーがNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）の `/v1/models` と `/v1/chat/completions` を中継し、検索用の `/v1/search` はPC内で実行します。
 
 NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エンジンに応じて `/v1/responses`、`/v1/messages`、`/v1/completions`、トークナイズ関連API、メトリクス・ヘルスチェックなども記載されています。ただし、これらはNIMコンテナ側の機能を含み、NVIDIA Hosted API Catalogで全モデル・全アカウントに共通して利用できると確認できたわけではありません。そのため、Hosted APIで利用可能と確認できていない別エンドポイントを、使える前提でUIに追加していません。
 
 また、画像・動画・音声、Reasoning、Function Calling、各生成パラメータはモデルや提供先によって対応状況が異なります。モデル一覧の情報だけでは判定できない場合があるため、最終的には選択モデルの公式ページ・APIエラーが優先されます。
 
-## デプロイ
+## 配布と実行
 
-1. GitHubリポジトリの **Settings → Pages** を開く
-2. **Build and deployment → Source** を **GitHub Actions** にする
-3. `main` にpushすると、`.github/workflows/pages.yml` がリポジトリのルートをGitHub Pagesへデプロイ
-
-このリポジトリにはActionsワークフローを設定済みです。ビルドコマンドやSecretsの登録は不要です。GitHub Actionsの実行履歴が緑色のSuccessになればデプロイ完了です。
+GitHub Pages上のページはローカル起動手順を案内するだけで、NVIDIA APIへは接続しません。実際の利用はPC上で `start-local.bat` または `npm start` を実行して行います。これにより、Cloudflare Workerや外部ホストのAPI中継は不要です。
 
 ## APIキー・プライバシー
 
