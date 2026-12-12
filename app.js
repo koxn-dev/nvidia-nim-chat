@@ -1972,6 +1972,7 @@ function wire() {
   $('#responseFormat').addEventListener('change',updateSchemaVisibility);
   $('#composer').addEventListener('submit',(event)=>{event.preventDefault();send();});
   $('#agentContinuousToggle').addEventListener('click',()=>{
+    if(state.busy){setStatus('実行中のモード変更はできません。停止してから切り替えてください。');return;}
     state.prefs.agentContinuousMode=state.prefs.agentContinuousMode!==true;
     persist();
     updateAgentModeControl();
