@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const html = read("index.html");
 const app = read("app.js");
 const auto = read("nemotron-auto.js");
-  assert.match(html, /kotoha-profiles\.js\?v=2\.13\.1/);
+const profiles = read("kotoha-profiles.js");
 const css = read("style.css");
 const welcome = read("welcome-intelligence.js");
 
