@@ -14,7 +14,7 @@ test("generated images open in a large accessible artifact viewer", () => {
   assert.match(app, /artifactViewerStage/);
   assert.match(html, /id="artifactViewer"/);
   assert.match(html, /id="artifactViewerSave"/);
-  assert.match(css, /\.artifact-preview\{display:block;width:100%;max-height:480px/);
+  assert.match(css, /\.artifact-preview\{display:block;width:auto;height:auto;max-width:min\(100%,760px\)/);
   assert.match(css, /\.artifact-viewer-image/);
 });
 
