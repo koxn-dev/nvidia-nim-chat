@@ -12,7 +12,7 @@
     const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'}).format(date));
     const minute=new Intl.DateTimeFormat('en-US',{timeZone:zone,minute:'2-digit'}).format(date);
     const month=Number(value('month'));
-    return {timeZone:zone,date:value('year')+'年'+month+'月'+value('day')+'日',weekday:value('weekday'),time:String(hour).padStart(2,'0')+':'+minute,hour,period:hour<11?'morning':(hour<17?'daytime':'evening'),greeting:hour<11?'おはようございます。':(hour<17?'こんにちは。':'こんばんは。'),season:month>=3&&month<=5?'春':(month>=6&&month<=8?'夏':(month>=9&&month<=11?'秋':'冬')),weather:null};
+    return {timeZone:zone,date:value('year')+'年'+month+'月'+value('day')+'日',weekday:value('weekday'),time:String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0'),hour,period:hour<11?'morning':(hour<17?'daytime':'evening'),greeting:hour<11?'おはようございます。':(hour<17?'こんにちは。':'こんばんは。'),season:month>=3&&month<=5?'春':(month>=6&&month<=8?'夏':(month>=9&&month<=11?'秋':'冬')),weather:null};
   }
   function weatherLabel(code){return Object.prototype.hasOwnProperty.call(WEATHER_CODES,Number(code))?WEATHER_CODES[Number(code)]:'天気情報';}
   function storageGet(storage,key){try{const raw=storage&&storage.getItem(key);return raw?JSON.parse(raw):null;}catch(_){return null;}}

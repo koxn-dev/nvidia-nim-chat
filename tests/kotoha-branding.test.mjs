@@ -22,13 +22,14 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.9\.9/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.10\.1/);
   for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
 test("Kotoha continuous controls are only visible when Kotoha auto routing is selected", () => {
   assert.match(app, /const visible=!!profile/);
-  assert.match(app, /button\.hidden=!visible;rate\.hidden=!visible/);
+  assert.match(app, /button\.hidden=!visible/);
+  assert.match(app, /rate\.hidden=!visible\|\|!enabled/);
 });
 
 test("welcome shortcuts fill the composer without sending automatically", () => {
