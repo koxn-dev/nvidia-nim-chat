@@ -1,3 +1,8 @@
+## v2.13.5 — Stability & Reliability
+- アプリ・依存アセットのキャッシュバージョンを2.13.5へ統一。
+- リリース整合性テストを追加し、package.json・HTMLアセット・READMEのバージョン不一致をCIで検出。
+- 既存機能の動作ロジックやNVIDIA NIMのモデルID・APIルーティングは変更なし。
+
 ## v2.13.4 — Kotohaエンジン名称を独自ブランドに統一
 - Lightning / Bolt / Omni / Super VL / Ultra の画面表示を Kotoha Swift / Spark / Echo / Lumen / Apex に変更。
 - Orbitの表示を Kotoha Orbit に統一し、Router・Planner・Toolsは役割名として併記。
