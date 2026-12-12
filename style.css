@@ -1415,3 +1415,15 @@ body { overscroll-behavior:none; }
 .agent-mode-toggle strong{display:block;color:#c7d2c6;font-size:11px}
 .agent-mode-toggle small{display:block;color:#829084;font-size:10px;font-weight:400;line-height:1.55}
 .agent-runtime-section .help{margin-top:7px}
+
+
+/* Chat composer: direct Nemotron Auto continuous-mode switch */
+.agent-mode-chip{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.agent-mode-chip .material-symbols-rounded{font-size:16px;line-height:1}
+.agent-mode-chip.is-enabled{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)}
+.agent-rate-summary{align-self:center;color:#78867a;font-size:9px;white-space:nowrap;padding-inline:2px}
+@media(max-width:520px){
+  .agent-mode-chip{font-size:9px;padding:6px 7px;gap:3px}
+  .agent-mode-chip .material-symbols-rounded{font-size:14px}
+  .agent-rate-summary{font-size:8px}
+}
