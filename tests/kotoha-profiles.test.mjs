@@ -9,7 +9,7 @@ vm.runInNewContext(source, context, { filename: "kotoha-profiles.js" });
 const profiles = context.module.exports;
 
 test("four Kotoha specialist profiles retain stable IDs and labels", () => {
-  assert.deepEqual(profiles.list().map((item) => item.label), [
+  assert.deepEqual([...profiles.list()].map((item) => item.label), [
     "Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"
   ]);
   assert.equal(profiles.get("nemotron-auto").key, "orbit");

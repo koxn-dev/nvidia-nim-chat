@@ -1,4 +1,4 @@
-## v2.9.0
+## v2.9.1
 
 - Kotohaの自動実行機能を4つの専門プロファイルに再編。**Kotoha-Orbit**（統括・自動ルーティング）、**Kotoha-Axiom**（論理・数理検証）、**Kotoha-Atlas**（調査・知識探索）、**Kotoha-Forge**（開発・コード生成）を追加。
 - モードは会話ごとに保存。回答の表示名とオーケストレーションログにも選択したプロファイル名を表示。
@@ -33,7 +33,7 @@
 
 # Kotoha
 
-**Current app version: `v2.9.0`**.
+**Current app version: `v2.9.1`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
@@ -85,7 +85,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - Python / 数学Workerのキャッシュ識別子をアプリのバージョンに統一し、古いWorkerコードが残る可能性を低減。
 
 
-## Kotoha専門プロファイルの自動実行エンジン（Nemotron Auto） v2.9.0
+## Kotoha専門プロファイルの自動実行エンジン（Nemotron Auto） v2.9.1
 
 - Lightning (30B) は短い会話・単純な数値計算に限定。文字式、方程式、関数、文章題はSuper VL (120B)以上で処理
 - 証明・漸化式・微分方程式・複数条件の難問はUltra (550B total / 55B active)を優先
