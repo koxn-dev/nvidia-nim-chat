@@ -1,4 +1,4 @@
-## Canvas Workspace（v2.15.0）
+## v2.15.0 — Canvas Workspace
 
 - チャット入力欄から新しいCanvasを作成し、HTML / Markdown / ソースコードを編集・プレビューできます。
 - ローカルのHTML・Markdown・テキスト・主要なソースファイルをCanvasへ読み込み、編集後にダウンロードできます（最大2 MiB）。
