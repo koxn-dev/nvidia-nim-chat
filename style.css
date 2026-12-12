@@ -1427,3 +1427,20 @@ body { overscroll-behavior:none; }
   .agent-mode-chip .material-symbols-rounded{font-size:14px}
   .agent-rate-summary{font-size:8px}
 }
+
+
+/* Kotoha identity and welcome shortcuts */
+.brand-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--accent-border);border-radius:12px;background:var(--accent-soft);font-size:22px}
+.brand strong{font-size:18px;letter-spacing:.01em}
+.brand small{letter-spacing:.14em;font-size:9px}
+.welcome-symbol{display:grid;place-items:center;width:58px;height:58px;border:1px solid var(--accent-border);border-radius:18px;background:var(--accent-soft);font-size:27px}
+.welcome-suggestions{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 0}
+.welcome-prompt{border:1px solid #354238;border-radius:999px;background:#18211a;color:#b8c8b9;padding:8px 12px;font-size:11px;transition:background .15s,border-color .15s,color .15s}
+.welcome-prompt:hover{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent2)}
+.welcome-prompt:active{transform:translateY(1px)}
+.welcome .primary-button{margin-top:17px}
+#agentContinuousToggle[hidden],#agentRateSummary[hidden]{display:none!important}
+@media(max-width:520px){
+  .welcome-suggestions{gap:6px;margin-top:15px}
+  .welcome-prompt{padding:8px 10px;font-size:10px}
+}
