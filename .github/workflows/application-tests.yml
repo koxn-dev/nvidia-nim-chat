@@ -1,0 +1,37 @@
+name: Application tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --package-lock=false
+      - name: Build local math engine
+        run: npm run build:math
+      - name: Check application syntax
+        run: |
+          node --check app.js
+          node --check local-server.mjs
+          node --check local/search.js
+          node --check welcome-intelligence.js
+          node --check math-engine.js
+          node --check math-worker.js
+          node --check math-engine-client.js
+          node --check orchestrator-tools.js
+          node --check markdown.js
+          node --check python-runner.js
+          node --check python-worker.js
+          node --check artifact-lab.js
+      - name: Run unit tests
+        run: npm test
