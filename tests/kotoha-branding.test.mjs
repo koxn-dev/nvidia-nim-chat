@@ -12,7 +12,10 @@ const welcome = read("welcome-intelligence.js");
 
 test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<title>Kotoha Studio<\/title>/);
-  assert.match(html, /<strong>Kotoha<\/strong>/);\n  assert.doesNotMatch(html, /class="brand-mark"/, "sidebar logo icon must stay removed");
+  assert.match(html, /<strong>Kotoha<\/strong>/);
+  assert.doesNotMatch(html, /class="brand-mark"/, "sidebar logo icon must stay removed");
+  assert.doesNotMatch(html, /class="welcome-symbol"/, "welcome logo icon must stay removed");
+  assert.match(html, /id="welcomeGreeting"/, "welcome greeting must remain");
   assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
   assert.match(app, /option\.textContent=profile\.label/);
   assert.match(app, /message\.model=selectedProfile\.label/);
@@ -92,7 +95,7 @@ test("manual model selection only exposes Kotoha profiles and the Super VL fallb
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.12.1'));
+  assert.ok(html.includes('rich-content.js?v=2.12.2'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);

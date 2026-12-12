@@ -1,3 +1,7 @@
+## v2.12.2
+
+- チャット開始時のウェルカム領域からロゴアイコンを削除。「今日は何をお手伝いできますか？」の見出しや案内文、入力例は維持。
+
 ## v2.12.1
 
 - チャット画面のサイドバーからロゴアイコンを削除。Kotohaの文字表示とナビゲーションは維持。
@@ -96,7 +100,7 @@
 
 # Kotoha
 
-**Current app version: `v2.12.1`**.
+**Current app version: `v2.12.2`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
