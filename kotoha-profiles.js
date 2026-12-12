@@ -10,6 +10,7 @@
   const BY_ID=new Map(DEFINITIONS.map(item=>[item.id,item]));
   const UNIQUE=items=>[...new Set(items.filter(value=>typeof value==='string'&&value))];
   function get(id){return BY_ID.get(String(id||''))||null;}
+  function engineLabel(key){return ({lightning:'Kotoha-Lightning',bolt:'Kotoha-Bolt',omni:'Kotoha-Omni',vl:'Kotoha-VL',ultra:'Kotoha-Ultra'})[String(key||'')]||'Kotoha-System';}
   function isProfileId(id){return BY_ID.has(String(id||''));}
   function list(){return [DEFINITIONS[0]];}
   function resolveSpecialist(taskProfile,prompt){
@@ -137,7 +138,7 @@
     };
     return prompts[selected.key]||'';
   }
-  const api=Object.freeze({AUTO_ID,DEFINITIONS,get,isProfileId,list,resolveSpecialist,specializeTaskProfile,systemPrompt,toolPrompt});
+  const api=Object.freeze({AUTO_ID,DEFINITIONS,get,isProfileId,list,engineLabel,resolveSpecialist,specializeTaskProfile,systemPrompt,toolPrompt});
   root.KotohaProfiles=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

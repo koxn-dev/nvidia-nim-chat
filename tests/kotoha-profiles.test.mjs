@@ -64,3 +64,11 @@ test("Forge prioritizes code execution and artifact tools when requested", () =>
   assert.ok(result.allowedTools.includes("create_artifact"));
   assert.ok(result.allowedTools.includes("run_javascript"));
 });
+
+
+test("Auto orchestration exposes only Kotoha-series engine labels", () => {
+  assert.deepEqual(["lightning","bolt","omni","vl","ultra"].map((key) => profiles.engineLabel(key)), [
+    "Kotoha-Lightning", "Kotoha-Bolt", "Kotoha-Omni", "Kotoha-VL", "Kotoha-Ultra"
+  ]);
+  assert.equal(profiles.engineLabel("unknown-provider/model"), "Kotoha-System");
+});
