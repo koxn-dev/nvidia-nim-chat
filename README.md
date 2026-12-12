@@ -1,3 +1,9 @@
+## v2.14.0 — Tool workflow & inline visuals
+- Tool orchestration now honors the task classifier's preferred tool model and requested execution budget before generic fallback policies.
+- If a mandatory tool task receives no function call, common deterministic actions (time, explicit URL fetch, web/paper/Wikipedia search, attachment listing) are automatically recovered when the tool is allowed.
+- Generated images can be embedded in the relevant explanation paragraph with `![caption](artifact:filename.png)`; referenced images are removed from the duplicate trailing artifact list.
+- Inline and artifact previews preserve intrinsic aspect ratio, use responsive width/height caps, and remain usable on mobile.
+
 ## v2.13.9 — 必須ツール実行の信頼性改善
 - 検索・ファイル処理など、タスク分類でツール実行が必須と判定された依頼では、最初のエージェント呼び出しを `tool_choice=required` にして、モデルがツールを呼ばずに終了するのを防止。
 - NVIDIA NIMエンドポイントが `required` を拒否した場合は `auto` に安全にフォールバック。

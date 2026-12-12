@@ -20,3 +20,17 @@ test("unsupported required tool choice falls back to auto without hiding the fai
 test("tool-free conversations do not force tool calls", () => {
   assert.match(app, /const requireToolCall=round===0&&!!\(strategy&&strategy\.requiresToolLoop\)/);
 });
+
+test("tool loop respects classifier tool model and requested budget", () => {
+  assert.match(app, /const preferredToolModel=profile\.toolModel/);
+  assert.match(app, /if\(requested&&Number\.isInteger\(requested\.rounds\)&&Number\.isInteger\(requested\.calls\)\)/);
+  assert.ok(app.indexOf("const requested=strategy&&strategy.toolBudget") < app.indexOf("const boundedPolicy=NimNemotronAuto.toolExecutionPolicy"));
+});
+
+test("required tool calls have deterministic recovery for common task kinds", () => {
+  assert.match(app, /function buildRequiredToolFallback/);
+  for (const name of ["get_current_time","fetch_url","search_web","search_papers","search_wikipedia","list_attachments"]) {
+    assert.ok(app.includes("name='"+name+"'") || app.includes("name='"+name+"';") || app.includes("name='"+name+"'"), name);
+  }
+  assert.match(app, /Tool Recovery/);
+});
