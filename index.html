@@ -41,7 +41,7 @@
         
         <button class="icon-button mobile-new-chat" id="newChatTop" title="新しいチャット" aria-label="新しいチャット"><span class="material-symbols-rounded" aria-hidden="true">edit_square</span></button>
         <button class="icon-button" id="settingsTop" title="設定" aria-label="設定"><span class="material-symbols-rounded" aria-hidden="true">settings</span></button>
-        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.8.24</span>
+        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.8.25</span>
       </div>
     </header>
 
@@ -129,6 +129,18 @@
         <label>追加 API Keys（任意・最大3本）<textarea id="keyPool" rows="3" placeholder="nvapi-… を1行に1本ずつ入力" autocomplete="off" spellcheck="false"></textarea></label>
         <p class="help">HTTP 429が返った場合は、設定した別のキーへ自動で切り替えます。キーはこのブラウザのローカル保存領域に保存され、GitHubへは送信されません。共有端末では追加キーを登録しないでください。</p>
         <p class="help">通常は変更不要です。NVIDIA APIへの通信はCloudflare Worker経由で中継します。APIキーは<a href="https://build.nvidia.com/" target="_blank" rel="noopener noreferrer">NVIDIA API Catalog</a>で発行します。</p>
+      </section>
+
+      <section class="settings-section agent-runtime-section">
+        <h3>Nemotron Auto 継続実行</h3>
+        <label class="check-label agent-mode-toggle">
+          <input id="agentContinuousMode" type="checkbox">
+          <span><strong>回答が完成するまで継続実行</strong><small>固定の総ツール呼び出し上限を解除し、必要な調査・取得・計算・検証を続けます。</small></span>
+        </label>
+        <label for="agentRequestsPerMinute">NVIDIA NIM APIリクエスト上限（毎分・最大40回）
+          <input id="agentRequestsPerMinute" type="number" min="1" max="40" step="1" value="40">
+        </label>
+        <p class="help">継続実行を有効にすると、NIMへの実際のChat Completionsリクエストを60秒間の移動窓で制限します。上限に達すると自動待機し、生成中の停止ボタンで待機中も中断できます。同じ処理の再利用やエラーが続く場合は停滞保護で停止します。総実行時間・総リクエスト数は固定しないため、API利用量に注意してください。Web検索などのWorker側リクエスト数はこのNIM API上限とは別です。</p>
       </section>
 
       <details class="settings-section settings-disclosure">
