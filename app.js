@@ -1375,6 +1375,14 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
    }
    try{
     let content=await executeAutoToolCall(call,documentSources,state.controller?.signal);
+    const verification=NimOrchestratorTools.verifyToolResult(call.toolId,content);
+    if(!verification.ok){
+     const failure=new Error(verification.error||'ツール結果を検証できませんでした');
+     if(verification.status)failure.status=verification.status;
+     failure.retryable=NimNemotronAuto.isRetryableToolFailure(failure.message)||[408,425,429,500,502,503,504].includes(Number(failure.status));
+     throw failure;
+    }
+    content=verification.content;
     if(typeof content==='string'){
      try{
       const payload=JSON.parse(content);
