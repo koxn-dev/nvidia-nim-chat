@@ -28,7 +28,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.13\.5/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.13\.6/);
   for (const name of ["Kotoha Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -98,7 +98,7 @@ test("manual model selection only exposes Kotoha profiles and the Kotoha Lumen f
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.13.5'));
+  assert.ok(html.includes('rich-content.js?v=2.13.6'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);

@@ -1,3 +1,9 @@
+## v2.13.6 — AIツール実行の信頼性強化
+- ツールの返却値を実行成功前に検証し、空の結果や明示的な失敗状態を成功として扱わないよう改善。
+- JavaScript隔離実行の失敗を例外として返し、AIエージェントが失敗原因を認識して回復判断できるよう変更。
+- ツール結果の検証ロジックに回帰テストを追加。
+- 既存のモデルID・ルーティング・ユーザー設定・ツール仕様は維持。
+
 ## v2.13.5 — Stability & Reliability
 - アプリ・依存アセットのキャッシュバージョンを2.13.5へ統一。
 - リリース整合性テストを追加し、package.json・HTMLアセット・READMEのバージョン不一致をCIで検出。
@@ -143,7 +149,7 @@
 
 # Kotoha
 
-**Current app version: `v2.13.1`**.
+**Current app version: `v2.13.6`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 

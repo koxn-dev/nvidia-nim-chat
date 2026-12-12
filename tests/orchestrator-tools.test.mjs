@@ -133,3 +133,20 @@ test('search tool calls are normalized with constrained provider arguments',()=>
  assert.throws(()=>tools.normalizeAutoToolCall({id:'bad',function:{name:'search_web',arguments:JSON.stringify({query:'x',extra:true})}}),/未知のツール引数/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:'bad2',function:{name:'search_papers',arguments:JSON.stringify({query:'x',year_from:'2020'})}}),/有限数値/);
 });
+
+test("tool result verification rejects empty and explicit error results without caching them",()=>{
+ const empty=tools.verifyToolResult("tool:search_web","  ");
+ assert.equal(empty.ok,false);assert.equal(empty.kind,"empty_result");
+ const structured=tools.verifyToolResult("tool:create_artifact",JSON.stringify({success:false,error:"保存に失敗"}));
+ assert.equal(structured.ok,false);assert.equal(structured.error,"保存に失敗");
+ const explicit=tools.verifyToolResult("tool:run_python",'{"ok":false,"message":"Worker crashed"}');
+ assert.equal(explicit.ok,false);assert.equal(explicit.error,"Worker crashed");
+});
+test("tool result verification preserves valid empty-search and invalid-JSON findings as successful tool results",()=>{
+ assert.equal(tools.verifyToolResult("tool:search_web",'{"results":[]}').ok,true);
+ const invalid=tools.verifyToolResult("tool:inspect_json","JSON_INVALID: Unexpected token");
+ assert.equal(invalid.ok,true);assert.equal(invalid.content,"JSON_INVALID: Unexpected token");
+});
+test("JavaScript sandbox failures are surfaced as rejected tool executions",async()=>{
+ await assert.rejects(()=>tools.execute("tool:js_eval","console.log(1)"),/隔離実行環境/);
+});
