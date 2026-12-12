@@ -1133,7 +1133,7 @@ async function callNemotronAgent(key,messages,effort,options={}){
   const cap=maxOutputForAgent(key),requested=Number(options.maxTokens)||1800;
   const maxTokens=Math.max(1,Math.min(cap,requested));
   const body={model:NEMOTRON_IDS[key],messages,stream:!!options.stream,max_tokens:maxTokens,temperature:options.temperature===undefined?0.15:options.temperature};
-  if(Array.isArray(options.tools)&&options.tools.length){body.tools=options.tools;body.tool_choice='auto';body.parallel_tool_calls=true;}
+  if(Array.isArray(options.tools)&&options.tools.length){body.tools=options.tools;body.tool_choice=options.toolChoice==='required'?'required':'auto';body.parallel_tool_calls=true;}
   autoApplyEffort(body,key,effort);
   const response=await requestCompletion(body,state.controller.signal);
   if(response.status===202){
@@ -1388,15 +1388,30 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
  for(let round=0;continuousMode||round<budget.rounds;round++){
   roundsUsed=round+1;
   let result;
-  try{result=await invokeAuto(model,messages,effort,{stream:false,maxTokens:6144,temperature:0.1,tools:agentTools});consecutiveModelFailures=0;}
+  const requireToolCall=round===0&&!!(strategy&&strategy.requiresToolLoop);
+  const requestOptions={stream:false,maxTokens:6144,temperature:0.1,tools:agentTools,toolChoice:requireToolCall?'required':'auto'};
+  try{result=await invokeAuto(model,messages,effort,requestOptions);consecutiveModelFailures=0;}
   catch(error){
    if(error.name==='AbortError')throw error;
-   const retryable=NimNemotronAuto.isRetryableToolFailure(error.message)||[408,425,429,500,502,503,504].includes(Number(error.status));
-   if(retryable&&consecutiveModelFailures<1&&(continuousMode||round<budget.rounds-1)){consecutiveModelFailures++;messages.push({role:'user',content:'前回のモデル呼び出しは一時的なエラーでした: '+String(error.message||error).slice(0,220)+'。同じ要求を連続送信せず、残り予算で1回だけ再試行してください。'});log('Kotoha Orbit · Tools','', '一時的なモデル通信エラー。残り予算で再試行します: '+String(error.message||error).slice(0,180));continue;}
-   throw error;
+   const message=String(error&&error.message||error);
+   const requiredChoiceUnsupported=requireToolCall&&/(?:tool[_ ]choice|tool choice).*(?:unsupported|not support|invalid|not allowed|unknown)|(?:unsupported|not support|invalid|not allowed).*(?:tool[_ ]choice|tool choice)/i.test(message);
+   if(requiredChoiceUnsupported){
+    log('Tool Policy','','このNIMエンドポイントはtool_choice=requiredを受け付けないため、autoへフォールバックします。');
+    result=await invokeAuto(model,messages,effort,{...requestOptions,toolChoice:'auto'});
+    consecutiveModelFailures=0;
+   }else{
+    const retryable=NimNemotronAuto.isRetryableToolFailure(message)||[408,425,429,500,502,503,504].includes(Number(error.status));
+    if(retryable&&consecutiveModelFailures<1&&(continuousMode||round<budget.rounds-1)){consecutiveModelFailures++;messages.push({role:'user',content:'前回のモデル呼び出しは一時的なエラーでした: '+message.slice(0,220)+'。同じ要求を連続送信せず、残り予算で1回だけ再試行してください。'});log('Kotoha Orbit · Tools','', '一時的なモデル通信エラー。残り予算で再試行します: '+message.slice(0,180));continue;}
+    throw error;
+   }
   }
   const calls=Array.isArray(result.toolCalls)?result.toolCalls:[];
   if(!calls.length){
+   if(requireToolCall){
+    const warning='必須ツールを要求した最初の応答で、モデルからツール呼び出しが返されませんでした。ツール処理は未実行です。';
+    context.push('[必須ツール未実行]\n'+warning+' 最終回答で実行済みと表現しないでください。');
+    log('Tool Policy','','ツール必須の依頼でしたが、モデルがツール呼び出しを返しませんでした。未実行として扱います。');
+   }
    if(result.text)context.push('[ツールエージェント補足]\n'+result.text.slice(0,8000));
    break;
   }

@@ -1,3 +1,9 @@
+## v2.13.9 — 必須ツール実行の信頼性改善
+- 検索・ファイル処理など、タスク分類でツール実行が必須と判定された依頼では、最初のエージェント呼び出しを `tool_choice=required` にして、モデルがツールを呼ばずに終了するのを防止。
+- NVIDIA NIMエンドポイントが `required` を拒否した場合は `auto` に安全にフォールバック。
+- 必須ツール依頼なのに呼び出しが返らなかった場合は未実行として記録し、実行済みと誤認させない。
+- 通常の会話やツール不要の依頼では従来どおり不要なツール呼び出しを強制しない。
+
 ## v2.13.8 — Artifact & Canvas workspace
 - Python-generated images and other visual artifacts now render as large, clickable previews in chat with an accessible full-size viewer.
 - Added isolated HTML preview and text/code preview for generated artifacts; text-based files can open directly in Canvas for editing.
