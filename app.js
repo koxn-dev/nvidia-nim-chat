@@ -11,12 +11,14 @@ function readJSON(key, fallback) {
   catch (_) { return fallback; }
 }
 const oldConfig = readJSON(OLD + '.config', null);
-const LOCAL_RUNTIME = ['127.0.0.1','localhost'].includes(window.location.hostname);
-const DEFAULT_API_BASE = window.location.origin + '/v1';
+const DEFAULT_API_BASE = 'https://nim-studio-proxy.study-eval-demo.workers.dev/v1';
 function normalizeConfig(config) {
   const value = config && typeof config === 'object' ? Object.assign({}, config) : {};
-  // All API traffic must stay on this app's loopback origin; never restore a saved remote proxy URL.
-  value.base = DEFAULT_API_BASE;
+  let configuredBase = String(value.base || '').trim();
+  while (configuredBase.endsWith('/')) configuredBase = configuredBase.slice(0, -1);
+  const isStaleLocalBase = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/v1)?\/?$/i.test(configuredBase);
+  if (!configuredBase || isStaleLocalBase || configuredBase === 'https://integrate.api.nvidia.com/v1') value.base = DEFAULT_API_BASE;
+  else value.base = configuredBase;
   if (typeof value.key !== 'string') value.key = '';
   value.keys=Array.isArray(value.keys)?value.keys.filter(key=>typeof key==='string').map(key=>key.trim()).filter(Boolean).slice(0,3):[];
   return value;
@@ -741,11 +743,11 @@ async function requestCompletion(body,signal) {
     const response=await fetch(endpoint('chat/completions'),{method:'POST',headers,body:JSON.stringify(body),signal});
     if(response.ok){state.ui.apiKeyCursor=(keyIndex+1)%keys.length;return response;}
     const raw=await response.text();
-    const localRateLimitScope=response.headers.get('X-NIM-Rate-Limit');
-    if(response.status===429&&localRateLimitScope){
-      const message=localRateLimitScope==='api-key'
-        ?'このNVIDIA API Keyのローカル利用上限に達しました。約1分後に再試行してください。'
-        :'ローカル接続元の利用上限に達しました。約1分後に再試行してください。';
+    const workerRateLimitScope=response.headers.get('X-NIM-Rate-Limit');
+    if(response.status===429&&workerRateLimitScope){
+      const message=workerRateLimitScope==='api-key'
+        ?'このNVIDIA API Keyのリクエスト上限に達しました。別キーへの切り替えでは回避せず、約1分後に再試行してください。'
+        :'Cloudflare Worker側の接続元IP共有レート制限に達しました。APIキーを切り替えても回避できないため、約1分後に再試行してください。';
       const failure=new Error(message);failure.status=429;throw failure;
     }
     if(response.status===429&&keys.length>1&&keyAttempts<keys.length-1){
@@ -1842,12 +1844,5 @@ function wire() {
   });
 }
 applyTheme();wire();renderHistory();renderChat();
-if(!LOCAL_RUNTIME){
-  el.connection.textContent='ローカル起動が必要';
-  $('#welcomeGreeting').textContent='NIM Studio Local';
-  $('#welcomeMessage').textContent='このアプリはCloudflare Workerを使用しません。PC上で start-local.bat を実行し、http://127.0.0.1:8787 から開いてください。';
-  $('#welcomeSettings').textContent='ローカル起動後にAPIキーを設定';
-  enableComposer(false);
-  setStatus('GitHub PagesからはAPIへ接続できません。PC上のローカルサーバーから起動してください。');
-}else if(state.config.key){$('#key').value=state.config.key;loadModels();}
+if(state.config.key){$('#key').value=state.config.key;loadModels();}
 else{enableComposer(false);openSettings();}

@@ -15,15 +15,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
+      - name: Install pinned dependencies
         run: npm install --no-audit --no-fund --package-lock=false
-      - name: Build local math engine
+      - name: Build browser-side math engine
         run: npm run build:math
-      - name: Check application syntax
+      - name: Check application and Worker syntax
         run: |
           node --check app.js
-          node --check local-server.mjs
-          node --check local/search.js
+          node --check worker/index.js
+          node --check worker/search.js
           node --check welcome-intelligence.js
           node --check math-engine.js
           node --check math-worker.js

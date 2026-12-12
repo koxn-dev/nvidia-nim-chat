@@ -1,7 +1,7 @@
 const MAX_QUERY_LENGTH = 400;
 const MAX_SEARCH_RESULTS = 8;
 const MAX_RESPONSE_BYTES = 900 * 1024;
-const USER_AGENT = "NIM-Studio-Local-Search/2.8.12";
+const USER_AGENT = "NIM-Studio-Search/2.8.13 (+https://koxn-dev.github.io/nvidia-nim-chat/)";
 
 function normalizeQuery(value) {
   const query = String(value || "").trim().replace(/\s+/g, " ");
@@ -200,7 +200,7 @@ async function searchWithDuckDuckGo(query, limit) {
     headers: {
       "Accept": "text/html,application/xhtml+xml",
       "Referer": "https://duckduckgo.com/",
-      "User-Agent": "Mozilla/5.0 (compatible; NIMStudioLocalSearch/2.8.12)"
+      "User-Agent": "Mozilla/5.0 (compatible; NIMStudioSearch/2.8.13; +https://koxn-dev.github.io/nvidia-nim-chat/)"
     }
   });
   const results = parseDuckDuckGoResults(html, limit);

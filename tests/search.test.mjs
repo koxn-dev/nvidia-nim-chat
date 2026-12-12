@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchInternals } from "../local/search.js";
+import { searchInternals } from "../worker/search.js";
 
 test("normalizes search inputs and enforces result bounds", () => {
   assert.equal(searchInternals.normalizeQuery("  climate   change "), "climate change");
