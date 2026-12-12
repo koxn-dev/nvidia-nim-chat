@@ -1,4 +1,9 @@
-## v2.9.6
+## v2.9.7
+
+- モデル選択欄を簡素化。Kotoha-Orbit/Axiom/Atlas/Forgeは名前だけを表示し、個別モデルはフォールバック用Nemotron 3.5 Super VL 120Bだけに限定。
+- MiniMax、Kimi、Lightning、Ultra、Omni、Boltなどを手動選択・接続テスト用の選択肢から非表示化。自動ルーティング内部では利用可能なNemotronモデルを引き続き使用。
+- 設定画面の接続テストもフォールバック用Nemotron 120Bのみを対象に変更。バージョンとキャッシュ識別子をv2.9.7へ更新。
+
 
 - モデル選択欄に各モデルの「主担当」を明記。Kotohaの4専門モードとNVIDIA NIMの実モデルをグループ分けし、役割・自動振分け上の位置づけを選択肢の説明に追加。
 - Ultraは難問推論、Super VLは汎用高性能/画像・文書理解、Lightningは高速軽量処理、Nano Omniは音声・動画解析、Boltは軽量補助、MiniMaxはコーディング/エージェント、Kimiは長文脈/エージェントコーディングとして表示。
@@ -54,7 +59,7 @@
 
 # Kotoha
 
-**Current app version: `v2.9.6`**.
+**Current app version: `v2.9.7`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 

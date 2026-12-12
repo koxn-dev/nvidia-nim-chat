@@ -3,6 +3,7 @@ const $ = (s) => document.querySelector(s);
 const UI_ICONS={trash:'<span class="material-symbols-rounded" aria-hidden="true">delete</span>',copy:'<span class="material-symbols-rounded" aria-hidden="true">content_copy</span>',retry:'<span class="material-symbols-rounded" aria-hidden="true">refresh</span>'};
 const NEMOTRON_AUTO_ID=globalThis.NimNemotronAuto.AUTO_ID;
 const NEMOTRON_IDS=globalThis.NimNemotronAuto.IDS;
+const FALLBACK_MODEL_ID=NEMOTRON_IDS.vl;
 const KOTOHA_PROFILES=globalThis.KotohaProfiles;
 const isKotohaMode=(id)=>KOTOHA_PROFILES.isProfileId(id);
 const STORE = 'nim-studio.v3';
@@ -268,55 +269,50 @@ function renderModelTestOptions() {
   if(!select||!button)return;
   const previous=select.value;
   select.replaceChildren();
-  if(!state.models.length){
+  const fallback=state.models.find((model)=>model.id===FALLBACK_MODEL_ID);
+  if(!fallback){
     const option=document.createElement('option');
-    option.value='';option.textContent='APIからモデル一覧を取得してください';
+    option.value='';option.textContent='Nemotron 120B フォールバックは未提供です';
     select.append(option);select.disabled=true;button.disabled=true;return;
   }
-  const group=document.createElement('optgroup');
-  group.label='NVIDIA NIM · モデル接続テスト';
-  state.models.forEach((model)=>{
-    const option=document.createElement('option');
-    const info=globalThis.NimModelCatalog?.get(model.id);
-    const status=modelCheck(model.id);
-    const label=status==='available'?'確認済み':(status==='unavailable'?'利用不可':'未確認');
-    option.value=model.id;
-    option.textContent=(info?info.selectLabel:model.id)+' — 主担当：'+(info?info.role:'カタログ未登録')+' · '+label;
-    option.title=(info?'主担当：'+info.role+'\\n'+info.description+'\\n位置づけ：'+info.routingDescription+'\\n':'このモデルの担当情報はカタログに登録されていません。\\n')+'API ID: '+model.id;
-    group.append(option);
-  });
-  select.append(group);
-  select.value=state.models.some((model)=>model.id===previous)?previous:state.models[0].id;
+  const option=document.createElement('option');
+  const status=modelCheck(FALLBACK_MODEL_ID);
+  const label=status==='available'?'接続確認済み':(status==='unavailable'?'利用不可':'未確認');
+  option.value=FALLBACK_MODEL_ID;
+  option.textContent='Nemotron 3.5 Super VL 120B · '+label;
+  option.title='Kotohaのフォールバック用モデル。通常はKotohaが用途に合わせて担当モデルを自動選択します。';
+  select.append(option);
+  select.value=FALLBACK_MODEL_ID;
   select.disabled=state.testingModel;
-  button.disabled=state.testingModel||!select.value;
-  button.textContent=modelCheck(select.value)==='available'?'もう一度テスト':'このモデルをテスト';
+  button.disabled=state.testingModel;
+  button.textContent=status==='available'?'もう一度テスト':'フォールバックをテスト';
 }
 function renderModelOptions(preferredSelection) {
   const previous=preferredSelection||el.model.value;
-  const selectable=availableModels();
+  const selectable=availableModels().filter((model)=>model.id===FALLBACK_MODEL_ID);
   const autoReady=nemotronAutoAvailability().available;
   el.model.replaceChildren();
   if(autoReady){
     const autoGroup=document.createElement('optgroup');
-    autoGroup.label='Kotoha AI · 専門モード（モデル/ツールを自動選択）';
+    autoGroup.label='Kotoha';
     KOTOHA_PROFILES.list().forEach((profile)=>{
       const option=document.createElement('option');
       option.value=profile.id;
       option.className='kotoha-mode-option';
-      option.textContent=profile.label+' — 主担当：'+profile.shortDescription;
-      option.title=profile.description+'\\n独立したNIMモデルではなく、共通の実行基盤を使う専門モードです。';
+      option.textContent=profile.label;
+      option.title=profile.description;
       autoGroup.append(option);
     });
     el.model.append(autoGroup);
   }
   if(selectable.length){
-    const group=document.createElement('optgroup');group.label='NVIDIA NIM · 個別モデル選択（動作確認済み）';
+    const group=document.createElement('optgroup');group.label='フォールバック';
     selectable.forEach((model)=>{
       const option=document.createElement('option');
       const info=globalThis.NimModelCatalog?.get(model.id);
       option.value=model.id;
-      option.textContent=(info?info.selectLabel:model.id)+' — 主担当：'+(info?info.role:'カタログ未登録');
-      option.title=info?'主担当：'+info.role+'\\n'+info.description+'\\n位置づけ：'+info.routingDescription+'\\nAPI ID: '+model.id:'担当情報未登録のモデルです。API ID: '+model.id;
+      option.textContent='Nemotron 3.5 Super VL 120B';
+      option.title='Kotohaのフォールバック用モデル。通常はKotohaが用途に合わせて担当モデルを自動選択します。';
       group.append(option);
     });
     el.model.append(group);
@@ -1928,14 +1924,7 @@ async function loadModels() {
     });
     renderModelTestOptions();
     const previous=activeChat()?.model||el.model.value;
-    const preferredModels=[
-      'nvidia/nemotron-3-ultra-550b-a55b',
-      'nvidia/nemotron-3.5-super-vl-120b-a12b',
-      'nvidia/nemotron-3.5-lightning-30b-a3b',
-      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-      'nvidia/nemotron-3.5-bolt-e4b',
-      'minimaxai/minimax-m3.1-flash'
-    ];
+    const preferredModels=[FALLBACK_MODEL_ID];
     const autoReady=nemotronAutoAvailability().available;
     const preferred=autoReady?NEMOTRON_AUTO_ID:preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
     const previousAvailable=isKotohaMode(previous)?autoReady:(previous&&modelCheck(previous)==='available');

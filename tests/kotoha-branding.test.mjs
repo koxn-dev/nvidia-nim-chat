@@ -12,7 +12,7 @@ test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<title>Kotoha Studio<\/title>/);
   assert.match(html, /<strong>Kotoha<\/strong>/);
   assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
-  assert.match(app, /option\.textContent=profile\.label\+' — 主担当：'\+profile\.shortDescription/);
+  assert.match(app, /option\.textContent=profile\.label/);
   assert.match(app, /message\.model=selectedProfile\.label/);
   assert.match(app, /'ツール結果':'Kotoha'/);
 });
@@ -20,7 +20,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.9\.6/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.9\.7/);
   for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -74,4 +74,15 @@ test("model selectors show each model's responsibility and routing position", ()
   assert.match(app, /主担当：'\+profile\.shortDescription/);
   assert.match(app, /位置づけ：'\+info\.routingDescription/);
   assert.match(app, /カタログ未登録/);
+});
+
+
+test("manual model selection only exposes Kotoha profiles and the Super VL fallback", () => {
+  assert.match(app, /const FALLBACK_MODEL_ID=NEMOTRON_IDS\.vl/);
+  assert.match(app, /availableModels\(\)\.filter\(\(model\)=>model\.id===FALLBACK_MODEL_ID\)/);
+  assert.match(app, /const fallback=state\.models\.find\(\(model\)=>model\.id===FALLBACK_MODEL_ID\)/);
+  assert.match(app, /option\.textContent='Nemotron 3\.5 Super VL 120B'/);
+  assert.match(app, /const preferredModels=\[FALLBACK_MODEL_ID\]/);
+  assert.doesNotMatch(app.slice(app.indexOf("function renderModelTestOptions"), app.indexOf("function renderModelOptions")), /state\.models\.forEach/);
+  assert.doesNotMatch(app.slice(app.indexOf("function renderModelOptions"), app.indexOf("function selectedModel")), /主担当：/);
 });
