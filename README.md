@@ -58,7 +58,7 @@ GitHub PagesのフロントエンドとCloudflare Workerの軽量プロキシで
 - NVIDIA APIキーはブラウザからHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerのコードではキーやリクエスト本文を保存・ログ出力しません。
 - APIキー自体は従来どおりブラウザのLocalStorageに保存され、暗号化はされません。共有端末では使用後に削除してください。
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
-- IP単位のCloudflare Rate Limitingを適用します。チャットは設定済みNIM_CHAT_LIMIT、モデル一覧は1分あたり60回、検索は1分あたり30回です。検索はNVIDIA APIキー不要ですが、許可Originと検索用レート制限の対象です。
+- Cloudflare Rate Limitingは接続元IP単位とNVIDIA API Key単位の両方で適用します。チャットはNIM_CHAT_LIMIT（1分あたり160回）、モデル一覧はNIM_MODELS_LIMIT（1分あたり60回）、画像AssetアップロードはNIM_ASSET_LIMIT（1分あたり10回）です。NVIDIA API Key単位の制限キーにはSHA-256フィンガープリントを使い、元のキーはレート制限識別子として保存・記録しません。検索はNVIDIA APIキー不要で、接続元IP単位のNIM_SEARCH_LIMIT（1分あたり30回）を適用します。
 - チャットPOSTの本文は最大8 MiBまでです。
 - 元ファイルはブラウザIndexedDBに保存し、NVIDIA APIへ任意バイナリを直接送信しません。抽出テキストと対応画像のみ推論APIへ送信します。添付本体は同じブラウザ内に保存され、JSON会話エクスポートには含まれません。
 
@@ -88,10 +88,13 @@ NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エ�
 
 ## APIキー・プライバシー
 
-- APIキー、設定、会話履歴はブラウザのLocalStorageに保存されます。LocalStorageは暗号化されません。APIキーはHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerはキーを保存・ログ出力しません。
+- WorkerのAPI呼び出しは接続元IPとAPI Keyフィンガープリントの両方で制限します。Workerが返す429には制限対象を示すヘッダーを付け、フロントエンドはWorker側の429をNVIDIA側の429と誤認して別キーへローテーションしません。
+- この仕組みはAPI Key単位の利用制限であり、人間のユーザーを識別するログイン・認可システムではありません。Origin制限やCORSもユーザー認証の代替ではありません。人単位のログイン制御が必要な場合はCloudflare Access等のIdP連携を別途有効化する必要があります。
+
+- APIキー、設定、会話履歴はブラウザのLocalStorageに保存されます。LocalStorageは暗号化されません。APIキーはHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerはキーを永続保存・ログ出力しません。レート制限ではSHA-256フィンガープリントだけを識別子として使います。
 - 同じWebサイト上で実行されるJavaScriptは保存されたAPIキーを読み取れます。共有PCや信頼できない端末では使わないでください。
 - チャット本文や添付メディアはNVIDIA APIへ送信されます。送信前に内容・利用条件・料金を確認してください。
-- APIキーを削除すると、ブラウザに保存したキーは消えます。会話データは別途削除・エクスポートできます。
+- APIキー削除ボタンはメインキー・追加キー（最大3本）をすべて消去し、旧バージョンの設定キーも削除します。会話データは別途削除・エクスポートできます。
 
 ## テスト
 
