@@ -196,7 +196,12 @@
   if(line||!lines.length)lines.push(line);
   return lines;
  }
- function drawWrapped(ctx,text,x,y,m async function buildPdf(spec){
+ function drawWrapped(ctx,text,x,y,maxWidth,lineHeight){
+  const lines=wrapCanvasText(ctx,text,maxWidth);
+  for(const line of lines){ctx.fillText(line,x,y);y+=lineHeight;}
+  return y;
+ }
+ async function buildPdf(spec){
   const mod=await import('https://cdn.jsdelivr.net/npm/jspdf@4.2.1/+esm'),JsPDF=mod.jsPDF||mod.default?.jsPDF||mod.default;
   const pdf=new JsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true}),sections=sectionsOf(spec.data),tables=tablesOf(spec.data),pageW=1240,pageH=1754;
   let canvas,ctx,y,pageNumber=1;
