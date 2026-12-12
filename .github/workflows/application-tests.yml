@@ -33,6 +33,7 @@ jobs:
           node --check markdown.js
           node --check python-runner.js
           node --check python-worker.js
+          node --check file-lab.js
           node --check artifact-lab.js
       - name: Run unit tests
         run: npm test

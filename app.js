@@ -990,11 +990,11 @@ const AUTO_AGENT_TOOLS=[
 ];
 const DOCUMENT_AGENT_TOOLS=[
  {type:'function',function:{name:'list_attachments',description:'今回の依頼に添付されたPDF・Word・Excel・PowerPoint・テキストファイルの一覧と形式を取得する。',parameters:{type:'object',properties:{},additionalProperties:false}}},
- {type:'function',function:{name:'read_attachment',description:'添付文書の指定行、またはPDFページ・Excelシート・PowerPointスライドなどのセクションを読み取る。長いファイルは範囲を分けて読む。',parameters:{type:'object',properties:{file_name:{type:'string'},start_line:{type:'integer',minimum:1},end_line:{type:'integer',minimum:1},section:{type:'string'}},required:['file_name'],additionalProperties:false}}},
- {type:'function',function:{name:'search_attachment',description:'添付文書の中から語句を検索し、該当行と位置を返す。',parameters:{type:'object',properties:{file_name:{type:'string'},query:{type:'string'},max_results:{type:'integer',minimum:1,maximum:20}},required:['file_name','query'],additionalProperties:false}}},
- {type:'function',function:{name:'read_pdf_page',description:'添付PDFの指定ページだけを再抽出する。スキャン画像PDFのOCRは未対応。',parameters:{type:'object',properties:{file_name:{type:'string'},page:{type:'integer',minimum:1}},required:['file_name','page'],additionalProperties:false}}},
- {type:'function',function:{name:'inspect_spreadsheet',description:'添付Excelブックのシート一覧、使用セル範囲、数式セル数、先頭データを調べる。',parameters:{type:'object',properties:{file_name:{type:'string'}},required:['file_name'],additionalProperties:false}}},
- {type:'function',function:{name:'read_spreadsheet_range',description:'添付Excelの指定シートとセル範囲を読み、表示値とセル数式を返す。範囲はA1:D20形式、最大600セル。',parameters:{type:'object',properties:{file_name:{type:'string'},sheet:{type:'string'},range:{type:'string'}},required:['file_name','sheet','range'],additionalProperties:false}}}
+ {type:'function',function:{name:'read_attachment',description:'添付文書を見出し・段落・表の構造を保って指定範囲で読む。長文書は検索してから必要箇所だけ取得する。PDF・Excel・PowerPointはページ・シート・スライドを指定できる。',parameters:{type:'object',properties:{file_name:{type:'string'},start_line:{type:'integer',minimum:1},end_line:{type:'integer',minimum:1},section:{type:'string'}},required:['file_name'],additionalProperties:false}}},
+ {type:'function',function:{name:'search_attachment',description:'添付ファイル全文をブラウザ内で検索し、該当箇所と前後の文脈を返す。長文書の必要箇所を特定するために先に使う。',parameters:{type:'object',properties:{file_name:{type:'string'},query:{type:'string'},max_results:{type:'integer',minimum:1,maximum:20}},required:['file_name','query'],additionalProperties:false}}},
+ {type:'function',function:{name:'read_pdf_page',description:'PDFの指定ページを文字位置から行・段落に再構成して読み取る。スキャン画像PDFのOCRは未対応。',parameters:{type:'object',properties:{file_name:{type:'string'},page:{type:'integer',minimum:1}},required:['file_name','page'],additionalProperties:false}}},
+ {type:'function',function:{name:'inspect_spreadsheet',description:'Excelのシート・使用範囲・結合セル・数式・エラーセル・先頭データを調べる。',parameters:{type:'object',properties:{file_name:{type:'string'}},required:['file_name'],additionalProperties:false}}},
+ {type:'function',function:{name:'read_spreadsheet_range',description:'Excelの指定範囲からセル番地・表示値・数式・エラーを返す。A1:D20形式、最大600セル。',parameters:{type:'object',properties:{file_name:{type:'string'},sheet:{type:'string'},range:{type:'string'}},required:['file_name','sheet','range'],additionalProperties:false}}}
 ];
 function buildAutoAgentTools(documentSources,omitPython=false,allowedNames=null,omitCalculate=false){
  const tools=documentSources&&documentSources.length?AUTO_AGENT_TOOLS.concat(DOCUMENT_AGENT_TOOLS):AUTO_AGENT_TOOLS;
@@ -1015,8 +1015,8 @@ function buildAutoDocumentSources(userMessage){
   const part=parts[index+offset],kind=String(item&&item.kind||'file');
   if(['image','audio','video'].includes(kind)||item.analysis==='url')return null;
   const partText=part&&part.type==='text'?String(part.text||''):'';
-  const usableText=item.analysis==='extracted'&&partText&&!partText.includes('元ファイルは保存済みですが、この形式の内容はモデル入力に変換できていません。')?partText:'';
-  return {name:String(item.name||'添付ファイル'),kind,size:Number(item.size)||0,type:String(item.type||''),blobId:String(item.blobId||''),analysis:String(item.analysis||'stored-only'),text:usableText};
+  const usableText=item.analysis==='extracted'&&item.extractionMode!=='local'&&partText&&!partText.includes('元ファイルは保存済みですが、この形式の内容はモデル入力に変換できていません。')?partText:'';
+  return {name:String(item.name||'添付ファイル'),kind,size:Number(item.size)||0,type:String(item.type||''),blobId:String(item.blobId||''),analysis:String(item.analysis||'stored-only'),extractionMode:String(item.extractionMode||'inline'),text:usableText};
  }).filter(Boolean);
 }
 function findAutoDocument(name,sources){
@@ -1034,17 +1034,18 @@ async function getAutoDocumentFile(source){
  return new File([blob],source.name,{type:source.type||blob.type||'application/octet-stream'});
 }
 async function getAutoDocumentText(source){
- if(source.text)return source.text;
+ if(source.text&&source.extractionMode!=='local')return source.text;
  const file=await getAutoDocumentFile(source),result=await NimFileLab.extract(file);
  if(result.status!=='extracted'||!result.text)throw new Error(result.note||'この形式からテキストを抽出できません');
  source.text='[添付ファイル: '+source.name+']\n'+result.text;
- source.analysis='extracted';
+ source.analysis='extracted';source.extractionMode='local';
+ if(result.note)source.extractionNote=result.note;
  return source.text;
 }
 async function executeAutoDocumentTool(call,documentSources){
  const args=call.value||{};
  if(call.toolId==='tool:list_attachments'){
-  return JSON.stringify((documentSources||[]).map(item=>({file_name:item.name,kind:item.kind,type:item.type,size_bytes:item.size,analysis:item.analysis,extracted_text_available:!!item.text,lines:item.text?item.text.split(/\r?\n/).length:null})),null,2);
+  return JSON.stringify((documentSources||[]).map(item=>({file_name:item.name,kind:item.kind,type:item.type,size_bytes:item.size,analysis:item.analysis,extraction_mode:item.extractionMode||'inline',extracted_text_available:!!item.text||(!!item.blobId&&item.analysis==='extracted'),lazy_load:item.extractionMode==='local',lines:item.text?item.text.split(/\r?\n/).length:null})),null,2);
  }
  const source=findAutoDocument(args.file_name,documentSources);
  if(call.toolId==='tool:search_attachment'){
@@ -1513,7 +1514,7 @@ async function send() {
   chat.model=el.model.value;
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
-  const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0,type:item.type||'',blobId:item.blobId||'',analysis:item.analysis||'stored-only',detail:item.detail||''}));
+  const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0,type:item.type||'',blobId:item.blobId||'',analysis:item.analysis||'stored-only',extractionMode:item.extractionMode||'inline',detail:item.detail||''}));
   chat.messages.push({role:'user',content:state.draftAttachments.length?parts:text,attachments:attachmentInfo});
   if(chat.title==='新しいチャット')chat.title=text.slice(0,38)||'添付ファイル';
   el.prompt.value='';el.prompt.style.height='';state.draftAttachments=[];renderDraft();
@@ -1670,9 +1671,23 @@ async function addFiles(files){
      try{const result=await NimFileLab.extract(file);kind=result.kind||kind;extracted=result.text||'';analysis=result.status||'stored-only';detail=result.note||'';}
      catch(parseError){kind='file';analysis='stored-only';detail='内容解析に失敗しましたが、元ファイルは保管しました: '+parseError.message;}
    }
-   if(extracted){const bytes=new TextEncoder().encode(extracted).length;if(textBytes+bytes>MAX_TEXT_TOTAL_BYTES){extracted='';analysis='stored-only';detail='解析テキスト合計上限を超えたため元ファイルのみ添付';}else{textBytes+=bytes;part={type:'text',text:'[添付ファイル: '+file.name+' ('+(file.type||'形式不明')+') ]\n'+extracted};}}
+   let extractionMode='inline',modelTextBytes=0;
+   if(extracted){
+    const bytes=new TextEncoder().encode(extracted).length,inlineLimit=12000;
+    if(bytes>inlineLimit||textBytes+bytes>MAX_TEXT_TOTAL_BYTES){
+     extractionMode='local';
+     const preview=extracted.slice(0,6000);
+     const note='[添付ファイル: '+file.name+' ('+(file.type||'形式不明')+') ]\n全文はブラウザ内に保存済みです。必要な箇所は文書検索・範囲読み取りツールで取得してください。\n[先頭プレビュー]\n'+preview;
+     part={type:'text',text:note};modelTextBytes=new TextEncoder().encode(note).length;
+     detail=(detail?detail+'。':'')+'長文書の全文はローカルに保持し、先頭プレビューのみをAIへ送信します';
+    }else{
+     part={type:'text',text:'[添付ファイル: '+file.name+' ('+(file.type||'形式不明')+') ]\n'+extracted};
+     modelTextBytes=bytes;
+    }
+    textBytes+=modelTextBytes;
+   }
    if(!part)part={type:'text',text:'[添付ファイル: '+file.name+'\n形式: '+(file.type||'不明')+'\nサイズ: '+formatBytes(file.size)+'\n元ファイルは保存済みですが、この形式の内容はモデル入力に変換できていません。]'};
-   state.draftAttachments.push({kind,name:file.name,size:file.size,type:file.type||'application/octet-stream',blobId,preview,textBytes:extracted?new TextEncoder().encode(extracted).length:0,analysis,detail,part});
+   state.draftAttachments.push({kind,name:file.name,size:file.size,type:file.type||'application/octet-stream',blobId,preview,textBytes:modelTextBytes,analysis,extractionMode,detail,part});
    if(detail)setStatus(file.name+': '+detail);
   }catch(err){if(blobId)await NimFileLab.remove(blobId).catch(()=>{});setStatus(file.name+': '+err.message);}
  }

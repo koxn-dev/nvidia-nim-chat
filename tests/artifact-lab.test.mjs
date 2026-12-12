@@ -10,8 +10,10 @@ test('validates supported output formats and safe filenames',()=>{
 });
 test('serializes CSV with RFC4180 quoting',()=>{
  const lf=String.fromCharCode(10),crlf=String.fromCharCode(13,10);
- const expected=['Name,Value','"A, B","""quoted"""','"line'+lf+'break",4'].join(crlf);
- assert.equal(lab.serializeCsv(['Name','Value'],[['A, B','"quoted"'],['line'+lf+'break',4]]),expected);
+ const expected=['Name,Value',"'=1+1,SAFE",'"A, B","""quoted"""','"line'+lf+'break",4'].join(crlf);
+ const actual=lab.serializeCsv(['Name','Value'],[['=1+1','SAFE'],['A, B','"quoted"'],['line'+lf+'break',4]]);
+ assert.equal(actual.charCodeAt(0),0xFEFF);
+ assert.equal(actual.slice(1),expected);
 });
 test('sanitizes SVG scripts, event handlers and remote references while retaining safe text',()=>{
  const svg='<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><style>@import url(https://evil.example/a.css)</style><image href="https://evil.example/a.png"/><text>safe</text></svg>';
@@ -48,4 +50,29 @@ test('validates scatter points and creates a flowchart with direction and decisi
 test('limits generated artifact payloads and validates document data shape',()=>{
  assert.throws(()=>lab.validateSpec({format:'docx',filename:'a.docx',data:[]}),/dataはJSONオブジェクト/);
  assert.throws(()=>lab.validateSpec({format:'txt',filename:'a.txt',content:'x'.repeat(180001)}),/180,000文字/);
+});
+
+test('protects formula-like CSV strings without modifying numeric negative values',()=>{
+ assert.equal(lab.csvCellText('=2+2'),"'=2+2");
+ assert.equal(lab.csvCellText('  @SUM(A1:A2)'),"'  @SUM(A1:A2)");
+ assert.equal(lab.csvCellText(-42),'-42');
+});
+test('normalizes document table rows to a consistent column count',()=>{
+ const rows=lab.tableRows({headers:['A','B'],rows:[[1],[2,3]]});
+ assert.deepEqual(rows.map(row=>row.cells),[['A','B'],[1,''],[2,3]]);
+ assert.throws(()=>lab.tableRows({headers:Array(21).fill('x')}),/20列/);
+});
+test('verifies required Office package entries before creating a file attachment',()=>{
+ assert.equal(lab.verifyContainerEntries('docx',['[Content_Types].xml','word/document.xml']),true);
+ assert.throws(()=>lab.verifyContainerEntries('pptx',['[Content_Types].xml']),/不完全/);
+});
+test('checks PDF, PNG and Office file signatures',()=>{
+ assert.equal(lab.verifyByteSignature('pdf',new TextEncoder().encode('%PDF-1.7\\n%%EOF')),true);
+ assert.equal(lab.verifyByteSignature('png',new Uint8Array([137,80,78,71,13,10,26,10])),true);
+ assert.equal(lab.verifyByteSignature('docx',new Uint8Array([80,75,3,4])),true);
+ assert.throws(()=>lab.verifyByteSignature('pdf',new TextEncoder().encode('not pdf')),/PDF/);
+});
+test('wraps PDF text to the requested canvas width',()=>{
+ const ctx={measureText:value=>({width:Array.from(value).length*10})};
+ assert.deepEqual(lab.wrapCanvasText(ctx,'ABCDEFGHIJ',35),['ABC','DEF','GHI','J']);
 });
