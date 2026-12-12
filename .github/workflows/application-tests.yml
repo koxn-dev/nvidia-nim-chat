@@ -22,6 +22,7 @@ jobs:
       - name: Check application and Worker syntax
         run: |
           node --check app.js
+          node --check nemotron-auto.js
           node --check worker/index.js
           node --check worker/search.js
           node --check welcome-intelligence.js

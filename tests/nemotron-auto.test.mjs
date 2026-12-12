@@ -335,3 +335,31 @@ test('optimizer automatically searches time-sensitive and current information',(
  const literature=auto.classifyTask('学習効果に関する先行研究を幅広く調べて',[]);
  assert.equal(literature.kind,'research');assert.ok(literature.allowedTools.includes('search_papers'));
 });
+
+test('short follow-ups inherit the previous task but unrelated messages do not',()=>{
+ const follow=auto.classifyTask('続けて',[],{previousUserPrompt:'2026年の最新AIモデルを比較して'});
+ assert.equal(follow.kind,'web-search');
+ assert.equal(follow.contextualPromptUsed,true);
+ assert.ok(follow.classificationSignals.includes('follow_up_context'));
+ const unrelated=auto.classifyTask('こんにちは',[],{previousUserPrompt:'2026年の最新AIモデルを比較して'});
+ assert.equal(unrelated.kind,'conversation');
+ assert.equal(unrelated.contextualPromptUsed,false);
+});
+test('complexity score distinguishes rigorous reasoning from verbosity alone',()=>{
+ const verbose=auto.classifyTask('この設計について詳しく教えて。'.repeat(80),[]);
+ assert.equal(verbose.model,'vl');
+ assert.ok(verbose.complexityScore<5);
+ const proof=auto.classifyTask('数学的帰納法で一般項を厳密に証明して',[]);
+ assert.equal(proof.model,'ultra');
+ assert.ok(proof.complexityScore>=5);
+});
+test('tool-call signatures ignore object key order and preserve nested structure',()=>{
+ assert.equal(
+  auto.toolCallSignature('search_web',{query:'GPU price',limit:5}),
+  auto.toolCallSignature('search_web',{limit:5,query:'GPU price'})
+ );
+ assert.notEqual(
+  auto.toolCallSignature('search_web',{query:'GPU price',options:{a:1,b:2}}),
+  auto.toolCallSignature('search_web',{query:'GPU price',options:{a:2,b:1}})
+ );
+});
