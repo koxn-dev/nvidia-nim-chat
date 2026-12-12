@@ -33,3 +33,11 @@ test('serializes jobs sharing a resource while allowing other jobs to proceed',a
   assert.equal(pythonMax,1);assert.equal(otherCompleted,true);
   assert.deepEqual(results.map(item=>item.result),[1,2,'ok']);
 });
+
+test('does not cache failed results, allowing a controlled retry',async()=>{
+  const cache=new Map();let calls=0;
+  const first=await run([{key:'provider'}],async()=>{calls++;return {ok:false,error:'temporary'};},{cache,keyOf:item=>item.key});
+  assert.equal(first[0].result.ok,false);assert.equal(cache.has('provider'),false);
+  const second=await run([{key:'provider'}],async()=>{calls++;return {ok:true,value:'recovered'};},{cache,keyOf:item=>item.key});
+  assert.equal(second[0].result.ok,true);assert.equal(second[0].result.value,'recovered');assert.equal(calls,2);
+});
