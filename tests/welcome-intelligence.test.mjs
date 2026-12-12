@@ -26,15 +26,16 @@ test('weather code labels include clear, snow and thunderstorm',()=>{
 test('fallback welcome copy does not duplicate date or weather metadata',()=>{
   const base={greeting:'こんばんは。',date:'12月8日',weekday:'火曜日',weather:null};
   const view=welcome.buildFallback(base);
-  assert.equal(view.greeting,'こんばんは。');
+  assert.equal(view.greeting,'こんにちは。');
   assert.match(view.message,/Kotoha-Orbit が待機中/);
   assert.doesNotMatch(view.message,/12月8日|火曜日|気温|℃|雨|雪/);
   assert.equal(welcome.buildFallback({...base,weather:{location:'飛騨市',condition:'雪',temperatureC:1.2}}).message,view.message);
 });
 
 test('JSON and plain-text model output are normalized safely',()=>{
-  assert.deepEqual(welcome.parseGreetingResponse('{"greeting":"こんばんは。","message":"今日は雪ですね。"}'),{greeting:'こんばんは。',message:'今日は雪ですね。'});
-  assert.deepEqual(welcome.parseGreetingResponse('おはようございます。\n今日も新しいことを探究しましょう。'),{greeting:'おはようございます。',message:'今日も新しいことを探究しましょう。'});
+  assert.deepEqual(welcome.parseGreetingResponse('{"greeting":"こんにちは。今日は何を探究しましょうか？","message":"質問やアイデアを気軽にどうぞ。"}'),{greeting:'こんにちは。今日は何を探究しましょうか？',message:'質問やアイデアを気軽にどうぞ。'});
+  assert.deepEqual(welcome.parseGreetingResponse('こんにちは。今日も新しいことを探究しましょう。\n気軽に聞かせてください。'),{greeting:'こんにちは。今日も新しいことを探究しましょう。',message:'気軽に聞かせてください。'});
+  assert.equal(welcome.parseGreetingResponse('こんばんは。\n今日もよろしくお願いします。'),null);
   assert.equal(welcome.parseGreetingResponse(''),null);
 });
 

@@ -55,7 +55,7 @@
     return context;
   }
   function buildFallback(context){
-    return {greeting:context&&context.greeting||'こんにちは。',message:'Kotoha-Orbit が待機中です。質問やアイデアを気軽に聞かせてください。'};
+    return {greeting:'こんにちは。',message:'Kotoha-Orbit が待機中です。質問やアイデアを気軽に聞かせてください。'};
   }
   function parseGreetingResponse(raw){
     let text=String(raw||'').trim();if(!text)return null;
@@ -63,12 +63,12 @@
     text=text.replace(new RegExp('^'+fence+'(?:json)?\\s*','i'),'').replace(new RegExp('\\s*'+fence+'$'),'').trim();
     try{
       const start=text.indexOf('{'),end=text.lastIndexOf('}');
-      if(start>=0&&end>start){const value=JSON.parse(text.slice(start,end+1));const greeting=String(value.greeting||'').trim().replace(/[\r\n]+/g,' ').slice(0,30);const message=String(value.message||'').trim().replace(/[\r\n]+/g,' ').slice(0,100);if(greeting&&message)return {greeting,message};}
+      if(start>=0&&end>start){const value=JSON.parse(text.slice(start,end+1));const greeting=String(value.greeting||'').trim().replace(/[\r\n]+/g,' ').slice(0,30);const message=String(value.message||'').trim().replace(/[\r\n]+/g,' ').slice(0,100);if(greeting.startsWith('こんにちは')&&message)return {greeting,message};}
     }catch(_){}
     const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
-    if(lines.length>1)return {greeting:lines[0].slice(0,30),message:lines.slice(1).join(' ').slice(0,100)};
+    if(lines.length>1&&lines[0].startsWith('こんにちは'))return {greeting:lines[0].slice(0,30),message:lines.slice(1).join(' ').slice(0,100)};
     const sentence=text.match(/^(.{1,28}?[。！!？?])\s*(.*)$/);
-    if(sentence&&sentence[2])return {greeting:sentence[1].slice(0,30),message:sentence[2].slice(0,100)};
+    if(sentence&&sentence[1].startsWith('こんにちは')&&sentence[2])return {greeting:sentence[1].slice(0,30),message:sentence[2].slice(0,100)};
     return null;
   }
   root.NimWelcomeIntelligence=Object.freeze({getLocalContext,weatherLabel,fetchWeather,createContext,buildFallback,parseGreetingResponse});

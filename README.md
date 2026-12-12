@@ -1,3 +1,11 @@
+## v2.13.0
+
+- ウェルカム画面の挨拶をAI生成に統一。必ず「こんにちは」で始まる短い挨拶を生成し、生成状態・キャッシュ状態を画面に表示。
+- 挨拶は3時間キャッシュし、ページ表示中は3時間ごとに自動再生成。非表示タブではAPI呼び出しを保留し、再表示時に期限切れを確認。
+- AI生成に失敗した場合やAPIキー未設定時は標準挨拶へフォールバックし、AI生成済みと誤認させない。
+- 処理過程・判断ログとAPI提供の推論要約を最初から展開。通常モデルにも判断の要点（前提・確認事実・実施した検証）を簡潔に示すよう指示し、内部思考の逐語表示とは区別。
+- 新しいチャット表示でも挨拶・ロゴなしのレイアウトを統一。
+
 ## v2.12.2
 
 - チャット開始時のウェルカム領域からロゴアイコンを削除。「今日は何をお手伝いできますか？」の見出しや案内文、入力例は維持。
@@ -100,7 +108,7 @@
 
 # Kotoha
 
-**Current app version: `v2.12.2`**.
+**Current app version: `v2.13.0`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 

@@ -1933,3 +1933,11 @@ body{
 @media(prefers-reduced-motion:reduce){
   .settings-tab,.settings-tab-pages{transition:none!important}
 }
+
+
+/* v2.13.0 — generated welcome status and visible decision trail */
+.welcome-status{margin:8px auto 0;color:var(--muted,#929a91);font-size:10px;line-height:1.5;min-height:1.5em}
+.orchestration-log[open]{padding-bottom:2px}
+.orchestration-log>summary{font-size:12px}
+.orchestration-note{max-width:760px}
+@media(max-width:600px){.welcome-status{font-size:9px}.orchestration-log>summary{font-size:11px}}

@@ -15,7 +15,9 @@ test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<strong>Kotoha<\/strong>/);
   assert.doesNotMatch(html, /class="brand-mark"/, "sidebar logo icon must stay removed");
   assert.doesNotMatch(html, /class="welcome-symbol"/, "welcome logo icon must stay removed");
-  assert.match(html, /id="welcomeGreeting"/, "welcome greeting must remain");
+  assert.match(html, /id="welcomeGreeting">こんにちは。/);
+  assert.match(html, /id="welcomeStatus"/);
+  assert.doesNotMatch(html, /class="welcome-symbol"/);
   assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
   assert.match(app, /option\.textContent=profile\.label/);
   assert.match(app, /message\.model=selectedProfile\.label/);
@@ -25,7 +27,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.12\.2/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.13\.0/);
   for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -95,7 +97,7 @@ test("manual model selection only exposes Kotoha profiles and the Super VL fallb
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.12.2'));
+  assert.ok(html.includes('rich-content.js?v=2.13.0'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);
@@ -119,4 +121,17 @@ test("all static DOM event targets referenced by wire() exist in index.html", ()
   const missing = [...new Set(selectors.filter((id) => !ids.has(id)))];
   assert.deepEqual(missing, [], "wire() must not bind listeners to removed DOM elements");
   assert.doesNotMatch(wire, /#welcomeSettings['"]/);
+});
+
+
+test("welcome greeting is constrained to AI-generated こんにちは and refreshes every three hours", () => {
+  assert.match(app, /const WELCOME_REFRESH_INTERVAL_MS=3\*60\*60\*1000/);
+  assert.match(app, /scheduleWelcomeRefresh\(\)/);
+  assert.match(app, /document\.addEventListener\('visibilitychange'/);
+  assert.match(app, /view\.greeting\.startsWith\('こんにちは'\)/);
+  assert.match(app, /AI生成中 · 3時間ごとに自動更新/);
+  assert.doesNotMatch(app, /class="welcome-symbol"/);
+  assert.match(app, /details\.open=message\.orchestrationLogsOpen!==false/);
+  assert.match(app, /details\.open=message\.reasoningSummaryOpen!==false/);
+  assert.match(app, /逐語的な内部思考/);
 });
