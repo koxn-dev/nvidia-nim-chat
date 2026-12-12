@@ -1,9 +1,9 @@
-## v2.8.28
+## v2.8.29
 
-- アシスタントの表示名・ブランドを **Kotoha** に統一。内部のNVIDIA NIMモデルIDとルーティングは変更せず、Kotohaが利用可能なモデルを依頼内容に合わせて選択。
+- 自動ルーティングの表示名を **Kotoha-Nexus** に変更。製品ブランドは **Kotoha** のまま維持し、NVIDIA NIMの実モデルIDとルーティングは変更なし。
 - 新規チャット画面に「数学を解説」「コードを作成」「調べて比較」の入力例を追加。クリックすると入力欄へ挿入され、送信は利用者が行う。
 - 継続実行トグルと毎分上限の表示はKotoha自動選択モードのときだけ表示し、個別NVIDIAモデル選択時の入力欄をすっきり整理。
-- Kotohaのアイコン・ウェルカム画面・入力欄・会話表示を統一。
+- サイドバーの重複ラベルと補足表示を整理し、ウェルカム画面のブランド重複表記を削除。
 
 ## v2.8.26
 
@@ -32,9 +32,9 @@
 
 # Kotoha
 
-**Current app version: `v2.8.28`**.
+**Current app version: `v2.8.29`**.
 
-Kotoha is the user-facing name of the assistant and its automatic model-routing mode. It is powered by NVIDIA NIM models available to the configured account; it is not a separate model checkpoint.
+Kotoha is the product brand. **Kotoha-Nexus** is its automatic routing assistant identity, powered by NVIDIA NIM models available to the configured account; it is not a separate model checkpoint.
 
 ## Python / Math Workerの起動修正（v2.8.24）
 - Pyodide 314.0.8の仕様に合わせ、Python WorkerをES Module Workerへ変更。公式の`pyodide.mjs`から`loadPyodide`を読み込み、旧式`importScripts()`を廃止しました。
