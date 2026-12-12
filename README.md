@@ -1,3 +1,18 @@
+## v2.13.4 — Kotohaエンジン名称を独自ブランドに統一
+- Lightning / Bolt / Omni / Super VL / Ultra の画面表示を Kotoha Swift / Spark / Echo / Lumen / Apex に変更。
+- Orbitの表示を Kotoha Orbit に統一し、Router・Planner・Toolsは役割名として併記。
+- NVIDIA NIMの内部モデルID、APIルーティング、利用可能モデル判定は変更せず、表示名のみ変更。
+
+### Kotoha Engine Series
+| 表示名 | 担当 |
+|---|---|
+| Kotoha Orbit | 全体統括・自動ルーティング |
+| Kotoha Swift | 高速処理 |
+| Kotoha Spark | 軽量処理 |
+| Kotoha Echo | 音声・動画 |
+| Kotoha Lumen | 画像・視覚 |
+| Kotoha Apex | 高度な推論 |
+
 ## v2.13.3 — 思考ログを初期状態で折りたたみ
 - API提供の推論要約とオート実行の処理過程ログを、初期状態では閉じて表示。
 - ユーザーが各ログの見出しをタップ／クリックした場合だけ展開し、再度操作すると閉じる。

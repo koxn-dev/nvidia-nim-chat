@@ -10,7 +10,7 @@ const profiles = context.module.exports;
 
 test("four Kotoha specialist profiles retain stable IDs and labels", () => {
   assert.deepEqual([...profiles.list()].map((item) => item.label), [
-    "Kotoha-Orbit"
+    "Kotoha Orbit"
   ]);
   assert.equal(profiles.get("nemotron-auto").key, "orbit");
   assert.equal(profiles.isProfileId("kotoha-atlas"), true);
@@ -68,7 +68,7 @@ test("Forge prioritizes code execution and artifact tools when requested", () =>
 
 test("Auto orchestration exposes only Kotoha-series engine labels", () => {
   assert.deepEqual(["lightning","bolt","omni","vl","ultra"].map((key) => profiles.engineLabel(key)), [
-    "Kotoha-Lightning", "Kotoha-Bolt", "Kotoha-Omni", "Kotoha-VL", "Kotoha-Ultra"
+    "Kotoha Swift", "Kotoha Spark", "Kotoha Echo", "Kotoha Lumen", "Kotoha Apex"
   ]);
-  assert.equal(profiles.engineLabel("unknown-provider/model"), "Kotoha-System");
+  assert.equal(profiles.engineLabel("unknown-provider/model"), "Kotoha Core");
 });

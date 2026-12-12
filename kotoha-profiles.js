@@ -2,7 +2,7 @@
 (function(root){
   const AUTO_ID='nemotron-auto';
   const DEFINITIONS=Object.freeze([
-    Object.freeze({key:'orbit',id:AUTO_ID,label:'Kotoha-Orbit',description:'統括・自動ルーティング。質問に応じてモデル、Math Worker、Python、検索、各種ツールを自動選択します。',shortDescription:'万能型・自動ルーティング'}),
+    Object.freeze({key:'orbit',id:AUTO_ID,label:'Kotoha Orbit',description:'統括・自動ルーティング。質問に応じてモデル、Math Worker、Python、検索、各種ツールを自動選択します。',shortDescription:'万能型・自動ルーティング'}),
     Object.freeze({key:'axiom',id:'kotoha-axiom',label:'Kotoha-Axiom',description:'論理・数理検証。定義、前提、証明、反例、計算結果を照合し、推論の飛躍や矛盾を確認します。',shortDescription:'論理・数理検証特化'}),
     Object.freeze({key:'atlas',id:'kotoha-atlas',label:'Kotoha-Atlas',description:'調査・知識探索。必要に応じてWeb、論文、Wikipedia、添付文書を横断し、根拠と出典を整理します。',shortDescription:'調査・知識探索特化'}),
     Object.freeze({key:'forge',id:'kotoha-forge',label:'Kotoha-Forge',description:'開発・コード生成。設計、実装、コードレビュー、テスト、Python実行、ファイル生成を支援します。',shortDescription:'開発・コード生成特化'})
@@ -10,7 +10,7 @@
   const BY_ID=new Map(DEFINITIONS.map(item=>[item.id,item]));
   const UNIQUE=items=>[...new Set(items.filter(value=>typeof value==='string'&&value))];
   function get(id){return BY_ID.get(String(id||''))||null;}
-  function engineLabel(key){return ({lightning:'Kotoha-Lightning',bolt:'Kotoha-Bolt',omni:'Kotoha-Omni',vl:'Kotoha-VL',ultra:'Kotoha-Ultra'})[String(key||'')]||'Kotoha-System';}
+  function engineLabel(key){return ({lightning:'Kotoha Swift',bolt:'Kotoha Spark',omni:'Kotoha Echo',vl:'Kotoha Lumen',ultra:'Kotoha Apex'})[String(key||'')]||'Kotoha Core';}
   function isProfileId(id){return BY_ID.has(String(id||''));}
   function list(){return [DEFINITIONS[0]];}
   function resolveSpecialist(taskProfile,prompt){

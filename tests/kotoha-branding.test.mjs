@@ -81,16 +81,16 @@ test("temporary chats are explicitly separated from persisted history", () => {
 test("model selector uses short names and keeps descriptions in titles", () => {
   assert.match(app, /option\.textContent=profile\.label/);
   assert.match(app, /option\.title=profile\.description/);
-  assert.match(app, /option\.textContent='Nemotron 3\.5 Super VL 120B'/);
+  assert.match(app, /option\.textContent='Kotoha Lumen'/);
   assert.match(app, /option\.title='Kotohaのフォールバック用モデル/);
 });
 
 
-test("manual model selection only exposes Kotoha profiles and the Super VL fallback", () => {
+test("manual model selection only exposes Kotoha profiles and the Kotoha Lumen fallback", () => {
   assert.match(app, /const FALLBACK_MODEL_ID=NEMOTRON_IDS\.vl/);
   assert.match(app, /availableModels\(\)\.filter\(\(model\)=>model\.id===FALLBACK_MODEL_ID\)/);
   assert.match(app, /const fallback=state\.models\.find\(\(model\)=>model\.id===FALLBACK_MODEL_ID\)/);
-  assert.match(app, /option\.textContent='Nemotron 3\.5 Super VL 120B'/);
+  assert.match(app, /option\.textContent='Kotoha Lumen'/);
   assert.match(app, /const preferredModels=\[FALLBACK_MODEL_ID\]/);
   assert.doesNotMatch(app.slice(app.indexOf("function renderModelTestOptions"), app.indexOf("function renderModelOptions")), /state\.models\.forEach/);
   assert.doesNotMatch(app.slice(app.indexOf("function renderModelOptions"), app.indexOf("function selectedModel")), /主担当：/);
@@ -98,7 +98,7 @@ test("manual model selection only exposes Kotoha profiles and the Super VL fallb
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.13.3'));
+  assert.ok(html.includes('rich-content.js?v=2.13.4'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);
