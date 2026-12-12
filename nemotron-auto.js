@@ -612,10 +612,14 @@ function toolExecutionPolicy(kind) {
  return value?{rounds:value.rounds,calls:value.calls,perTool:{...value.perTool}}:null;
 }
 function isRetryableToolFailure(value) {
- const text=String(value||'');
- const http4xx=text.match(/HTTP\\s+(4\\d{2})/i);
- if(http4xx&&!([408,425,429].includes(Number(http4xx[1]))))return false;
- return /(?:HTTP\\s*(?:408|425|429|5\\d\\d)|\\b(?:408|425|429|500|502|503|504)\\b|タイムアウト|network error|networkerror|failed to fetch|fetch failed|接続に失敗|一時的.*(?:利用|接続)|temporarily unavailable|temporary failure)/i.test(text);
+  const text = String(value || "");
+  const httpStatus = text.match(/HTTP\s*(\d{3})/i);
+  if (httpStatus) {
+    const status = Number(httpStatus[1]);
+    if (status === 408 || status === 425 || status === 429 || status >= 500) return true;
+    if (status >= 400 && status < 500) return false;
+  }
+  return /timeout|timed out|network error|networkerror|failed to fetch|fetch failed|タイムアウト|ネットワークエラー|接続に失敗|一時的.*(?:利用|接続)|temporarily unavailable|temporary failure/i.test(text);
 }
 
 function shouldUseRouter(prompt){
