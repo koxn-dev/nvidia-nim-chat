@@ -10,9 +10,9 @@ const auto = read("nemotron-auto.js");
 test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<title>Kotoha<\/title>/);
   assert.match(html, /<strong>Kotoha<\/strong>/);
-  assert.match(html, /<p class="eyebrow">KOTOHA<\/p>/);
-  assert.match(app, /autoOption\.textContent='Kotoha'/);
-  assert.match(app, /message\.model='Kotoha'/);
+  assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
+  assert.match(app, /autoOption\.textContent='Kotoha-Nexus'/);
+  assert.match(app, /message\.model='Kotoha-Nexus'/);
   assert.match(app, /'ツール結果':'Kotoha'/);
 });
 
