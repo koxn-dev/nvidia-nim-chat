@@ -425,7 +425,7 @@ function classifyTask(prompt,mediaKinds,options={}){
  const pythonCode=(()=>{try{return extractPythonCode(text);}catch(_){return null;}})();
  const explicitPython=!!pythonCode&&/(?:実行|動か|走らせ|試して|run|execute)/i.test(text);
  const timeIntent=/(?:今何時|現在時刻|現在の時刻|今日の日付|現在の日付|何月何日|何曜日)/i.test(text);
- const workspaceIntent=/(?:Canvas|キャンバス).{0,48}(?:作成|編集|更新|反映|実行|連携|使って|利用|開いて|仕上げ)|(?:作成|編集|更新|反映|実行|連携).{0,48}(?:Canvas|キャンバス)/i.test(text);
+ const workspaceIntent=/(?:Canvas|キャンバス).{0,48}(?:作成|編集|更新|反映|実行|連携|使|利用|開|仕上げ|作業)|(?:作成|編集|更新|反映|実行|連携|使|利用).{0,48}(?:Canvas|キャンバス)/i.test(text);
  const webIntent=/https?:\/\/\S+/i.test(text)&&/(取得|読んで|読み込|要約|内容|確認|比較|調べ|分析|fetch|open|read)/i.test(text);
  const paperIntent=/(論文|学術論文|研究論文|先行研究|関連研究|文献調査|文献検索|研究レビュー|査読|メタ分析|システマティックレビュー|DOI|academic paper|research paper|scholarly article|systematic review|meta-analysis)/i.test(text);
  const wikipediaIntent=/(Wikipedia|ウィキペディア)/i.test(text);
