@@ -166,7 +166,11 @@ export default {
       } catch (error) {
         const message = String(error && error.message || "Search provider failed.").slice(0, 900);
         const invalid = /検索語|検索件数|providerは|languageは|year_from|year_to|形式が不正/i.test(message);
-        return jsonResponse({ error: { message } }, invalid ? 400 : 502, origin);
+        const upstreamStatus = Number(error && error.status);
+        const retryable = typeof (error && error.retryable) === "boolean"
+          ? error.retryable
+          : upstreamStatus === 408 || upstreamStatus === 425 || upstreamStatus === 429 || upstreamStatus >= 500 || (!upstreamStatus && error instanceof TypeError);
+        return jsonResponse({ error: { message, status: upstreamStatus || (invalid ? 400 : 502), retryable } }, invalid ? 400 : 502, origin);
       }
     }
 
@@ -186,7 +190,7 @@ export default {
         const status = Number(error && error.status);
         const responseStatus = status === 400 || status === 413 || status === 415 ? status : (status === 504 ? 504 : 502);
         console.error(JSON.stringify({ message: "fetch-url failed", status: status || responseStatus, error: message }));
-        return jsonResponse({ error: { message } }, responseStatus, origin);
+        return jsonResponse({ error: { message, status: status || responseStatus, retryable: !!(error && error.retryable) } }, responseStatus, origin);
       }
     }
 
