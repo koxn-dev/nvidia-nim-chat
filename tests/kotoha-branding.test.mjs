@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const html = read("index.html");
+const app = read("app.js");
+const auto = read("nemotron-auto.js");
+
+test("Kotoha is the visible product and assistant name", () => {
+  assert.match(html, /<title>Kotoha<\/title>/);
+  assert.match(html, /<strong>Kotoha<\/strong>/);
+  assert.match(html, /<p class="eyebrow">KOTOHA<\/p>/);
+  assert.match(app, /autoOption\.textContent='Kotoha'/);
+  assert.match(app, /message\.model='Kotoha'/);
+  assert.match(app, /'ツール結果':'Kotoha'/);
+});
+
+test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
+  assert.match(auto, /AUTO_ID:'nemotron-auto'/);
+  assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
+});
+
+test("Kotoha continuous controls are only visible when Kotoha auto routing is selected", () => {
+  assert.match(app, /const visible=modelId===NEMOTRON_AUTO_ID/);
+  assert.match(app, /button\.hidden=!visible;rate\.hidden=!visible/);
+});
+
+test("welcome shortcuts fill the composer without sending automatically", () => {
+  assert.match(html, /class="welcome-prompt" data-prompt="中学数学/);
+  assert.match(html, /class="welcome-prompt" data-prompt="次の要件/);
+  assert.match(app, /event\.target\.closest\('\.welcome-prompt'\)/);
+  assert.match(app, /el\.prompt\.value=prompt;el\.prompt\.focus\(\)/);
+  assert.doesNotMatch(app.slice(app.indexOf("const promptButton=event.target.closest('.welcome-prompt')"), app.indexOf("const download=event.target.closest('.code-download')")), /send\(\)/);
+});
