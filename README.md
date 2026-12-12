@@ -1,4 +1,4 @@
-## v2.9.2
+## v2.9.3
 
 - サイドバー下部の「設定・APIキー」「会話をインポート」「会話をエクスポート」を削除し、右上の設定ボタンから開く設定画面に集約。
 - 設定画面の下部に「会話データ」セクションを追加。JSON形式のインポート／エクスポートを同じ場所から操作できるように変更。
@@ -40,7 +40,7 @@
 
 # Kotoha
 
-**Current app version: `v2.9.2`**.
+**Current app version: `v2.9.3`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
