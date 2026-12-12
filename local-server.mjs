@@ -188,6 +188,8 @@ async function proxyNvidia(request, response, url, body, token, fetchImpl) {
     Accept: request.headers.accept || "application/json"
   };
   if (body) headers["Content-Type"] = "application/json";
+  const assetReferences = request.headers["nvcf-input-asset-references"];
+  if (assetReferences) headers["NVCF-INPUT-ASSET-REFERENCES"] = assetReferences;
 
   const upstreamResponse = await fetchImpl(NVIDIA_UPSTREAM + url.pathname + url.search, {
     method: request.method,
