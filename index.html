@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Kotoha — 質問、調査、プログラミング、ファイル分析を支援するAIアシスタント">
   <title>Kotoha Studio</title>
-  <link rel="stylesheet" href="style.css?v=2.13.7">
+  <link rel="stylesheet" href="style.css?v=2.13.8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
@@ -40,7 +40,7 @@
         
         <button class="icon-button mobile-new-chat" id="newChatTop" title="新しいチャット" aria-label="新しいチャット"><span class="material-symbols-rounded" aria-hidden="true">edit_square</span></button>
         <button class="icon-button" id="settingsTop" title="設定" aria-label="設定"><span class="material-symbols-rounded" aria-hidden="true">settings</span></button>
-        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.13.7</span>
+        <span class="app-version" id="appVersion" aria-label="アプリバージョン">v2.13.8</span>
       </div>
     </header>
 
@@ -102,6 +102,12 @@
         <button type="button" class="canvas-icon-button" id="canvasSave" title="ローカル保存" aria-label="ローカル保存">
           <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
         </button>
+        <button type="button" class="canvas-icon-button" id="canvasExpand" title="Canvasを画面いっぱいに拡大" aria-label="Canvasを画面いっぱいに拡大" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>
+        </button>
+        <button type="button" class="canvas-icon-button" id="canvasCopy" title="コードをコピー" aria-label="コードをコピー">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+        </button>
         <button type="button" class="canvas-icon-button" id="canvasClose" title="閉じる" aria-label="Canvasを閉じる">
           <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
@@ -121,7 +127,7 @@
     <section class="canvas-panel-view canvas-editor-view" id="canvasEditorView" role="tabpanel" aria-labelledby="canvasCodeTab" hidden>
       <textarea id="canvasEditor" spellcheck="false" aria-label="Canvasのソースコード"></textarea>
     </section>
-    <p class="canvas-panel-footnote">コードを編集した後、「プレビュー」に戻ると変更が反映されます。</p>
+    <p class="canvas-panel-footnote">コードを編集した後「プレビュー」で反映 · Ctrl/Cmd+Enterで切替 · Tabでインデント</p>
   </aside>
   </div>
 
@@ -295,26 +301,41 @@
   </form>
 </div>
 
+
+<dialog class="artifact-viewer" id="artifactViewer" aria-labelledby="artifactViewerTitle">
+  <div class="artifact-viewer-shell">
+    <header class="artifact-viewer-header">
+      <strong id="artifactViewerTitle">生成ファイル</strong>
+      <div class="artifact-viewer-actions">
+        <button type="button" id="artifactViewerSave">保存</button>
+        <button type="button" id="artifactViewerClose" aria-label="プレビューを閉じる">閉じる</button>
+      </div>
+    </header>
+    <div class="artifact-viewer-stage" id="artifactViewerStage"><p>プレビューを読み込んでいます…</p></div>
+    <footer class="artifact-viewer-note" id="artifactViewerNote">画像・文書・コードを大きく表示します。</footer>
+  </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
-<script src="markdown.js?v=2.13.7"></script>
-<script src="rich-content.js?v=2.13.7"></script>
-<script src="model-adapter.js?v=2.13.7"></script>
-<script src="model-catalog.js?v=2.13.7"></script>
-<script src="file-lab.js?v=2.13.7"></script>
-<script src="python-runner.js?v=2.13.7"></script>
-<script src="artifact-lab.js?v=2.13.7"></script>
-<script src="reasoning-config.js?v=2.13.7"></script>
-<script src="nvcf.js?v=2.13.7"></script>
-<script src="image-transport.js?v=2.13.7"></script>
-<script src="nemotron-auto.js?v=2.13.7"></script>
-<script src="math-engine-client.js?v=2.13.7"></script>
-<script src="orchestrator-tools.js?v=2.13.7"></script>
-<script src="welcome-intelligence.js?v=2.13.7"></script>
-<script src="chat-context.js?v=2.13.7"></script>
-<script src="tool-batch.js?v=2.13.7"></script>
-<script src="request-rate-limiter.js?v=2.13.7"></script>
-<script src="kotoha-profiles.js?v=2.13.7"></script>
-<script src="app.js?v=2.13.7"></script>
+<script src="markdown.js?v=2.13.8"></script>
+<script src="rich-content.js?v=2.13.8"></script>
+<script src="model-adapter.js?v=2.13.8"></script>
+<script src="model-catalog.js?v=2.13.8"></script>
+<script src="file-lab.js?v=2.13.8"></script>
+<script src="python-runner.js?v=2.13.8"></script>
+<script src="artifact-lab.js?v=2.13.8"></script>
+<script src="reasoning-config.js?v=2.13.8"></script>
+<script src="nvcf.js?v=2.13.8"></script>
+<script src="image-transport.js?v=2.13.8"></script>
+<script src="nemotron-auto.js?v=2.13.8"></script>
+<script src="math-engine-client.js?v=2.13.8"></script>
+<script src="orchestrator-tools.js?v=2.13.8"></script>
+<script src="welcome-intelligence.js?v=2.13.8"></script>
+<script src="chat-context.js?v=2.13.8"></script>
+<script src="tool-batch.js?v=2.13.8"></script>
+<script src="request-rate-limiter.js?v=2.13.8"></script>
+<script src="kotoha-profiles.js?v=2.13.8"></script>
+<script src="app.js?v=2.13.8"></script>
 </body>
 </html>
