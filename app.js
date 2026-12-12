@@ -488,28 +488,89 @@ function makeToolCard(message,call) {
   if(!done){const button=document.createElement('button');button.type='button';button.className='tool-result-button';button.textContent='実行結果を入力';button.addEventListener('click',()=>provideToolResult(message,call));card.append(button);}
   return card;
 }
+const TEXT_ARTIFACT_FORMATS=new Set(['txt','md','json','csv','html','htm','xml','yaml','yml','js','mjs','ts','tsx','jsx','css','scss','py','ipynb','java','c','cpp','cs','go','rs','rb','php','sql','sh','bash','ps1','svg','tex','log','diff','toml','ini']);
+let artifactViewerUrl='',artifactViewerCurrent=null,artifactViewerBound=false;
+function bindArtifactViewer(){
+ const dialog=$('#artifactViewer');if(!dialog||artifactViewerBound)return;
+ artifactViewerBound=true;
+ $('#artifactViewerClose').addEventListener('click',()=>dialog.close());
+ $('#artifactViewerSave').addEventListener('click',()=>{if(artifactViewerCurrent)downloadOriginal({blobId:artifactViewerCurrent.blobId,name:artifactViewerCurrent.filename});});
+ dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+ dialog.addEventListener('close',()=>{
+  $('#artifactViewerStage').replaceChildren();
+  if(artifactViewerUrl)URL.revokeObjectURL(artifactViewerUrl);
+  artifactViewerUrl='';artifactViewerCurrent=null;
+ });
+}
+async function openArtifactViewer(item){
+ const dialog=$('#artifactViewer'),stage=$('#artifactViewerStage'),title=$('#artifactViewerTitle'),note=$('#artifactViewerNote');
+ if(!dialog||typeof dialog.showModal!=='function'){downloadOriginal({blobId:item.blobId,name:item.filename});return;}
+ bindArtifactViewer();artifactViewerCurrent=item;stage.replaceChildren();
+ title.textContent=item.filename||'生成ファイル';note.textContent='読み込み中…';
+ if(!dialog.open)dialog.showModal();
+ try{
+  const blob=await NimFileLab.get(item.blobId);if(!blob)throw new Error('保存されたファイルが見つかりません');
+  const format=String(item.format||'').toLowerCase();
+  if(['png','jpg','jpeg','gif','webp','avif','bmp','svg'].includes(format)){
+   artifactViewerUrl=URL.createObjectURL(blob);
+   const image=document.createElement('img');image.className='artifact-viewer-image';image.alt=item.filename||'生成画像';image.src=artifactViewerUrl;
+   image.title='クリックで拡大・縮小';image.addEventListener('click',()=>image.classList.toggle('is-zoomed'));
+   stage.append(image);note.textContent='画像をクリックすると拡大・縮小できます。';
+  }else if(format==='html'||format==='htm'){
+   const frame=document.createElement('iframe');frame.className='artifact-viewer-frame';frame.title=item.filename||'HTMLプレビュー';frame.setAttribute('sandbox','allow-scripts');
+   const source=await blob.text();frame.srcdoc=globalThis.NimRichContent.buildSrcdoc(source,'artifact-'+Date.now());
+   stage.append(frame);note.textContent='安全な隔離環境でHTMLをプレビューしています。';
+  }else if(TEXT_ARTIFACT_FORMATS.has(format)){
+   const source=await blob.text(),pre=document.createElement('pre');pre.className='artifact-viewer-text';
+   pre.textContent=source.slice(0,300000);stage.append(pre);
+   note.textContent=source.length>300000?'先頭300,000文字を表示しています。完全なファイルは保存してください。':'テキストプレビュー';
+  }else{
+   const message=document.createElement('p');message.className='artifact-viewer-empty';message.textContent='この形式はプレビューに対応していません。保存して対応アプリで開いてください。';stage.append(message);
+   note.textContent='ファイルはローカルに保存できます。';
+  }
+ }catch(error){const message=document.createElement('p');message.className='artifact-viewer-empty';message.textContent=error.message||'プレビューを読み込めませんでした';stage.replaceChildren(message);note.textContent='プレビューの読み込みに失敗しました。';}
+}
+async function openArtifactInCanvas(item){
+ try{
+  const blob=await NimFileLab.get(item.blobId);if(!blob)throw new Error('保存されたファイルが見つかりません');
+  if(blob.size>2*1024*1024)throw new Error('Canvasで開けるファイルは2 MiB以下です。大きなファイルは保存して開いてください。');
+  const format=String(item.format||'').toLowerCase(),source=await blob.text();
+  const type=['html','htm'].includes(format)?'html':format==='md'?'markdown':'code';
+  globalThis.NimRichContent.openCanvas({type,title:item.filename,content:source},'artifact-'+item.blobId,true);
+ }catch(error){setStatus(error.message||'Canvasで開けませんでした');}
+}
 function renderArtifactCards(container,artifacts){
  if(!Array.isArray(artifacts)||!artifacts.length)return;
  const group=document.createElement('div');group.className='message-artifacts';
  const heading=document.createElement('strong');heading.className='message-artifacts-title';heading.textContent='生成したファイル ('+artifacts.length+')';group.append(heading);
  artifacts.forEach(item=>{
   if(!item||!item.blobId||!item.filename)return;
-  const card=document.createElement('div');card.className='artifact-card';
-  const badge=document.createElement('span');badge.className='artifact-format';badge.textContent=String(item.format||'FILE').toUpperCase().slice(0,6);
-  if(['png','svg'].includes(String(item.format||'').toLowerCase())){
+  const format=String(item.format||'').toLowerCase(),isImage=['png','jpg','jpeg','gif','webp','avif','bmp','svg'].includes(format);
+  const card=document.createElement('div');card.className='artifact-card'+(isImage?' has-image-preview':'');
+  if(isImage){
+   const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='artifact-preview-open';previewButton.title='クリックして大きく表示';previewButton.setAttribute('aria-label',item.filename+'を拡大表示');
    const preview=document.createElement('img');preview.className='artifact-preview';preview.alt=item.filename+' のプレビュー';preview.loading='lazy';
    NimFileLab.get(item.blobId).then(blob=>{if(blob&&preview.isConnected){const url=URL.createObjectURL(blob);preview.onload=()=>URL.revokeObjectURL(url);preview.onerror=()=>URL.revokeObjectURL(url);preview.src=url;}}).catch(()=>{});
-   card.append(preview);
-  }else card.append(badge);
+   previewButton.append(preview);previewButton.addEventListener('click',()=>openArtifactViewer(item));card.append(previewButton);
+  }else{
+   const badge=document.createElement('span');badge.className='artifact-format';badge.textContent=format.toUpperCase().slice(0,6)||'FILE';card.append(badge);
+  }
   const meta=document.createElement('div');meta.className='artifact-meta';
   const name=document.createElement('strong');name.className='artifact-name';name.textContent=item.filename;name.title=item.filename;
   const detail=document.createElement('small');detail.textContent=(item.mime||item.format||'ファイル形式')+' · '+formatBytes(item.size||0)+(item.description?' · '+item.description:'');
   meta.append(name,detail);
-  const button=document.createElement('button');button.type='button';button.className='artifact-download';button.textContent='保存';button.addEventListener('click',()=>downloadOriginal({blobId:item.blobId,name:item.filename}));
-  card.append(meta,button);group.append(card);
+  const actions=document.createElement('div');actions.className='artifact-actions';
+  if(TEXT_ARTIFACT_FORMATS.has(format)){
+   const open=document.createElement('button');open.type='button';open.className='artifact-open-canvas';open.textContent='Canvasで開く';open.addEventListener('click',()=>openArtifactInCanvas(item));actions.append(open);
+  }else if(isImage){
+   const open=document.createElement('button');open.type='button';open.className='artifact-open-canvas';open.textContent='拡大表示';open.addEventListener('click',()=>openArtifactViewer(item));actions.append(open);
+  }
+  const save=document.createElement('button');save.type='button';save.className='artifact-download';save.textContent='保存';save.addEventListener('click',()=>downloadOriginal({blobId:item.blobId,name:item.filename}));
+  actions.append(save);card.append(meta,actions);group.append(card);
  });
  if(group.children.length>1)container.append(group);
 }
+
 function typesetMath(element) {
   const renderMath = globalThis.renderMathInElement;
   if (!element || typeof renderMath !== 'function') return;
