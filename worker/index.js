@@ -39,6 +39,16 @@ function mergeVary(headers, value) {
   headers.set("Vary", Array.from(values).join(", "));
 }
 
+async function fingerprintApiKey(authorization) {
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(token)
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
+}
 
 async function readRequestBodyLimited(stream, maxBytes) {
   const reader = stream.getReader();
@@ -160,6 +170,26 @@ export default {
     const authorization = request.headers.get("Authorization") || "";
     if (!/^Bearer\s+\S+$/i.test(authorization)) {
       return jsonResponse({ error: { message: "A Bearer NVIDIA API key is required." } }, 401, origin);
+    }
+
+    // Bucket requests by a one-way fingerprint; never use the raw API key as a limiter key.
+    try {
+      const fingerprint = await fingerprintApiKey(authorization);
+      const credentialLimit = await limiter.limit({ key: "api-key:" + fingerprint });
+      if (!credentialLimit.success) {
+        return jsonResponse(
+          { error: { message: "This NVIDIA API key has reached its request limit. Please retry in about one minute." } },
+          429,
+          origin,
+          { "Retry-After": "60", "X-NIM-Rate-Limit": "api-key" }
+        );
+      }
+    } catch {
+      return jsonResponse(
+        { error: { message: "Credential rate limiter is temporarily unavailable." } },
+        503,
+        origin
+      );
     }
 
     if (routeKind === "asset") {
