@@ -363,10 +363,19 @@ async function searchPapers(body) {
   const warnings = settled.map((item, index) => item.status === "rejected"
     ? (index === 0 ? "OpenAlex" : "Crossref") + ": " + String(item.reason && item.reason.message || "接続に失敗").slice(0, 240) : null).filter(Boolean);
   if (!results.length) {
-    const errors = settled.filter(item => item.status === "rejected").map(item => item.reason && item.reason.message).filter(Boolean);
-    throw new Error(errors.length
-      ? "論文データベースに接続できませんでした: " + errors.join(" / ")
-      : "条件に一致する論文が見つかりませんでした。検索語や出版年を調整してください。");
+    const failures = settled.filter(item => item.status === "rejected").map(item => item.reason).filter(Boolean);
+    const errors = failures.map(error => error && error.message).filter(Boolean);
+    if (errors.length) {
+      const error = new Error("論文データベースに接続できませんでした: " + errors.join(" / "));
+      const statuses = failures.map(item => Number(item && item.status)).filter(Boolean);
+      error.status = statuses[0] || 502;
+      error.retryable = failures.some(item => item && item.retryable === true
+        || [408,425,429].includes(Number(item && item.status))
+        || Number(item && item.status) >= 500
+        || (!Number(item && item.status) && item instanceof TypeError));
+      throw error;
+    }
+    throw new Error("条件に一致する論文が見つかりませんでした。検索語や出版年を調整してください。");
   }
   return { provider: "OpenAlex + Crossref", providerStatus, query, filters: { yearFrom, yearTo },
     fetchedAt: new Date().toISOString(), warnings, results };
