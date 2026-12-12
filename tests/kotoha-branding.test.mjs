@@ -69,11 +69,11 @@ test("temporary chats are explicitly separated from persisted history", () => {
 });
 
 
-test("model selectors show each model's responsibility and routing position", () => {
-  assert.match(app, /主担当：'\+\(info\?info\.role:'カタログ未登録'\)/);
-  assert.match(app, /主担当：'\+profile\.shortDescription/);
-  assert.match(app, /位置づけ：'\+info\.routingDescription/);
-  assert.match(app, /カタログ未登録/);
+test("model selector uses short names and keeps descriptions in titles", () => {
+  assert.match(app, /option\.textContent=profile\.label/);
+  assert.match(app, /option\.title=profile\.description/);
+  assert.match(app, /option\.textContent='Nemotron 3\.5 Super VL 120B'/);
+  assert.match(app, /option\.title='Kotohaのフォールバック用モデル/);
 });
 
 
