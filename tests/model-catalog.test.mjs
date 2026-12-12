@@ -25,6 +25,9 @@ test('every entry has a stable ID, order, visible label and description', () => 
     ids.add(entry.id);
     assert.ok(Number.isInteger(entry.order));
     assert.ok(entry.selectLabel.length > 0);
+    assert.ok(entry.role.length > 0, 'missing model role: ' + entry.id);
+    assert.ok(entry.routingLabel.length > 0, 'missing routing label: ' + entry.id);
+    assert.ok(entry.routingDescription.length > 0, 'missing routing description: ' + entry.id);
     assert.ok(entry.description.length > entry.selectLabel.length);
     assert.equal(catalog.get(entry.id), entry);
   }
@@ -42,4 +45,15 @@ test('Kimi K3.1 Pro is represented by the NVIDIA NIM model ID, not a third-party
   assert.ok(kimi);
   assert.match(kimi.displayName, /NVIDIA NIM/);
   assert.equal(catalog.get('kimi-k3.1-pro'), null);
+});
+
+
+test('model responsibilities distinguish automatic routes from directly selected models', () => {
+  assert.match(catalog.get('nvidia/nemotron-3-ultra-550b-a55b').role, /難問|高度推論/);
+  assert.match(catalog.get('nvidia/nemotron-3.5-super-vl-120b-a12b').role, /画像|文書/);
+  assert.match(catalog.get('nvidia/nemotron-3.5-lightning-30b-a3b').role, /高速/);
+  assert.match(catalog.get('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning').role, /音声・動画/);
+  assert.match(catalog.get('nvidia/nemotron-3.5-bolt-e4b').role, /補助/);
+  assert.equal(catalog.get('minimaxai/minimax-m3.1-flash').routingLabel, '個別指定モデル');
+  assert.equal(catalog.get('moonshotai/kimi-k3.1-pro').routingLabel, '個別指定モデル');
 });

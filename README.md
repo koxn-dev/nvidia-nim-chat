@@ -1,4 +1,10 @@
-## v2.9.5
+## v2.9.6
+
+- モデル選択欄に各モデルの「主担当」を明記。Kotohaの4専門モードとNVIDIA NIMの実モデルをグループ分けし、役割・自動振分け上の位置づけを選択肢の説明に追加。
+- Ultraは難問推論、Super VLは汎用高性能/画像・文書理解、Lightningは高速軽量処理、Nano Omniは音声・動画解析、Boltは軽量補助、MiniMaxはコーディング/エージェント、Kimiは長文脈/エージェントコーディングとして表示。
+- 設定画面の接続テスト用モデル一覧にも担当と利用状態を表示。未登録モデルは役割を推測せず「カタログ未登録」と表示。
+- バージョンとキャッシュ識別子をv2.9.6へ更新。
+
 
 - サイドバーに「履歴に残さないチャット」を追加。一時チャットはメモリ上だけで扱い、履歴・エクスポート・LocalStorageへ保存しない。再読み込みや画面移動で破棄されることを画面にも表示。
 - 一時チャットから保存済み会話や通常チャットへ移動する際、入力済みの一時会話を破棄する確認を追加。
@@ -48,7 +54,7 @@
 
 # Kotoha
 
-**Current app version: `v2.9.5`**.
+**Current app version: `v2.9.6`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 

@@ -12,7 +12,7 @@ test("Kotoha is the visible product and assistant name", () => {
   assert.match(html, /<title>Kotoha Studio<\/title>/);
   assert.match(html, /<strong>Kotoha<\/strong>/);
   assert.doesNotMatch(html, /AI ASSISTANT|<p class="eyebrow">KOTOHA<\/p>/);
-  assert.match(app, /option\.textContent=profile\.label/);
+  assert.match(app, /option\.textContent=profile\.label\+' — 主担当：'\+profile\.shortDescription/);
   assert.match(app, /message\.model=selectedProfile\.label/);
   assert.match(app, /'ツール結果':'Kotoha'/);
 });
@@ -20,7 +20,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.9\.5/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.9\.6/);
   for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -66,4 +66,12 @@ test("temporary chats are explicitly separated from persisted history", () => {
   assert.match(app, /localStorage\.setItem\(STORE\+'\.history',JSON\.stringify\(state\.history\.slice\(0,40\)\)\)/);
   assert.match(app, /confirmLeaveTemporaryChat/);
   assert.match(app, /#deleteAllHistory.*clearAllHistory/);
+});
+
+
+test("model selectors show each model's responsibility and routing position", () => {
+  assert.match(app, /主担当：'\+\(info\?info\.role:'カタログ未登録'\)/);
+  assert.match(app, /主担当：'\+profile\.shortDescription/);
+  assert.match(app, /位置づけ：'\+info\.routingDescription/);
+  assert.match(app, /カタログ未登録/);
 });

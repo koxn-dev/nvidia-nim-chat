@@ -274,15 +274,15 @@ function renderModelTestOptions() {
     select.append(option);select.disabled=true;button.disabled=true;return;
   }
   const group=document.createElement('optgroup');
-  group.label='NVIDIA NIM · APIモデル一覧';
+  group.label='NVIDIA NIM · モデル接続テスト';
   state.models.forEach((model)=>{
     const option=document.createElement('option');
     const info=globalThis.NimModelCatalog?.get(model.id);
     const status=modelCheck(model.id);
     const label=status==='available'?'確認済み':(status==='unavailable'?'利用不可':'未確認');
     option.value=model.id;
-    option.textContent=(info?info.selectLabel:model.id)+' · '+label;
-    option.title=(info?info.description+'\\n':'')+'API ID: '+model.id;
+    option.textContent=(info?info.selectLabel:model.id)+' — 主担当：'+(info?info.role:'カタログ未登録')+' · '+label;
+    option.title=(info?'主担当：'+info.role+'\\n'+info.description+'\\n位置づけ：'+info.routingDescription+'\\n':'このモデルの担当情報はカタログに登録されていません。\\n')+'API ID: '+model.id;
     group.append(option);
   });
   select.append(group);
@@ -298,24 +298,26 @@ function renderModelOptions(preferredSelection) {
   el.model.replaceChildren();
   if(autoReady){
     const autoGroup=document.createElement('optgroup');
-    autoGroup.label='Kotoha AI';
+    autoGroup.label='Kotoha AI · 専門モード（モデル/ツールを自動選択）';
     KOTOHA_PROFILES.list().forEach((profile)=>{
       const option=document.createElement('option');
       option.value=profile.id;
       option.className='kotoha-mode-option';
-      option.textContent=profile.label;
-      option.title=profile.description;
+      option.textContent=profile.label+' — 主担当：'+profile.shortDescription;
+      option.title=profile.description+'\\n独立したNIMモデルではなく、共通の実行基盤を使う専門モードです。';
       autoGroup.append(option);
     });
     el.model.append(autoGroup);
   }
   if(selectable.length){
-    const group=document.createElement('optgroup');group.label='使用可能 · 動作確認済み';
+    const group=document.createElement('optgroup');group.label='NVIDIA NIM · 個別モデル選択（動作確認済み）';
     selectable.forEach((model)=>{
       const option=document.createElement('option');
       const info=globalThis.NimModelCatalog?.get(model.id);
-      option.value=model.id;option.textContent=info?info.selectLabel:model.id;
-      option.title=info?info.description+'\\nAPI ID: '+model.id:model.id;group.append(option);
+      option.value=model.id;
+      option.textContent=(info?info.selectLabel:model.id)+' — 主担当：'+(info?info.role:'カタログ未登録');
+      option.title=info?'主担当：'+info.role+'\\n'+info.description+'\\n位置づけ：'+info.routingDescription+'\\nAPI ID: '+model.id:'担当情報未登録のモデルです。API ID: '+model.id;
+      group.append(option);
     });
     el.model.append(group);
   }
@@ -332,9 +334,9 @@ function selectedModel() {
 }
 function updateModelTooltip() {
   const profile=KOTOHA_PROFILES.get(el.model.value);
-  if(profile){el.model.title=profile.description;return;}
+  if(profile){el.model.title=profile.description+'\\n共通のNIM実行基盤を使う専門モードです。';return;}
   const model=selectedModel(),info=model&&globalThis.NimModelCatalog?.get(model.id);
-  el.model.title=model?(info?info.displayName+'\\n'+info.description+'\\nAPI ID: '+model.id:model.id):'';
+  el.model.title=model?(info?'主担当：'+info.role+'\\n'+info.description+'\\n位置づけ：'+info.routingDescription+'\\nAPI ID: '+model.id:model.id+'\\n担当情報はカタログ未登録です。'):'';
 }
 function updateCaps() {
   updateModelTooltip();
@@ -344,10 +346,12 @@ function updateCaps() {
     return;
   }
   const model=selectedModel(),caps=capsFor(model),details=model?NimModelAdapter.describe(modelProfile(model.id)):[];
+  const info=model&&globalThis.NimModelCatalog?.get(model.id);
+  const role=info?'主担当：'+info.role+'。':'担当情報：カタログ未登録。';
   const base=caps?'モデル一覧の対応情報を反映済み。':'初回のAPI応答からモデル固有の制約を学習します。';
   const learned=details.length?' 学習済み制約: '+details.join(' / ')+'.':'';
   const automatic=state.ui.autoTune!==false?' 制約エラー時は自動調整して再試行します。':' 自動調整はOFFです。';
-  el.compat.textContent=base+learned+automatic;
+  el.compat.textContent=role+base+learned+automatic;
 }
 function enableComposer(yes) {
   el.prompt.disabled=!yes;el.send.disabled=!yes&&!state.busy;
