@@ -347,3 +347,43 @@ test("search endpoint applies its independent rate limit", async () => {
   assert.equal(response.headers.get("Retry-After"), "60");
   assert.equal(called, false);
 });
+
+test("fetch-url endpoint extracts bounded HTML text through the Worker", async () => {
+  const originalFetch = globalThis.fetch; let requestedUrl = "";
+  globalThis.fetch = async input => {
+    requestedUrl = String(input);
+    return new Response("<html><head><title>Example</title><script>secret()</script></head><body><main><h1>Paper title</h1><p>Visible abstract text.</p></main></body></html>", {
+      status: 200, headers: { "Content-Type": "text/html; charset=utf-8" }
+    });
+  };
+  try {
+    const response = await worker.fetch(request("/v1/fetch-url", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/paper" }) }), env());
+    assert.equal(response.status, 200); const body = await response.json();
+    assert.equal(body.ok, true); assert.equal(body.url, "https://example.com/paper");
+    assert.match(body.text, /Paper title/); assert.match(body.text, /Visible abstract text/);
+    assert.doesNotMatch(body.text, /secret/); assert.equal(requestedUrl, "https://example.com/paper");
+  } finally { globalThis.fetch = originalFetch; }
+});
+test("fetch-url rejects unsafe redirect targets before following them", async () => {
+  const originalFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(null, { status: 302, headers: { Location: "http://127.0.0.1/private" } }); };
+  try {
+    const response = await worker.fetch(request("/v1/fetch-url", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/redirect" }) }), env());
+    assert.equal(response.status, 400); assert.equal(calls, 1);
+    const body = await response.json(); assert.match(body.error.message, /HTTPS|IPアドレス|公開ドメイン/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+test("fetch-url rejects private and non-HTTPS targets without outbound requests", async () => {
+  const originalFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("must not fetch"); };
+  try {
+    for (const url of ["http://example.com", "https://127.0.0.1/admin", "https://localhost/"]) {
+      const response = await worker.fetch(request("/v1/fetch-url", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }) }), env());
+      assert.equal(response.status, 400);
+    }
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
