@@ -98,7 +98,7 @@ test("manual model selection only exposes Kotoha profiles and the Kotoha Lumen f
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.14.0'));
+  assert.ok(html.includes('rich-content.js?v=2.15.0'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);
