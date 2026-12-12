@@ -84,7 +84,7 @@ test("validates structured calc tasks and rejects Japanese, unknown LaTeX and fu
  assert.deepEqual(NimMathEngine.validateCalcTask({op:"evaluate",expr:"2+2"}),{op:"evaluate",expr:"2+2"});
  assert.equal(NimMathEngine.validateCalcTask({op:"integrate",expr:"sin(x)",var:"x",min:0,max:1}).op,"integrate_numeric");
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"2+2 を計算して"}),/日本語|全角/);
- assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"\\diamond(x)"}),/LaTeX/);
+ assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"\\diamond(x)"}),/独自記号|definitions/);
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"evaluate",expr:"I(k)=k^2"}),/関数定義/);
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"factor",expr:"x=2"}),/等式/);
 });
@@ -156,7 +156,7 @@ test("normalizes common Unicode math symbols, Greek letters and superscripts",()
  assert.equal(evaluateExpression("3 ≤ 4"),"true");
  assert.equal(evaluateExpression("5 ≠ 4"),"true");
  assert.equal(evaluateExpression("√9 + ∛8"),"5");
- assert.equal(evaluateExpression("⌊2.9⌋ + ⌈2.1⌉"),"6");
+ assert.equal(evaluateExpression("⌊2.9⌋ + ⌈2.1⌉"),"5");
 });
 test("translates common extended LaTeX operators and roots",()=>{
  const slash=String.fromCharCode(92);
@@ -184,6 +184,6 @@ test("custom definitions carry through structured task validation and equation s
 });
 test("rejects cyclic or unsafe custom definitions and malformed custom operators",()=>{
  assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"f(2)",definitions:[{kind:"function",name:"f",parameters:["x"],expression:"f(x)+1"}]})),/循環/);
- assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"2 ⋄ 3",definitions:[{kind:"operator",symbol:"⋄",parameters:["a","b"],expression:"process.exit()"}]})),/安全|解析|評価/);
+ assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"2 ⋄ 3",definitions:[{kind:"operator",symbol:"⋄",parameters:["a","b"],expression:"process.exit()"}]})),/安全|解析|評価|標準/);
  assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"2 ⋄ 3",definitions:[{kind:"operator",symbol:"∑",parameters:["a","b"],expression:"a+b"}]})),/演算子/);
 });

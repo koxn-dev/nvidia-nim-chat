@@ -91,6 +91,8 @@ function balancedGroup(source, index) {
 function translateLatex(input) {
   let source=String(input ?? '').trim();
   if (!source.includes('\\')) return normalizeText(source);
+  // Handle indexed radicals before the generic command pass removes the backslash.
+  source=source.replace(/\\sqrt\s*\[(\d+)\]\s*\{([^{}]+)\}/g,'($2^(1/$1))');
   source=source.replace(/\\(?:left|right|displaystyle|textstyle|limits|nolimits)\b/g,'')
     .replace(/\\(?:,|;|:|!|quad|qquad|enspace|thinspace)\s*/g,' ')
     .replace(/\\(?:cdot|times|ast|star)\b/g,'*').replace(/\\div\b/g,'/')
@@ -651,6 +653,9 @@ export function validateCalcTask(task) {
   const allowedLatex=/^\\(?:left|right|displaystyle|textstyle|limits|nolimits|cdot|times|ast|star|div|leq|le|geq|ge|neq|ne|equiv|cong|sim|land|wedge|lor|vee|neg|pm|mp|int|sum|prod|pi|tau|infty|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|omega|Delta|Omega|diamond|lozenge|oplus|otimes|odot|circ|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|cbrt|floor|ceil|abs|mathrm|operatorname|mathbf|mathit|mathnormal|vec|hat|bar|overline|underline|lvert|rvert|vert|frac|dfrac|tfrac|binom|quad|qquad|enspace|thinspace)$/;
   for(const command of commands)if(!allowedLatex.test(command))error('未対応のLaTeX記号です: '+command);
   const compact=raw.replace(/\s+/g,'');
+  const usesCustomSymbol=/[⋄◇◆☆★⊙⊗⊕⊖⊘⊞⊠∘⋆△▽]/.test(raw)
+    ||/\\(?:diamond|lozenge|oplus|otimes|odot|circ)\b/.test(raw);
+  if(usesCustomSymbol&&!definitions.length)error('独自記号の計算にはdefinitionsで演算規則を定義してください');
   const functionDefinition=/^[A-Za-z][A-Za-z0-9_]*\([^()]*\)=/.test(compact);
   if(functionDefinition&&!definitions.length)error('関数定義はdefinitionsに分けて指定してください');
   const expr=validateExpression(raw,1200),variable=validateVariable(task.var||'x');
