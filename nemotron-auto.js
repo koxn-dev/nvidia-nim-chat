@@ -21,9 +21,23 @@
   const tasks=value.calc_tasks.map((task,index)=>{
    const label='計算タスク'+(index+1);
    if(!task||typeof task!=='object'||Array.isArray(task))throw new Error(label+'の形式が不正です');
-   const allowed=['op','expr','var','min','max','mode','variables','order','point','at','step','from','to','absoluteTolerance','relativeTolerance','tolerance','equations'];
+   const allowed=['op','expr','var','min','max','mode','variables','order','point','at','step','from','to','absoluteTolerance','relativeTolerance','tolerance','equations','definitions'];
    if(Object.keys(task).some(key=>!allowed.includes(key)))throw new Error(label+'に未対応フィールドがあります');
    if(!CALC_OPS.has(task.op))throw new Error(label+'の操作が未対応です');
+   if(task.definitions!==undefined){
+    if(!Array.isArray(task.definitions)||task.definitions.length>12)throw new Error(label+'のdefinitionsは最大12件の配列で指定してください');
+    task.definitions.forEach((definition,index)=>{
+     if(!definition||typeof definition!=='object'||Array.isArray(definition))throw new Error(label+'の独自定義'+(index+1)+'が不正です');
+     const definitionAllowed=['kind','name','symbol','parameters','expression','precedence'];
+     if(Object.keys(definition).some(key=>!definitionAllowed.includes(key)))throw new Error(label+'の独自定義に未対応フィールドがあります');
+     if(!['function','operator'].includes(definition.kind))throw new Error(label+'の独自定義kindが不正です');
+     if(!Array.isArray(definition.parameters)||definition.parameters.length<1||definition.parameters.length>(definition.kind==='operator'?2:4)||definition.parameters.some(value=>typeof value!=='string'||!/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(value)))throw new Error(label+'の独自定義parametersが不正です');
+     if(typeof definition.expression!=='string'||!definition.expression.trim()||definition.expression.length>1200)throw new Error(label+'の独自定義expressionが不正です');
+     if(definition.kind==='function'&&!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(String(definition.name||'')))throw new Error(label+'の独自関数名が不正です');
+     if(definition.kind==='operator'&&(definition.parameters.length!==2||typeof definition.symbol!=='string'||!['⋄','◇','◆','☆','★','⊙','⊗','⊕','⊖','⊘','⊞','⊠','∘','⋆','△','▽'].includes(definition.symbol)))throw new Error(label+'の独自演算子が不正です');
+     if(definition.precedence!==undefined&&(!Number.isInteger(definition.precedence)||definition.precedence<1||definition.precedence>9))throw new Error(label+'の独自演算子precedenceが不正です');
+    });
+   }
    if(task.op==='solve_system'){
     if(!Array.isArray(task.equations)||task.equations.length<1||task.equations.length>12||task.equations.some(value=>typeof value!=='string'||!value.trim()))throw new Error(label+'のequationsは1〜12本の文字列配列で指定してください');
     if(!Array.isArray(task.variables)||task.variables.length<1||task.variables.length>12||task.variables.some(value=>typeof value!=='string'||!/^[a-z][a-z0-9_]{0,15}$/i.test(value)))throw new Error(label+'のvariablesは1〜12個の変数名で指定してください');
@@ -117,8 +131,9 @@
    '形式: {"route":"super_vl|ultra","reasoning_effort":"low|medium|high","reason":"短い判断要約","calc_tasks":[]}',
    'calc_tasksには計算エンジンで確実に処理できる独立した計算だけを入れます。説明文や日本語をexprへ絶対に混ぜず、純粋な数式文字列だけを入れてください。',
    '対応op: evaluate, simplify, factor, expand, differentiate_symbolic, differentiate_numeric, integrate_symbolic, integrate_numeric, solve, solve_system, limit, sum。',
+   'よく使うUnicode・LaTeX数学記号は標準表現へ正規化し、意味を変える恐れがある集合・写像・合同・近似記号は無理に通常の演算子へ変換しない。',
    '各タスク例: {"op":"integrate","expr":"log(1+x^2)","var":"x","min":0,"max":1}。不定積分はintegrate_symbolic、定積分はintegrate/integrate_numericとmin,maxを使います。連立方程式は{"op":"solve_system","equations":["x+y=5","x-y=1"],"variables":["x","y"]}、有限和は{"op":"sum","expr":"1/n^2","var":"n","from":1,"to":1000}、極限は{"op":"limit","expr":"sin(x)/x","var":"x","point":0}を使います。',
-   '関数定義 I(k)=... のような独自演算・未定義記号・\\diamond等を含む式はcalc_tasksへ入れません。抽象的証明、数学的帰納法、未知の演算の意味の読解、積分と求根がネストする多段階手法も空配列にします。',
+   'ユーザーが独自記号・独自演算子（⋄,◇,⊕,⊗,★など）・関数定義（f(x)=...、I(k)=...）を与えた場合は無視・拒否しません。定義をcalc_tasks[].definitionsへ構造化してください。形式: {"kind":"operator","symbol":"⋄","parameters":["a","b"],"expression":"a^2+b^2"} または {"kind":"function","name":"I","parameters":["k"],"expression":"k^2+1"}。exprには定義左辺ではなく実際に計算する式だけを指定します。定義が循環・曖昧・不足している場合は推測せずcalc_tasksを空にし、元の記号を保ったまま推論モデルで解釈してください。',
    '通常の数学・コード・分析・画像読解はsuper_vlをlowまたはmediumで選択。Ultraは厳密な一般項の証明や複数分野を高度に統合する最難関タスクに限定します。',
    'calc_tasksが空配列なら計算を実行しません。計算結果が確定するタスクに対してUltraを選ばないでください。',
    'reasonは画面表示用の短い作業理由のみ。非公開の内部思考や逐語的な思考過程を出力しません。',
@@ -384,7 +399,10 @@ function classifyTask(prompt,mediaKinds,options={}){
   ||/^(?:この文を英語にして|英語に訳して|誤字だけ直して|一言で返して|短く言い換えて|短く挨拶して)[。！! ]*$/i.test(text)
   ||(text.length<=36&&/(とは何|って何|何度|どこですか|いつですか|誰ですか|首都|人口|面積|単位|定義)/i.test(text)&&!/(なぜ|理由|仕組み|説明|比較|証明)/i.test(text));
  const localMath=fallbackCalcTasks(text);
- const mathIntent=isMathIntent(text);
+ const mathIntent=isMathIntent(text)
+  ||/(?:独自記号|独自演算|定義された記号)/i.test(text)
+  ||/[⋄◇◆☆★⊙⊗⊕⊖⊘⊞⊠∘⋆∑∫∂∇≤≥≠≡∝∈∩∪]/.test(text)
+  ||/[A-Za-z][A-Za-z0-9_]*\s*\([^()]+\)\s*=/.test(text);
  const mathDifficulty=mathIntent?assessMathDifficulty(text,localMath):{score:0,hard:false,signals:[]};
  const hard=complexity.hard||mathDifficulty.hard;
  const trivialNumericMath=mathIntent&&isTrivialNumericMath(text,localMath);

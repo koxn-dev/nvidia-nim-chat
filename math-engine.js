@@ -648,7 +648,7 @@ export function validateCalcTask(task) {
   if(raw.length>1200)error('計算タスクの数式が長すぎます');
   if(/[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(raw))error('数式に日本語・全角文字が混ざっています。数式だけを指定してください');
   const commands=raw.match(/\\[A-Za-z]+/g)||[];
-  const allowedLatex=/^\\(?:left|right|displaystyle|textstyle|cdot|times|div|int|pi|tau|infty|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|mathrm|operatorname|frac|dfrac|tfrac|quad|qquad)$/;
+  const allowedLatex=/^\\(?:left|right|displaystyle|textstyle|limits|nolimits|cdot|times|ast|star|div|leq|le|geq|ge|neq|ne|equiv|cong|sim|land|wedge|lor|vee|neg|pm|mp|int|sum|prod|pi|tau|infty|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|sigma|omega|Delta|Omega|diamond|lozenge|oplus|otimes|odot|circ|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|cbrt|floor|ceil|abs|mathrm|operatorname|mathbf|mathit|mathnormal|vec|hat|bar|overline|underline|lvert|rvert|vert|frac|dfrac|tfrac|binom|quad|qquad|enspace|thinspace)$/;
   for(const command of commands)if(!allowedLatex.test(command))error('未対応のLaTeX記号です: '+command);
   const compact=raw.replace(/\s+/g,'');
   const functionDefinition=/^[A-Za-z][A-Za-z0-9_]*\([^()]*\)=/.test(compact);

@@ -40,7 +40,7 @@
   function ensureWorker(slot){
     if(slot.worker)return slot.worker;
     if(typeof Worker==='undefined')throw new Error('このブラウザでは計算Workerを利用できません');
-    slot.worker=new Worker(new URL('./math-worker.js?v=2.8.4',document.baseURI),{name:'NIM Studio Math Pool '+slot.index});
+    slot.worker=new Worker(new URL('./math-worker.js?v=2.8.16',document.baseURI),{name:'NIM Studio Math Pool '+slot.index});
     slot.worker.onmessage=event=>{
       const data=event.data||{},job=pending.get(data.id);
       if(!job||slot.job!==job)return;

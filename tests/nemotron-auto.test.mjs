@@ -394,3 +394,18 @@ test('tool-call signatures ignore object key order and preserve nested structure
   auto.toolCallSignature('search_web',{query:'GPU price',options:{a:2,b:1}})
  );
 });
+
+test("math intent and planner retain independently defined notation",()=>{
+ assert.equal(auto.isMathIntent("独自記号 ⋄ を使った問題を計算して"),true);
+ const profile=auto.classifyTask("関数 I(k)=k^2+1 と定義する。I(4)を求めて",[]);
+ assert.equal(profile.kind,"math");
+});
+test("planner accepts validated custom function and operator definitions",()=>{
+ const definitions=[
+  {kind:"operator",symbol:"⋄",parameters:["a","b"],expression:"a^2+b^2"},
+  {kind:"function",name:"I",parameters:["k"],expression:"k^2+1"}
+ ];
+ const plan=auto.parsePlan(JSON.stringify({route:"super_vl",reasoning_effort:"medium",calc_tasks:[{op:"evaluate",expr:"I(2) ⋄ 3",definitions}]}),auto.classifyTask("独自記号の問題を解いて",[]));
+ assert.equal(plan.calc_tasks[0].definitions.length,2);
+ assert.match(auto.plannerSystemPrompt(),/definitions/);
+});

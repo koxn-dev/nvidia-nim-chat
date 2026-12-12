@@ -148,3 +148,42 @@ test("structured validator preserves derivative order and rejects ambiguous mixe
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"differentiate",expr:"x^2",var:"x",at:2,order:2}),/同時に指定できません/);
  assert.throws(()=>NimMathEngine.validateCalcTask({op:"differentiate_symbolic",expr:"x^2",var:"x",at:2}),/未対応フィールド/);
 });
+
+test("normalizes common Unicode math symbols, Greek letters and superscripts",()=>{
+ assert.equal(evaluateExpression("2 × 3 + 8 ÷ 4"),"8");
+ assert.equal(evaluateExpression("2² + 3³"),"31");
+ assert.equal(evaluateExpression("α²+β²",{variables:{alpha:3,beta:4}}),"25");
+ assert.equal(evaluateExpression("3 ≤ 4"),"true");
+ assert.equal(evaluateExpression("5 ≠ 4"),"true");
+ assert.equal(evaluateExpression("√9 + ∛8"),"5");
+ assert.equal(evaluateExpression("⌊2.9⌋ + ⌈2.1⌉"),"6");
+});
+test("translates common extended LaTeX operators and roots",()=>{
+ const slash=String.fromCharCode(92);
+ assert.equal(evaluateExpression(slash+"frac{1}{2} + "+slash+"sqrt[3]{8}"),"1.5");
+ assert.equal(evaluateExpression("2 "+slash+"times 3 "+slash+"leq 6"),"true");
+ assert.equal(evaluateExpression(slash+"alpha^2+1",{variables:{alpha:2}}),"5");
+});
+test("expands user-defined binary operators and named functions safely",()=>{
+ const operator={kind:"operator",symbol:"⋄",parameters:["a","b"],expression:"a^2+b^2"};
+ const result=executeMathRequest(req({op:"evaluate",expr:"2 ⋄ 3",definitions:[operator]}));
+ assert.equal(result.value,"13");
+ assert.equal(result.customDefinitions.length,1);
+ const nested=executeMathRequest(req({op:"evaluate",expr:"(2 ⋄ 3) ⋄ 4",definitions:[operator]}));
+ assert.equal(nested.value,"185");
+ const fn=executeMathRequest(req({op:"evaluate",expr:"I(4)",definitions:[{kind:"function",name:"I",parameters:["k"],expression:"k^2+1"}]}));
+ assert.equal(fn.value,"17");
+});
+test("custom definitions carry through structured task validation and equation solving",()=>{
+ const definitions=[{kind:"function",name:"f",parameters:["x"],expression:"x^2+1"}];
+ const validated=NimMathEngine.validateCalcTask({op:"evaluate",expr:"f(3)",definitions});
+ assert.deepEqual(validated.definitions,definitions);
+ assert.equal(executeMathRequest(req(validated)).value,"10");
+ const solved=NimMathEngine.validateCalcTask({op:"solve",expr:"f(x)=10",var:"x",definitions});
+ assert.equal(executeMathRequest(req(solved)).solutions.length,2);
+});
+test("rejects cyclic or unsafe custom definitions and malformed custom operators",()=>{
+ assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"f(2)",definitions:[{kind:"function",name:"f",parameters:["x"],expression:"f(x)+1"}]})),/循環/);
+ assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"2 ⋄ 3",definitions:[{kind:"operator",symbol:"⋄",parameters:["a","b"],expression:"process.exit()"}]})),/安全|解析|評価/);
+ assert.throws(()=>executeMathRequest(req({op:"evaluate",expr:"2 ⋄ 3",definitions:[{kind:"operator",symbol:"∑",parameters:["a","b"],expression:"a+b"}]})),/演算子/);
+});
