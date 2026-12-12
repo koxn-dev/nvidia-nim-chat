@@ -8,9 +8,9 @@ test("streamed message flushes render both Markdown and closed math formulas", a
   const match = source.match(/function flushStreamingMessage\(message\) \{([\s\S]*?)\n\}/);
   assert.ok(match, "stream flush function exists");
   const body = match[1];
-  const markdownAt = body.indexOf("NimMarkdown.renderMarkdown(textOf(message.content))");
+  const markdownAt = body.indexOf("NimRichContent.renderInto(body,textOf(message.content)");
   const mathAt = body.indexOf("typesetMath(body)");
-  assert.ok(markdownAt >= 0, "stream flush renders Markdown");
+  assert.ok(markdownAt >= 0, "stream flush uses the rich-content parser, with Markdown fallback");
   assert.ok(mathAt > markdownAt, "stream flush typesets math after Markdown");
   assert.match(source, /const STREAM_RENDER_INTERVAL = 72/);
 });

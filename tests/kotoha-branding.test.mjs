@@ -22,7 +22,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.10\.1/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.11\.0/);
   for (const name of ["Kotoha-Orbit", "Kotoha-Axiom", "Kotoha-Atlas", "Kotoha-Forge"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -88,4 +88,19 @@ test("manual model selection only exposes Kotoha profiles and the Super VL fallb
   assert.match(app, /const preferredModels=\[FALLBACK_MODEL_ID\]/);
   assert.doesNotMatch(app.slice(app.indexOf("function renderModelTestOptions"), app.indexOf("function renderModelOptions")), /state\.models\.forEach/);
   assert.doesNotMatch(app.slice(app.indexOf("function renderModelOptions"), app.indexOf("function selectedModel")), /主担当：/);
+});
+
+
+test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
+  assert.match(html, /rich-content\\.js\\?v=2\\.11\\.0/);
+  assert.match(html, /id="canvasPanel"/);
+  assert.match(html, /id="canvasPreviewTab"/);
+  assert.match(html, /id="canvasCodeTab"/);
+  assert.match(html, /id="canvasSave"/);
+  assert.match(html, /id="canvasClose"/);
+  assert.match(app, /NimRichContent\\.renderInto\\(body,textOf\\(message\\.content\\)/);
+  assert.match(app, /<kotoha-widget title=/);
+  assert.match(app, /<kotoha-canvas type=/);
+  assert.match(css, /\\.app-shell\\.canvas-open/);
+  assert.match(css, /#18181b/);
 });

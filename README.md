@@ -1,3 +1,13 @@
+## v2.11.0
+
+- チャット内に埋め込み型のIntelligent UIを追加。回答中の \`<kotoha-widget>\` は完了タグを受信した後だけ、独立したsandbox iframeとして表示。
+- iframeは \`allow-scripts\` のみを許可し、\`allow-same-origin\` は付与しない。CSPで外部ネットワーク・外部スクリプト・フォーム送信等を制限し、メッセージ受信は高さ通知だけを許可。
+- ウィジェットの高さはResizeObserverと限定されたpostMessageで自動調整。未完了タグは「ウィジェットを生成中...」プレースホルダーとして扱い、コードやDOMとして解釈しない。
+- \`<kotoha-canvas type="html|markdown|code">\` に対応する右側Canvas / Artifactsパネルを追加。プレビュー・ソース編集・プレビュー反映・ローカル保存・閉じる操作が可能。
+- HTMLプレビューはWidgetと同じsandbox iframe、Markdownは整形表示、Codeは非実行のテキスト表示。スマートフォンではCanvasを全画面スライドパネルとして表示。
+- システムプロンプトにWidget / Canvasの使い分け・Axiom/Atlas/Forge向けの生成基準・SVG限定アイコン・外部通信禁止・閉じタグ必須の指示を追加。
+- テストにパーサー、ストリーミング保留、コードフェンス除外、Canvas属性、iframe CSP/サンドボックスの検証を追加。バージョンとキャッシュ識別子をv2.11.0へ更新。
+
 ## v2.10.1
 
 - モデルセレクタを内容幅に合わせて縮小し、ヘッダーの余白と視線分断を解消。Kotoha選択時に「自動運転」バッジを表示。

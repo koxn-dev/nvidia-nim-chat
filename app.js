@@ -546,7 +546,8 @@ function flushStreamingMessage(message) {
   const container = el.messages;
   const wasFollowing = autoFollowMessages && isMessagesNearBottom();
   const previousTop = container.scrollTop;
-  body.innerHTML = globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
+  if(globalThis.NimRichContent)globalThis.NimRichContent.renderInto(body,textOf(message.content),{streaming:!message.done,identity:message});
+  else body.innerHTML = globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
   // Re-typeset complete formulas on every streamed Markdown refresh; incomplete delimiters stay plain until closed.
   typesetMath(body);
   if (wasFollowing) {
@@ -592,7 +593,9 @@ function buildMessage(message,chat) {
     });
     details.append(summary,note,entries);row.append(details);
   }
-  const body=document.createElement('div');body.className='message-body';body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
+  const body=document.createElement('div');body.className='message-body';
+  if(globalThis.NimRichContent)globalThis.NimRichContent.renderInto(body,textOf(message.content),{streaming:message.role==='assistant'&&!message.done,identity:message});
+  else body.innerHTML=globalThis.NimMarkdown.renderMarkdown(textOf(message.content));
   Object.defineProperty(row,'_bodyElement',{value:body,writable:true,configurable:true,enumerable:false});
   if (message.role !== 'assistant' || message.done) typesetMath(body);
   row.append(body);
@@ -761,7 +764,27 @@ function buildMessages(chat) {
   const messages=[];
   const shouldExplain=typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
   const summaryInstruction=shouldExplain?'回答には必要に応じて「考え方の要点」を3項目以内で簡潔に添えてください。前提・重要な判断基準・確認した事実を利用者向けに要約し、逐語的な内部思考や隠れた推論ログは出力しないでください。':'';
-  const systemPrompt=[state.prefs.systemPrompt.trim(),summaryInstruction,'ユーザーがファイル作成を依頼した場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。複数ファイルは別々のコードブロックにしてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。'].filter(Boolean).join('\n\n');
+  const richOutputInstruction=[
+    '## KotohaのUI出力形式（Intelligent UI / Canvas）',
+    '通常の文章で十分な回答にはUIタグを使わないでください。視覚化・操作・編集が内容理解や成果物の利用に明確な価値を加える場合だけ、次の専用タグを使います。',
+    '### 1. チャット内ウィジェット',
+    '短い操作可能な部品を回答の中に埋め込む場合は、必ず次の形式を使います。',
+    '<kotoha-widget title="わかりやすいタイトル">ここに単一のHTML/CSS/JavaScriptフラグメント</kotoha-widget>',
+    'ウィジェットはスライダー、計算機、グラフ、並べ替え可能な比較表、条件切替など、回答をその場で試せる小さなUIに限定します。Kotoha-Axiomでは数式の係数・条件を変更できる数理モデルや検証表、Kotoha-Atlasでは比較表・指標切替・簡潔なデータ可視化を優先して検討します。',
+    '内容はiframe内で動く自己完結HTMLにします。CSSは<style>、JavaScriptは<script>として同じタグ内に含め、外部CDN・外部スクリプト・外部API・ネットワーク通信・親ページDOMへのアクセス・localStorage・Cookieに依存しないでください。グラフはSVGまたはCanvasなどブラウザ標準機能で描画します。高さは自動調整されます。',
+    'アプリ内と同じくダーク背景 #18181b に合う配色を使い、ボタン・状態表示・生成UI内のアイコンは統一線幅のインラインSVGだけを使います。絵文字・Unicode絵文字・顔文字アイコンは禁止です。レスポンシブにし、操作結果・単位・前提を明示します。',
+    '### 2. 右側Canvas / Artifacts',
+    'ユーザーが編集・保存できる独立した成果物（小さなウィジェットを超えるHTMLアプリ、まとまったソースコード、長文レポート、設計書）を作る場合は、次の形式を使います。',
+    '<kotoha-canvas type="html|markdown|code" title="ファイル名">ここに成果物の完全なソース</kotoha-canvas>',
+    'type="html"は実行可能なHTML/CSS/JavaScriptのプレビュー、type="markdown"はMarkdown文書の整形プレビュー、type="code"は実行せずに表示するソースコードです。titleには拡張子を含む実用的なファイル名を指定してください。コードは省略記号や「以下同様」を使わず、成果物として完結する全内容を入れます。Canvasを使う場合は本文に重複した巨大コードブロックを出さないでください。',
+    'Kotoha-Forgeではアプリ・ソースコード・UI実装など編集可能な成果物をCanvasに出すことを優先します。長文レポートや仕様書もMarkdown Canvasを優先します。',
+    '### 3. 選択ルールと安全な出力',
+    '即時に触って理解する小さな部品はwidget、編集・プレビュー・ローカル保存する成果物はcanvasです。同じ内容をwidgetとcanvasの両方に重複して出さないでください。1回答につき原則canvasは1つまでにします。',
+    '開始タグと対応する閉じタグを必ず最後まで出力してください。タグをフェンス付きコードブロックで囲まないでください。タグの使用例や構文そのものを説明するだけなら通常のコードブロックで示し、実際のタグとして出力しないでください。途中で切れる可能性がある長大な埋め込みコードは避け、通常の文章や成果物ファイル生成に切り替えてください。',
+    'widget内およびHTML Canvas内のスクリプトはサンドボックスで実行されます。ネットワーク接続や権限昇格を試みず、不要な外部リソースを参照しないでください。'
+  ].join('\n');
+  const fileOutputInstruction='ユーザーがファイル作成を依頼した場合、HTMLアプリ・単一の編集可能なソース・長文レポートは適切ならCanvasで完全な成果物として出力してください。複数の通常ファイルやOffice/PDF等を作る場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。';
+  const systemPrompt=[state.prefs.systemPrompt.trim(),summaryInstruction,fileOutputInstruction,richOutputInstruction].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   const selection=globalThis.NimChatContext
     ?globalThis.NimChatContext.selectRecentMessages(chat.messages.slice(0,-1))
