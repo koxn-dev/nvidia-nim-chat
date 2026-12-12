@@ -267,12 +267,7 @@
   }
   savePage();return pdf.output('blob');
  }
-ctx.drawImage(image,90,y-20,iw,ih);y+=ih+20;
-  }
-  pdf.addImage(canvas.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297);
-  return pdf.output('blob');
- }
- async function buildDocx(spec){
+async function buildDocx(spec){
   const m=await import('https://cdn.jsdelivr.net/npm/docx@9.16.2/+esm'),children=[];
   const {Document,Packer,Paragraph,TextRun,HeadingLevel,Table,TableRow,TableCell,WidthType,ImageRun,ShadingType,BorderStyle}=m;
   children.push(new Paragraph({text:spec.title,heading:HeadingLevel.TITLE}));
