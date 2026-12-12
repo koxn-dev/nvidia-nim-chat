@@ -1,3 +1,9 @@
+## v2.13.8 — Artifact & Canvas workspace
+- Python-generated images and other visual artifacts now render as large, clickable previews in chat with an accessible full-size viewer.
+- Added isolated HTML preview and text/code preview for generated artifacts; text-based files can open directly in Canvas for editing.
+- Canvas now supports expand-to-fullscreen, copy source, Tab indentation, Ctrl/Cmd+Enter preview switching, and Escape to close/collapse.
+- Kept generated artifacts local to the browser and retained the existing sandbox restrictions for HTML previews.
+
 ## v2.13.7 — リリース整合性アップデート
 - アプリのバージョン表示をv2.13.7に統一。
 - package.json・HTML内のローカルアセットキャッシュキー・画面上のバージョン表示を同期。
