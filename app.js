@@ -573,7 +573,24 @@ function buildMessage(message,chat) {
   }
   return row;
 }
+function updateAgentModeControl(){
+  const button=$('#agentContinuousToggle'),label=$('#agentContinuousToggleLabel'),rate=$('#agentRateSummary');
+  if(!button||!label||!rate)return;
+  const enabled=state.prefs.agentContinuousMode===true;
+  const rpm=globalThis.NimRequestRateLimiter
+    ?globalThis.NimRequestRateLimiter.normalizeLimit(state.prefs.agentRequestsPerMinute||40)
+    :40;
+  button.classList.toggle('is-enabled',enabled);
+  button.setAttribute('aria-pressed',enabled?'true':'false');
+  button.title=enabled
+    ?'継続実行 ON：Nemotron Autoが完了まで処理します。停止ボタンで中断できます。'
+    :'継続実行 OFF：通常の実行回数制限を使用します。';
+  label.textContent=enabled?'継続 ON':'継続 OFF';
+  rate.textContent=rpm+'回/分';
+  rate.title='NVIDIA NIMの毎分リクエスト上限。変更は設定画面から行えます。';
+}
 function renderComposerControls(chat=activeChat()) {
+  updateAgentModeControl();
   const modelId=chat?.model||el.model.value||'';
   const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
   if(modelId===NEMOTRON_AUTO_ID){
@@ -1954,6 +1971,14 @@ function wire() {
   });
   $('#responseFormat').addEventListener('change',updateSchemaVisibility);
   $('#composer').addEventListener('submit',(event)=>{event.preventDefault();send();});
+  $('#agentContinuousToggle').addEventListener('click',()=>{
+    state.prefs.agentContinuousMode=state.prefs.agentContinuousMode!==true;
+    persist();
+    updateAgentModeControl();
+    setStatus(state.prefs.agentContinuousMode
+      ?'Nemotron Autoの継続実行をONにしました。毎分'+(state.prefs.agentRequestsPerMinute||40)+'回まで。停止ボタンでいつでも中断できます。'
+      :'Nemotron Autoの継続実行をOFFにしました。通常の実行回数制限を使用します。',true);
+  });
   el.reasoning.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.reasoningEffort=el.reasoning.value;}else{state.ui.defaultReasoningEffort=el.reasoning.value;}persist();});
   el.explainSummary.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.explainSummary=el.explainSummary.checked;}else{state.ui.defaultExplainSummary=el.explainSummary.checked;}persist();});
   el.prompt.addEventListener('keydown',(event)=>{
