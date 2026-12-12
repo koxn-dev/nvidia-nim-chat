@@ -16,7 +16,7 @@ test("every local CSS and JavaScript asset uses the package version for cache bu
   assert.ok(references.length > 0, "HTML must reference versioned local assets");
   const mismatches = references
     .filter(([, , version]) => version !== pkg.version)
-    .map(([, path, version]) => \`\${path}: \${version}\`);
+    .map(([, path, version]) => path + ": " + version);
   assert.deepEqual(mismatches, [], "all local assets must share package.json version");
 });
 
