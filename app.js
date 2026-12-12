@@ -13,18 +13,10 @@ function readJSON(key, fallback) {
 const oldConfig = readJSON(OLD + '.config', null);
 const LOCAL_RUNTIME = ['127.0.0.1','localhost'].includes(window.location.hostname);
 const DEFAULT_API_BASE = window.location.origin + '/v1';
-const LEGACY_WORKER_API_BASE = 'https://nim-studio-proxy.study-eval-demo.workers.dev/v1';
 function normalizeConfig(config) {
   const value = config && typeof config === 'object' ? Object.assign({}, config) : {};
-  let configuredBase = String(value.base || '').trim();
-  while (configuredBase.endsWith('/')) configuredBase = configuredBase.slice(0, -1);
-  if (!configuredBase ||
-      configuredBase === 'https://integrate.api.nvidia.com/v1' ||
-      configuredBase.replace(/\/+$/, '') === LEGACY_WORKER_API_BASE) {
-    value.base = DEFAULT_API_BASE;
-  } else {
-    value.base = configuredBase;
-  }
+  // All API traffic must stay on this app's loopback origin; never restore a saved remote proxy URL.
+  value.base = DEFAULT_API_BASE;
   if (typeof value.key !== 'string') value.key = '';
   value.keys=Array.isArray(value.keys)?value.keys.filter(key=>typeof key==='string').map(key=>key.trim()).filter(Boolean).slice(0,3):[];
   return value;
