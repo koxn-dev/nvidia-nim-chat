@@ -316,7 +316,7 @@ function mediaPrompt(){
  artifact:['create_artifact','run_python'],
  math:['calculate','run_python'],
  document:['list_attachments','read_attachment','search_attachment','read_pdf_page','inspect_spreadsheet','read_spreadsheet_range','calculate','run_python','create_artifact'],
- workflow:['calculate','get_current_time','search_web','search_papers','search_wikipedia','fetch_url','run_javascript','convert_units','analyze_text','inspect_json','calculate_statistics','run_python','create_artifact','list_attachments','read_attachment','search_attachment','read_pdf_page','inspect_spreadsheet','read_spreadsheet_range']
+ workflow:['read_canvas','update_canvas','run_canvas_python','calculate','get_current_time','search_web','search_papers','search_wikipedia','fetch_url','run_javascript','convert_units','analyze_text','inspect_json','calculate_statistics','run_python','create_artifact','list_attachments','read_attachment','search_attachment','read_pdf_page','inspect_spreadsheet','read_spreadsheet_range']
 });
 const DOCUMENT_TOOL_NAMES=Object.freeze(['list_attachments','read_attachment','search_attachment','read_pdf_page','inspect_spreadsheet','read_spreadsheet_range']);
 function isContextualFollowUp(prompt){
@@ -425,6 +425,7 @@ function classifyTask(prompt,mediaKinds,options={}){
  const pythonCode=(()=>{try{return extractPythonCode(text);}catch(_){return null;}})();
  const explicitPython=!!pythonCode&&/(?:実行|動か|走らせ|試して|run|execute)/i.test(text);
  const timeIntent=/(?:今何時|現在時刻|現在の時刻|今日の日付|現在の日付|何月何日|何曜日)/i.test(text);
+ const workspaceIntent=/(?:Canvas|キャンバス).{0,48}(?:作成|編集|更新|反映|実行|連携|使って|利用|開いて|仕上げ)|(?:作成|編集|更新|反映|実行|連携).{0,48}(?:Canvas|キャンバス)/i.test(text);
  const webIntent=/https?:\/\/\S+/i.test(text)&&/(取得|読んで|読み込|要約|内容|確認|比較|調べ|分析|fetch|open|read)/i.test(text);
  const paperIntent=/(論文|学術論文|研究論文|先行研究|関連研究|文献調査|文献検索|研究レビュー|査読|メタ分析|システマティックレビュー|DOI|academic paper|research paper|scholarly article|systematic review|meta-analysis)/i.test(text);
  const wikipediaIntent=/(Wikipedia|ウィキペディア)/i.test(text);
@@ -443,6 +444,8 @@ function classifyTask(prompt,mediaKinds,options={}){
  let model=hard?'ultra':(simple?'lightning':'vl'),effort=hard?'high':(simple?'off':'low');
  if(casualConversation&&!kinds.size&&!hasDocuments){
   kind='conversation';execution='nim-direct';model='lightning';effort='off';reason='挨拶・雑談として直接応答';
+ }else if(workspaceIntent){
+  kind='workspace';execution='canvas-cross-tool-workflow';requiresToolLoop=true;allowedTools=TOOL_GROUPS.workflow;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='Canvasを中心に検索・添付読取・計算・Python・成果物生成を横断して処理する';toolBudget=hard?{rounds:10,calls:18}:{rounds:8,calls:14};
  }else if(kinds.has('audio')||kinds.has('video')){
   kind='media';execution='omni-analysis';model='omni';effort='low';reason='音声・動画はOmniで一度だけ解析し、結果をNIMへ渡す';
  }else if(kinds.has('image')){
@@ -510,8 +513,8 @@ function normalizeTaskProfile(profile,models){
  const hasStrategy=['kind','execution','requiresToolLoop','allowedTools','toolModel','toolBudget','localMathTaskCount','complexityScore','classificationSignals','contextualPromptUsed'].some(key=>Object.prototype.hasOwnProperty.call(source,key));
  const levels=new Set(['simple','medium','visual','media','hard']);
  const efforts=new Set(['off','low','medium','high']);
- const kinds=new Set(['general','conversation','media','visual','time','web','web-search','paper-search','wiki-search','research','document','unit','statistics','python','javascript','json','text-analysis','artifact','math']);
- const executions=new Set(['nim-only','nim-direct','omni-analysis','vl-vision','local-time-tool','local-web-fetch','server-web-search','server-paper-search','server-wikipedia-search','server-research-search','local-document-tools','local-unit-conversion','local-statistics-or-python','python-worker-direct','python-worker-agent','isolated-javascript-worker','local-json-inspection','local-text-analysis','local-artifact-generation','math-worker','nim-parse-then-math-worker']);
+ const kinds=new Set(['general','conversation','workspace','media','visual','time','web','web-search','paper-search','wiki-search','research','document','unit','statistics','python','javascript','json','text-analysis','artifact','math']);
+ const executions=new Set(['nim-only','nim-direct','canvas-cross-tool-workflow','omni-analysis','vl-vision','local-time-tool','local-web-fetch','server-web-search','server-paper-search','server-wikipedia-search','server-research-search','local-document-tools','local-unit-conversion','local-statistics-or-python','python-worker-direct','python-worker-agent','isolated-javascript-worker','local-json-inspection','local-text-analysis','local-artifact-generation','math-worker','nim-parse-then-math-worker']);
  let level=levels.has(source.level)?source.level:'medium';
  let model=['lightning','bolt','omni','vl','ultra'].includes(source.model)?source.model:'vl';
  let effort=efforts.has(source.effort)?source.effort:'low';
