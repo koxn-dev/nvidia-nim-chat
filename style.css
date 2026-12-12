@@ -1444,3 +1444,30 @@ body { overscroll-behavior:none; }
   .welcome-suggestions{gap:6px;margin-top:15px}
   .welcome-prompt{padding:8px 10px;font-size:10px}
 }
+
+
+/* v2.9.2 — move conversation data actions into the settings dialog */
+.settings-data-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.settings-data-actions .small-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+.settings-data-actions .material-symbols-rounded {
+  font-size: 18px;
+}
+.conversation-data-section .help {
+  margin: 10px 0 0;
+}
+@media (max-width: 520px) {
+  .settings-data-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .settings-data-actions .small-button { width: 100%; padding-inline: 7px; font-size: 10px; }
+}

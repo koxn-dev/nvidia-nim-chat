@@ -1943,7 +1943,6 @@ function wire() {
       setStatus('このブラウザではクリップボードを利用できません');
     }
   });
-  $('#settingsOpen').addEventListener('click',openSettings);
   $('#settingsTop').addEventListener('click',openSettings);
   $('#welcomeSettings').addEventListener('click',openSettings);
   $('#modelTestSelect').addEventListener('change',renderModelTestOptions);
@@ -2015,6 +2014,7 @@ function wire() {
   $('#addMediaUrl').addEventListener('click',addMediaUrl);
   $('#mediaUrl').addEventListener('keydown',(event)=>{if(event.key==='Enter'){event.preventDefault();addMediaUrl();}});
   $('#exportAll').addEventListener('click',exportHistory);
+  $('#importHistoryButton').addEventListener('click',()=>$('#importFile').click());
   $('#importFile').addEventListener('change',(event)=>importHistory(event.target.files[0]));
   const sidebarToggle=$('#mobileMenu');
   const setSidebarState=(opened)=>{

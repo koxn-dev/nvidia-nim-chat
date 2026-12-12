@@ -36,3 +36,18 @@ test("welcome shortcuts fill the composer without sending automatically", () => 
   assert.match(app, /el\.prompt\.value=prompt;el\.prompt\.focus\(\)/);
   assert.doesNotMatch(app.slice(app.indexOf("const promptButton=event.target.closest('.welcome-prompt')"), app.indexOf("const download=event.target.closest('.code-download')")), /send\(\)/);
 });
+
+
+test("sidebar only contains chat navigation and settings owns data import/export", () => {
+  const sidebar = html.match(/<aside class="sidebar"[\s\S]*?<\/aside>/)?.[0] || "";
+  const dialog = html.match(/<form class="settings-dialog"[\s\S]*?<\/form>/)?.[0] || "";
+  assert.ok(sidebar);
+  assert.doesNotMatch(sidebar, /exportAll|importFile|settingsOpen|設定・APIキー|会話をインポート|会話をエクスポート/);
+  assert.match(html, /id="settingsTop"/);
+  assert.match(dialog, /id="exportAll"/);
+  assert.match(dialog, /id="importHistoryButton"/);
+  assert.match(dialog, /id="importFile"/);
+  assert.match(dialog, /インポートした会話は既存の履歴に追加/);
+  assert.doesNotMatch(app, /#settingsOpen/);
+  assert.match(app, /#importHistoryButton.*#importFile/);
+});
