@@ -92,15 +92,15 @@ test("manual model selection only exposes Kotoha profiles and the Super VL fallb
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.match(html, /rich-content\\.js\\?v=2\\.11\\.0/);
+  assert.ok(html.includes('rich-content.js?v=2.11.0'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);
   assert.match(html, /id="canvasSave"/);
   assert.match(html, /id="canvasClose"/);
-  assert.match(app, /NimRichContent\\.renderInto\\(body,textOf\\(message\\.content\\)/);
+  assert.ok(app.includes('NimRichContent.renderInto(body,textOf(message.content)'));
   assert.match(app, /<kotoha-widget title=/);
   assert.match(app, /<kotoha-canvas type=/);
-  assert.match(css, /\\.app-shell\\.canvas-open/);
+  assert.ok(css.includes('.app-shell.canvas-open'));
   assert.match(css, /#18181b/);
 });
