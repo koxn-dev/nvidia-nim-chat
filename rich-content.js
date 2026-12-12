@@ -257,6 +257,42 @@
     for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}
     return (h>>>0).toString(36);
   }
+  function insertInlineArtifacts(rootNode,references,onClick){
+    const pending=new Map(references.map(item=>[item.token,item]));
+    const walker=document.createTreeWalker(rootNode,4);
+    const textNodes=[];while(walker.nextNode())textNodes.push(walker.currentNode);
+    textNodes.forEach(textNode=>{
+      const parent=textNode.parentElement;
+      if(parent&&parent.closest('code,pre,a'))return;
+      const value=textNode.nodeValue||'';
+      if(!references.some(item=>value.includes(item.token)))return;
+      const fragment=document.createDocumentFragment();let cursor=0;
+      references.forEach(reference=>{
+        const index=value.indexOf(reference.token,cursor);if(index<0)return;
+        fragment.append(document.createTextNode(value.slice(cursor,index)));
+        const figure=document.createElement('span');figure.className='kotoha-inline-artifact';
+        const image=document.createElement('img');image.className='kotoha-inline-artifact-image';
+        image.alt=reference.caption||reference.item.filename||'生成画像';image.loading='lazy';image.decoding='async';
+        image.title='クリックして拡大表示';image.addEventListener('click',()=>{if(typeof onClick==='function')onClick(reference.item);});
+        figure.append(image);
+        if(reference.caption){const caption=document.createElement('span');caption.className='kotoha-inline-artifact-caption';caption.textContent=reference.caption;figure.append(caption);}
+        fragment.append(figure);cursor=index+reference.token.length;
+        Promise.resolve(root.NimFileLab&&root.NimFileLab.get(reference.item.blobId)).then(blob=>{
+          if(!blob||!image.isConnected)return;
+          const url=URL.createObjectURL(blob);image.dataset.objectUrl=url;image.src=url;
+        }).catch(()=>{image.alt+='（画像を読み込めませんでした）';});
+      });
+      fragment.append(document.createTextNode(value.slice(cursor)));
+      textNode.replaceWith(fragment);
+    });
+  }
+  function releaseInlineArtifactUrls(body){
+    if(!body||typeof URL==='undefined'||typeof URL.revokeObjectURL!=='function')return;
+    body.querySelectorAll('.kotoha-inline-artifact-image[data-object-url]').forEach(image=>{
+      try{URL.revokeObjectURL(image.dataset.objectUrl);}catch(_){}
+      delete image.dataset.objectUrl;
+    });
+  }
   function renderInto(body,value,options){
     if(!body||typeof document==='undefined')return;
     const config=options||{},segments=parseBlocks(value,{streaming:!!config.streaming}),previous=new Map();
@@ -266,7 +302,17 @@
       if(segment.kind==='markdown'){
         if(!segment.content)return;
         const node=document.createElement('div');node.className='kotoha-rich-text-segment';
-        node.innerHTML=root.NimMarkdown?root.NimMarkdown.renderMarkdown(segment.content):'<pre>'+escapeHtml(segment.content)+'</pre>';
+        const inlineArtifacts=[];
+        const markdown=String(segment.content).replace(/!\[([^\]]*)\]\(artifact:([^)]+)\)/gi,(whole,caption,filename)=>{
+          const item=(Array.isArray(config.artifacts)?config.artifacts:[]).find(entry=>entry&&String(entry.filename||'').toLowerCase()===String(filename||'').trim().toLowerCase());
+          if(!item)return whole;
+          const token='KOTOHAARTIFACTTOKEN'+inlineArtifacts.length+'END';
+          inlineArtifacts.push({token,item,caption:String(caption||'').trim()});
+          if(typeof config.onArtifactInline==='function')config.onArtifactInline(item);
+          return token;
+        });
+        node.innerHTML=root.NimMarkdown?root.NimMarkdown.renderMarkdown(markdown):'<pre>'+escapeHtml(markdown)+'</pre>';
+        if(inlineArtifacts.length)insertInlineArtifacts(node,inlineArtifacts,config.onArtifactClick);
         fragment.append(node);return;
       }
       if(segment.kind==='pending'){fragment.append(createPending(segment));return;}
@@ -278,6 +324,7 @@
       }
       node.setAttribute('data-rich-block-key',key);previous.delete(key);fragment.append(node);
     });
+    releaseInlineArtifactUrls(body);
     body.replaceChildren(fragment);
   }
   root.NimRichContent=Object.freeze({
