@@ -2685,7 +2685,7 @@ html,body{
 }
 
 
-/* v2.19.6 — welcome-only no-scroll fit; chat answers keep their own scroll area. */
+/* v2.19.7 — readable welcome layout: trim optional detail before reducing type. */
 :root{
   --app-visible-width:100vw;
   --app-visible-height:100dvh;
@@ -2701,31 +2701,36 @@ body,.app-shell{max-height:var(--app-visible-height,100dvh)}
   overflow:hidden;
   overscroll-behavior:none;
   scrollbar-gutter:auto;
-  padding-block:clamp(6px,1.5vh,18px);
+  padding-block:clamp(10px,1.8vh,20px);
 }
 .messages.welcome-only .welcome{
   display:flex;
   flex:1 1 auto;
   flex-direction:column;
   justify-content:center;
-  width:min(100%,760px);
+  gap:0;
+  width:min(100%,780px);
   max-height:100%;
   min-height:0;
   margin:0 auto;
   overflow:hidden;
 }
-.messages.welcome-only .welcome-intro{flex:0 1 auto;min-width:0;min-height:0}
-.messages.welcome-only .welcome-intro .welcome-eyebrow{margin-bottom:clamp(4px,1vh,9px)}
+.messages.welcome-only .welcome-intro{flex:0 0 auto;min-width:0;min-height:0}
+.messages.welcome-only .welcome-intro .welcome-eyebrow{
+  margin-bottom:clamp(7px,1vh,12px);
+  font-size:11px;
+  line-height:1.35;
+}
 .messages.welcome-only .welcome-intro h1{
-  margin:0 0 clamp(4px,1vh,10px);
-  font-size:clamp(23px,4.8vh,40px);
+  margin:0 0 clamp(7px,1vh,12px);
+  font-size:clamp(30px,4.6vh,46px);
   line-height:1.12;
 }
 .messages.welcome-only .welcome-intro .welcome-copy{
-  max-width:580px;
+  max-width:600px;
   margin-inline:auto;
-  font-size:clamp(11px,1.7vh,13px);
-  line-height:1.45;
+  font-size:clamp(12px,1.55vh,14px);
+  line-height:1.55;
   display:-webkit-box;
   -webkit-box-orient:vertical;
   -webkit-line-clamp:3;
@@ -2733,25 +2738,25 @@ body,.app-shell{max-height:var(--app-visible-height,100dvh)}
   overflow:hidden;
 }
 .messages.welcome-only .welcome-intro .welcome-status{
-  margin-top:clamp(5px,1.1vh,12px);
-  font-size:clamp(9px,1.35vh,10px);
-  line-height:1.3;
+  margin-top:clamp(8px,1.2vh,14px);
+  font-size:11px;
+  line-height:1.4;
 }
 .messages.welcome-only .welcome-intro .welcome-context{
-  margin-top:clamp(3px,.7vh,7px);
-  font-size:clamp(9px,1.3vh,10px);
-  line-height:1.35;
+  margin-top:6px;
+  font-size:11px;
+  line-height:1.4;
 }
 .messages.welcome-only .welcome-section-head{
   flex:0 0 auto;
-  margin:clamp(8px,1.7vh,17px) 0 clamp(5px,.9vh,8px);
+  margin:clamp(18px,2.5vh,26px) 0 9px;
+  font-size:12px;
 }
 .messages.welcome-only .welcome-suggestions{
   display:grid;
   flex:0 1 auto;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-rows:repeat(2,minmax(0,auto));
-  gap:clamp(5px,.9vh,9px);
+  gap:9px;
   align-content:start;
   min-width:0;
   min-height:0;
@@ -2760,20 +2765,20 @@ body,.app-shell{max-height:var(--app-visible-height,100dvh)}
 }
 .messages.welcome-only .welcome-prompt{
   min-width:0;
-  min-height:clamp(34px,7.8vh,66px);
-  padding:clamp(5px,.9vh,10px) clamp(6px,.9vw,12px);
-  gap:clamp(5px,.9vw,10px);
+  min-height:clamp(58px,7vh,72px);
+  padding:9px 12px;
+  gap:9px;
   overflow:hidden;
 }
 .messages.welcome-only .welcome-prompt-icon{
-  width:clamp(26px,4vh,38px);
-  height:clamp(26px,4vh,38px);
-  flex:0 0 clamp(26px,4vh,38px);
+  width:34px;
+  height:34px;
+  flex:0 0 34px;
 }
 .messages.welcome-only .welcome-prompt-copy{min-width:0;overflow:hidden}
 .messages.welcome-only .welcome-prompt-copy strong{
-  font-size:clamp(10px,1.55vh,12px);
-  line-height:1.25;
+  font-size:12px;
+  line-height:1.35;
   overflow-wrap:anywhere;
 }
 .messages.welcome-only .welcome-prompt-copy small{
@@ -2782,59 +2787,86 @@ body,.app-shell{max-height:var(--app-visible-height,100dvh)}
   -webkit-line-clamp:2;
   line-clamp:2;
   overflow:hidden;
-  font-size:clamp(8px,1.25vh,10px);
-  line-height:1.3;
+  font-size:11px;
+  line-height:1.4;
 }
-.messages.welcome-only .welcome-prompt-arrow{font-size:clamp(13px,2vh,18px)}
+.messages.welcome-only .welcome-prompt-arrow{font-size:17px}
 .messages.welcome-only .welcome-setup-banner{
-  flex:0 1 auto;
-  min-height:0;
-  margin-top:clamp(5px,1vh,12px);
-  padding:clamp(5px,1vh,10px);
-  font-size:clamp(9px,1.4vh,11px);
+  flex:0 0 auto;
+  min-height:40px;
+  margin-top:11px;
+  padding:7px 10px;
+  font-size:11px;
+  line-height:1.4;
 }
-/* Normal conversations retain a readable, independently scrollable answer feed. */
+/* Chat responses remain scrollable; only the empty welcome surface is fixed. */
 .messages:not(.welcome-only){overflow-y:auto}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-eyebrow{font-size:8px;margin-bottom:4px}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro h1{font-size:clamp(22px,4.2vh,30px)}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-copy{font-size:11px;line-height:1.35;-webkit-line-clamp:2;line-clamp:2}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-status{margin-top:4px}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-context{margin-top:2px}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-section-head{margin:7px 0 5px}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-prompt{gap:6px}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-prompt-icon{width:28px;height:28px;flex-basis:28px}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-prompt-copy small{font-size:8px;-webkit-line-clamp:1;line-clamp:1}
-html[data-welcome-density="compact"] .messages.welcome-only .welcome-setup-banner{margin-top:5px}
+
+/* On medium-height screens, preserve type sizes and reduce spacing slightly. */
+html[data-welcome-density="compact"] .messages.welcome-only{padding-block:7px}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-eyebrow{margin-bottom:6px}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro h1{font-size:30px;margin-bottom:6px}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-copy{
+  font-size:12px;line-height:1.4;-webkit-line-clamp:2;line-clamp:2;
+}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-status{margin-top:6px}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-intro .welcome-context{margin-top:3px}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-section-head{margin:10px 0 6px}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-prompt{
+  min-height:50px;padding:7px 9px;gap:7px;
+}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-prompt-icon{
+  width:30px;height:30px;flex-basis:30px;
+}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-prompt-copy small{
+  font-size:11px;-webkit-line-clamp:1;line-clamp:1;
+}
+html[data-welcome-density="compact"] .messages.welcome-only .welcome-setup-banner{margin-top:7px}
+
+/* Very short viewports hide secondary labels instead of making controls unreadably small. */
 html[data-welcome-density="ultra-compact"] .topbar{flex-basis:42px;height:42px;min-height:42px}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only{padding-block:5px}
 html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-eyebrow,
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-section-meta{display:none}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro h1{font-size:clamp(20px,4vh,25px);margin:0 0 4px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-copy{font-size:10px;line-height:1.25;-webkit-line-clamp:1;line-clamp:1}
 html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-status,
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-context{font-size:8px;margin-top:2px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-section-head{margin:5px 0 4px;font-size:10px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt{padding:3px 5px;gap:4px;border-radius:8px;min-height:28px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-icon{width:22px;height:22px;flex-basis:22px;border-radius:6px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-icon .material-symbols-rounded{font-size:15px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-copy strong{font-size:9px}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-context,
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-section-meta{display:none}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro h1{
+  font-size:28px;margin:0 0 5px;
+}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-copy{
+  font-size:11.5px;line-height:1.3;-webkit-line-clamp:1;line-clamp:1;
+}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-section-head{
+  margin:7px 0 5px;font-size:11px;
+}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-suggestions{gap:6px}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt{
+  min-height:40px;padding:6px 7px;gap:6px;border-radius:8px;
+}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-icon{
+  width:26px;height:26px;flex-basis:26px;border-radius:6px;
+}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-icon .material-symbols-rounded{font-size:18px}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-copy strong{font-size:12px}
 html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-copy small,
 html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-prompt-arrow{display:none}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-setup-banner{gap:5px;font-size:8px}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-setup-button{min-height:26px;padding:3px 6px;font-size:9px}
-html[data-welcome-density="ultra-compact"] .composer{padding:5px 8px}
-html[data-welcome-density="ultra-compact"] .composer textarea{min-height:30px;max-height:9dvh}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-status,
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-intro .welcome-context{display:none}
-html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-section-head{margin:3px 0}
-html[data-welcome-density="narrow"] .messages.welcome-only{padding-inline:6px}
-html[data-welcome-density="narrow"] .messages.welcome-only .welcome-section-meta{display:none}
-@media(max-height:650px){
-  .messages.welcome-only .welcome-intro .welcome-status,
-  .messages.welcome-only .welcome-intro .welcome-context{font-size:9px}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-setup-banner{
+  min-height:36px;margin-top:6px;padding:5px 8px;font-size:11px;
 }
-@media(max-width:359px){
-  .messages.welcome-only .welcome-prompt{padding-inline:5px}
-  .messages.welcome-only .welcome-prompt-copy strong{font-size:9px}
+html[data-welcome-density="ultra-compact"] .messages.welcome-only .welcome-setup-button{
+  min-height:32px;padding:5px 8px;font-size:11px;
+}
+html[data-welcome-width="narrow"] .messages.welcome-only .welcome-prompt{padding-inline:7px;gap:7px}
+html[data-welcome-width="narrow"] .messages.welcome-only .welcome-prompt-icon{
+  width:28px;height:28px;flex-basis:28px;
+}
+html[data-welcome-width="narrow"] .messages.welcome-only .welcome-prompt-copy strong{font-size:12px}
+html[data-welcome-width="narrow"] .messages.welcome-only .welcome-prompt-copy small,
+html[data-welcome-width="narrow"] .messages.welcome-only .welcome-prompt-arrow{display:none}
+@media(max-height:360px){
+  .messages.welcome-only .welcome-intro .welcome-copy{display:none}
+  .messages.welcome-only .welcome-section-head{margin:4px 0}
+  .messages.welcome-only .welcome-prompt{min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){
   .messages.welcome-only *{transition:none!important;animation:none!important}
