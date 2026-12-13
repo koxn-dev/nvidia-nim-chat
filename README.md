@@ -1,3 +1,9 @@
+## v2.19.8 — Reliable welcome generation and focused Canvas preview
+
+- Disable hidden reasoning for short Kotoha Spark / Kotoha Pulsar welcome requests and raise the output allowance so the short visible greeting has room to complete.
+- Keep Spark-first / Pulsar-fallback behavior, continue to the fallback model after a model-specific error, and retain a concise diagnostic in the welcome status tooltip.
+- Keep the Canvas source editor full-width while centering and constraining preview surfaces; code preview blocks now shrink to the content width without overflowing their viewport.
+
 ## v2.19.7 — Readable welcome layout
 
 - Keep welcome headings at 28px or larger, body copy at 12px or larger, and quick-start labels at 12px; avoid shrinking essential text on short screens.
