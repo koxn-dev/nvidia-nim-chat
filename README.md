@@ -1,3 +1,11 @@
+## v2.18.0 — Orbit naming system
+
+- Unify the visible model and specialist names around astronomy, celestial objects, and orbital terminology.
+- Rename specialist display labels to Kotoha Orbit (orchestration), Kepler (math and logic), Nova (research), and Nebula (development).
+- Rename engine labels to Kotoha Pulsar, Spark, Echo, Lumen, and Zenith; give individually selectable models the Comet and Quasar labels.
+- Keep NVIDIA NIM model IDs, internal profile IDs, routing keys, persisted conversation identifiers, and API request payloads unchanged. Only user-facing labels and explanatory text change.
+- Synchronize package version, visible version badge, and static asset cache keys to 2.18.0; update regression tests for the naming contract.
+
 ## v2.17.1 — Security & maintenance audit
 
 - Restrict Python user-code imports to approved scientific and standard-library modules, remove dynamic execution built-ins from the user namespace, and confine the built-in file opener to the in-memory `/workspace` directory. This is defense-in-depth, not a hardened security boundary.
