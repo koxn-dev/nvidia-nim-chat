@@ -124,6 +124,7 @@ test("Jina Reader rejects non-public, non-HTTPS, and oversized URLs before netwo
 });
 
 test("Jina Reader response bodies are bounded before JSON parsing", async () => {
+  client.clearCache();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response("x".repeat(1024 * 1024 + 1), {
     status: 200,

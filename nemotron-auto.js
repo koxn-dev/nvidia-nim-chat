@@ -469,7 +469,7 @@ function classifyTask(prompt,mediaKinds,options={}){
  }else if(webIntent&&!explicitSearchIntent&&!currentInfoIntent){
   kind='web';execution='local-web-fetch';requiresToolLoop=true;allowedTools=['fetch_url'];model=hard?'ultra':'vl';effort=hard?'high':'low';toolModel=hard?'ultra':'vl';reason='指定されたHTTPSページだけを取得し、本文を根拠に回答する';toolBudget={rounds:4,calls:6};
  }else if((broadSearchIntent||webIntent)&&!textIntent){
-  kind='web-search';execution='server-web-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.web;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='検索結果から関連性と鮮度を確認し、原文取得と出典照合を行う';toolBudget=hard?{rounds:6,calls:10}:{rounds:4,calls:7};
+  kind='web-search';execution='server-web-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.web;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel=hard?'ultra':'vl';reason='検索結果から関連性と鮮度を確認し、原文取得と出典照合を行う';toolBudget=hard?{rounds:6,calls:10}:{rounds:4,calls:7};
  }else if(hasDocuments){
   kind='document';execution='local-document-tools';requiresToolLoop=true;allowedTools=TOOL_GROUPS.document;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel=hard?'ultra':'vl';reason='添付文書の必要な範囲だけを読み、内容に応じて検証する';toolBudget=hard?{rounds:8,calls:12}:{rounds:5,calls:8};
  }else if(unitIntent){

@@ -302,15 +302,28 @@ function crossrefWork(item) {
 }
 
 function mergePaperResults(openAlexItems, crossrefItems, limit) {
+  const open = openAlexItems.map(openAlexWork);
+  const cross = crossrefItems.map(crossrefWork);
+  const ordered = [];
+  const maxLength = Math.max(open.length, cross.length);
+  for (let index = 0; index < maxLength; index++) {
+    if (open[index]) ordered.push(open[index]);
+    if (cross[index]) ordered.push(cross[index]);
+  }
   const merged = [];
-  const byKey = new Map();
-  for (const item of [...openAlexItems.map(openAlexWork), ...crossrefItems.map(crossrefWork)]) {
+  const byDoi = new Map();
+  const byTitle = new Map();
+  const titleKey = value => String(value || "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const doiKey = value => String(value || "").replace(/^https?:\/\/doi\.org\//i, "").toLowerCase();
+  for (const item of ordered) {
     if (!item.title) continue;
-    const key = item.doi ? "doi:" + item.doi.toLowerCase() : "title:" + item.title.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-    const existing = byKey.get(key);
+    const doi = doiKey(item.doi);
+    const title = titleKey(item.title);
+    const existing = (doi && byDoi.get(doi)) || (title && byTitle.get(title));
     if (!existing) {
-      byKey.set(key, item);
       merged.push(item);
+      if (doi) byDoi.set(doi, item);
+      if (title) byTitle.set(title, item);
       continue;
     }
     existing.sources = Array.from(new Set([...existing.sources, ...item.sources]));
@@ -320,10 +333,11 @@ function mergePaperResults(openAlexItems, crossrefItems, limit) {
       }
     }
     if (!existing.authors.length && item.authors.length) existing.authors = item.authors;
+    if (existing.doi) byDoi.set(doiKey(existing.doi), existing);
+    if (title) byTitle.set(title, existing);
   }
   return merged.slice(0, limit);
 }
-
 async function searchPapers(body) {
   const query = normalizeQuery(body.query);
   const limit = normalizeLimit(body.limit, 6);
