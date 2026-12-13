@@ -13,6 +13,9 @@ test("four Kotoha specialist profiles retain stable IDs and labels", () => {
     "Kotoha Orbit"
   ]);
   assert.equal(profiles.get("nemotron-auto").key, "orbit");
+  assert.equal(profiles.get("kotoha-axiom").label, "Kotoha Kepler");
+  assert.equal(profiles.get("kotoha-atlas").label, "Kotoha Nova");
+  assert.equal(profiles.get("kotoha-forge").label, "Kotoha Nebula");
   assert.equal(profiles.isProfileId("kotoha-atlas"), true);
   assert.equal(profiles.isProfileId("nvidia/example-model"), false);
   assert.equal(profiles.resolveSpecialist({kind:"math"}).key,"axiom");
@@ -70,5 +73,5 @@ test("Auto orchestration exposes only Kotoha-series engine labels", () => {
   assert.deepEqual(["lightning","bolt","omni","vl","ultra"].map((key) => profiles.engineLabel(key)), [
     "Kotoha Pulsar", "Kotoha Spark", "Kotoha Echo", "Kotoha Lumen", "Kotoha Zenith"
   ]);
-  assert.equal(profiles.engineLabel("unknown-provider/model"), "Kotoha Core");
+  assert.equal(profiles.engineLabel("unknown-provider/model"), "Kotoha Orbit");
 });
