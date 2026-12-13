@@ -42,6 +42,6 @@ test("Canvas-oriented requests are routed to cross-tool workflow", () => {
 });
 
 test("Canvas workspace release metadata is aligned", () => {
-  assert.equal(pkg.version, "2.19.0");
-  assert.match(index, /app\.js\?v=2\.19\.0/);
+  assert.equal(pkg.version, "2.19.1");
+  assert.match(index, /app\.js\?v=2\.19\.1/);
 });

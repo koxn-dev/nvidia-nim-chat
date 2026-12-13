@@ -10,8 +10,8 @@ const rich = read("rich-content.js");
 const css = read("style.css");
 
 test("visible release version and every local asset cache key stay aligned", () => {
-  assert.equal(pkg.version, "2.19.0");
-  assert.match(html, /id="appVersion"[^>]*>v2\.19\.0</);
+  assert.equal(pkg.version, "2.19.1");
+  assert.match(html, /id="appVersion"[^>]*>v2\.19\.1</);
   const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))[?]v=([^"]+)"/g)];
   assert.ok(refs.length > 0);
   assert.ok(refs.every(([, , version]) => version === pkg.version));
@@ -81,4 +81,13 @@ test("mobile settings controls and quick-start cards retain usable touch sizes",
 test("Tools menu selector is a valid standalone CSS rule", () => {
   assert.doesNotMatch(css, /\\\\n\.composer-more-menu/);
   assert.match(css, /\.composer-more-menu\{position:absolute/);
+});
+
+
+test("Tools menu stays within narrow and short viewports", () => {
+  assert.match(css, /min-width:\s*min\(260px, calc\(100vw - 24px\)\)/);
+  assert.match(css, /max-height:\s*min\(62dvh, calc\(100dvh - 140px\), 440px\)/);
+  assert.match(css, /overflow-y:\s*auto/);
+  assert.match(css, /overscroll-behavior:\s*contain/);
+  assert.match(css, /\.composer-more-menu \.agent-mode-chip\s*\{[^}]*width:\s*auto/s);
 });
