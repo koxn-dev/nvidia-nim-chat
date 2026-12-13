@@ -1597,11 +1597,16 @@ body { overscroll-behavior:none; }
 .canvas-panel-mark svg,.canvas-icon-button svg,.canvas-tab svg,.kotoha-rich-card-icon svg,.kotoha-canvas-open svg,.kotoha-rich-pending-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .canvas-panel-title-wrap{min-width:0}
 .canvas-eyebrow{display:block;color:#84909b;font-size:9px;letter-spacing:.16em;line-height:1.2}
-.canvas-panel-title-wrap h2{margin:4px 0 0;color:#e8ebef;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw}
+.canvas-panel-title-wrap input{display:block;width:min(32vw,420px);max-width:100%;min-width:0;margin:3px 0 0 -5px;padding:3px 5px;border:1px solid transparent;border-radius:6px;background:transparent;color:#e8ebef;font-family:inherit;font-size:16px;font-weight:650;line-height:1.35;outline:none}
+.canvas-panel-title-wrap input:hover{border-color:#343e48}
+.canvas-panel-title-wrap input:focus{border-color:var(--accent-border);background:#171d24}
 .canvas-panel-actions{display:flex;align-items:center;gap:5px;flex:none}
 .canvas-icon-button{display:grid;place-items:center;width:34px;height:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aab3bd}
 .canvas-icon-button:hover{border-color:#3c4650;background:#20262d;color:#f0f3f6}
 .canvas-tabbar{display:flex;align-items:center;gap:5px;padding:10px 14px 0;border-bottom:1px solid #2b3037;flex:none}
+.canvas-tab-create{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;margin-left:auto;padding:6px 11px;border:1px solid #3a4651;border-radius:7px;background:#1a2026;color:#b7c1cb;font-size:11px}
+.canvas-tab-create:hover{border-color:var(--accent-border);color:var(--accent)}
+.canvas-tab-create svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .canvas-tab{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid transparent;border-bottom:2px solid transparent;border-radius:7px 7px 0 0;background:transparent;color:#929ca7;font-size:11px}
 .canvas-tab svg{width:16px;height:16px}
 .canvas-tab:hover{color:#e5e9ed;background:#1a2026}
@@ -2054,3 +2059,5 @@ body{font-size:var(--ui-font-size);line-height:1.55}
 
 /* Canvas workspace controls */
 .canvas-panel-actions{gap:7px}.canvas-panel-actions .canvas-icon-button{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}.canvas-panel-actions .material-symbols-rounded{font-size:19px}.canvas-panel-footnote{min-height:34px}.canvas-editor-view textarea{tab-size:2}
+
+@media(max-width:520px){.canvas-panel-title-wrap input{width:min(28vw,180px);font-size:14px}.canvas-panel-actions{gap:1px}.canvas-icon-button{width:32px;height:32px}.canvas-tab-create{padding-inline:8px}}
