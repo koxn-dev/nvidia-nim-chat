@@ -43,8 +43,8 @@ test("Canvas-oriented requests are routed to cross-tool workflow", () => {
 });
 
 test("Canvas workspace release metadata is aligned", () => {
-  assert.equal(pkg.version, "2.19.8");
-  assert.match(index, /app\.js\?v=2\.19\.8/);
+  assert.equal(pkg.version, "2.19.9");
+  assert.match(index, /app\.js\?v=2\.19\.9/);
 });
 
 test("Canvas preview surfaces do not inherit the full-width source editor layout", () => {
