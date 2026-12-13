@@ -30,7 +30,7 @@ test("the tool agent uses task-aware execution guidance and reports unexecuted b
 test("Canvas and Python tools share resource locks and receive the stop signal", () => {
   assert.match(app, /toolId==='tool:run_canvas_python'\)return \['canvas','python'\]/);
   assert.match(app, /toolId==='tool:run_python'\)return \['python'\]/);
-  assert.match(app, /toolId==='tool:read_canvas'.*return \['canvas'\]/);
+  assert.match(app, /tool:update_canvas'\]\.includes\(call\.toolId\)\)return \['canvas'\]/);
   assert.match(app, /signal:state\.controller\?\.signal/);
   assert.match(app, /hasMore:end<total/);
 });
