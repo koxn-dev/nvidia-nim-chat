@@ -22,6 +22,6 @@ test("Pages app no longer calls the legacy Worker search endpoint",()=>{
 
 test("the secondary research client is bibliographic metadata only, not another web or Wikipedia engine", () => {
  const research=read("research-search.js");
- assert.match(research,/searchPapers: searchPapersDirect/);
+ assert.match(research,/searchPapers,/);
  assert.doesNotMatch(research,/searchWikipedia|wikipedia\.org|api\.php|duckduckgo\.com/i);
 });
