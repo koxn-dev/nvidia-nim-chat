@@ -41,3 +41,46 @@ test('does not cache failed results, allowing a controlled retry',async()=>{
   const second=await run([{key:'provider'}],async()=>{calls++;return {ok:true,value:'recovered'};},{cache,keyOf:item=>item.key});
   assert.equal(second[0].result.ok,true);assert.equal(second[0].result.value,'recovered');assert.equal(calls,2);
 });
+
+test('aborting cancels queued jobs before they begin', async () => {
+  const controller = new AbortController();
+  const started = [];
+  const promise = run([1, 2, 3], async value => {
+    started.push(value);
+    await delay(25);
+    return value;
+  }, { maxConcurrency: 1, signal: controller.signal });
+  await delay(3);
+  controller.abort();
+  await assert.rejects(promise, error => error && error.name === 'AbortError');
+  await delay(35);
+  assert.deepEqual(started, [1]);
+});
+
+test('overlapping resource locks serialize dependent Canvas and Python operations without blocking independent work', async () => {
+  const active = new Map();
+  const violations = [];
+  const order = [];
+  const items = [
+    { name: 'canvas-read', locks: ['canvas'] },
+    { name: 'python-run', locks: ['python'] },
+    { name: 'canvas-python', locks: ['canvas', 'python'] },
+    { name: 'web-search', locks: [] }
+  ];
+  const results = await run(items, async item => {
+    for (const lock of item.locks) {
+      const count = active.get(lock) || 0;
+      if (count) violations.push(lock);
+      active.set(lock, count + 1);
+    }
+    order.push(item.name + ':start');
+    await delay(item.name === 'web-search' ? 2 : 8);
+    order.push(item.name + ':end');
+    for (const lock of item.locks) active.set(lock, Math.max(0, (active.get(lock) || 1) - 1));
+    return item.name;
+  }, { maxConcurrency: 4, serialKeyOf: item => item.locks });
+  assert.deepEqual(violations, []);
+  assert.ok(order.indexOf('canvas-read:end') < order.indexOf('canvas-python:start'));
+  assert.ok(order.indexOf('python-run:end') < order.indexOf('canvas-python:start'));
+  assert.deepEqual(results.map(item => item.result), items.map(item => item.name));
+});
