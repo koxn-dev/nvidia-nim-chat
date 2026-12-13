@@ -20,6 +20,15 @@ test("every local CSS and JavaScript asset uses the package version for cache bu
   assert.deepEqual(mismatches, [], "all local assets must share package.json version");
 });
 
+test("local Worker entrypoints and imported bundles use the current package cache version", () => {
+  const mathClient = read("math-engine-client.js");
+  const mathWorker = read("math-worker.js");
+  const pythonRunner = read("python-runner.js");
+  assert.ok(mathClient.includes("math-worker.js?v=" + pkg.version));
+  assert.ok(mathWorker.includes("math-engine.bundle.js?v=" + pkg.version));
+  assert.ok(pythonRunner.includes("python-worker.js?v=" + pkg.version));
+});
+
 test("README changelog starts with the current package version", () => {
   const firstHeading = readme.match(/^## v([^ ]+)/m)?.[1];
   assert.equal(firstHeading, pkg.version);
