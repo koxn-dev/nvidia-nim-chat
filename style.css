@@ -2054,3 +2054,39 @@ body{font-size:var(--ui-font-size);line-height:1.55}
 
 /* Canvas workspace controls */
 .canvas-panel-actions{gap:7px}.canvas-panel-actions .canvas-icon-button{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}.canvas-panel-actions .material-symbols-rounded{font-size:19px}.canvas-panel-footnote{min-height:34px}.canvas-editor-view textarea{tab-size:2}
+
+
+/* v2.16.0 — focused workspace actions */
+.welcome-suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.welcome-prompt{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:11px;transition:border-color .15s ease,background .15s ease}
+.welcome-prompt:hover{border-color:var(--accent-border);background:var(--accent-soft)}
+.welcome-prompt .material-symbols-rounded{font-size:17px;color:var(--accent)}
+.composer-more{position:relative;display:flex;align-items:center;flex:none}
+.composer-more>summary{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:6px 10px;border:1px solid #344035;border-radius:8px;background:transparent;color:#a5b2a6;font-size:10px;cursor:pointer;list-style:none;white-space:nowrap}
+.composer-more>summary::-webkit-details-marker{display:none}
+.composer-more>summary:hover,.composer-more[open]>summary{border-color:var(--accent-border);color:var(--accent);background:var(--accent-soft)}
+.composer-more>summary .material-symbols-rounded{font-size:17px}
+.composer-more-menu{position:absolute;left:0;bottom:calc(100% + 9px);z-index:40;display:grid;gap:8px;min-width:240px;max-width:min(310px,calc(100vw - 24px));padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 16px 44px #0009}
+.composer-more-menu .tool-button{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-height:38px;padding:8px 10px;border-color:var(--line);font-size:11px}
+.composer-more-menu .agent-mode-chip{width:100%;color:var(--text)}
+.composer-mode-row{display:flex;align-items:center;gap:8px;min-width:0}
+.composer-mode-row .agent-rate-summary{margin-left:auto;white-space:nowrap}
+.composer-more-menu .explain-toggle{display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:11px;color:var(--text)}
+.canvas-ai-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:36px;padding-inline:10px;border-color:var(--accent-border);color:var(--accent)}
+.canvas-ai-button .material-symbols-rounded{font-size:18px}
+.canvas-panel-header .canvas-ai-button span:last-child{font-size:10px;white-space:nowrap}
+@media(max-width:760px){
+  .welcome-suggestions{gap:6px}
+  .welcome-prompt{min-height:42px;padding:8px 10px}
+  .composer-more>summary{min-width:42px;min-height:42px;padding:6px 9px}
+  .composer-more-menu{left:auto;right:0;bottom:calc(100% + 8px)}
+  .canvas-ai-button{width:36px;padding-inline:0}
+  .canvas-panel-header .canvas-ai-button span:last-child{display:none}
+}
+@media(max-width:390px){
+  .welcome-prompt{font-size:10px;padding-inline:8px}
+  .composer-more>summary{min-width:38px}
+}
+@media(prefers-reduced-motion:reduce){
+  .welcome-prompt{transition:none}
+}
