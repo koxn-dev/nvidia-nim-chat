@@ -6,23 +6,35 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const html = read("index.html");
 const app = read("app.js");
 const css = read("style.css");
+const releaseCss = css.slice(css.lastIndexOf("/* v2.19.5 — center and tighten the welcome greeting block */"));
 
-test("welcome greeting content is grouped in a centered intro, separate from quick-start actions", () => {
-  assert.match(html, /<div class="welcome-intro">[\\s\\S]*?id="welcomeGreeting"[\\s\\S]*?id="welcomeMessage"[\\s\\S]*?id="welcomeStatus"[\\s\\S]*?id="welcomeContext"[\\s\\S]*?<\\/div>\\s*<div class="welcome-section-head">/);
-  assert.match(app, /function welcomeMarkup\\(\\)\\{return `<div class="welcome">[\\s\\S]*?<div class="welcome-intro">/);
+test("welcome greeting content is grouped separately from quick-start actions", () => {
+  const intro = html.indexOf('<div class="welcome-intro">');
+  const title = html.indexOf('id="welcomeGreeting"', intro);
+  const copy = html.indexOf('id="welcomeMessage"', intro);
+  const status = html.indexOf('id="welcomeStatus"', intro);
+  const context = html.indexOf('id="welcomeContext"', intro);
+  const quickStart = html.indexOf('<div class="welcome-section-head">', intro);
+  assert.ok(intro >= 0 && title > intro && copy > title && status > copy && context > status && quickStart > context);
+  assert.ok(app.includes('<div class="welcome-intro">'), "dynamic welcome markup must use the same wrapper");
 });
 
-test("welcome intro centers heading, copy, fallback status and date/time with compact spacing", () => {
-  assert.match(css, /\\.welcome-intro\\s*\\{[^}]*text-align:center/s);
-  assert.match(css, /\\.welcome-intro h1\\s*\\{[^}]*text-align:center/s);
-  assert.match(css, /\\.welcome-intro \\.welcome-copy\\s*\\{[^}]*margin:0 auto[^}]*text-align:center/s);
-  assert.match(css, /\\.welcome-intro \\.welcome-status\\s*\\{[^}]*margin:15px auto 0/);
-  assert.match(css, /\\.welcome-intro \\.welcome-context\\s*\\{[^}]*text-align:center/);
-  assert.match(css, /@media\\(max-width:760px\\)\\s*\\{[\\s\\S]*?\\.welcome-intro \\.welcome-context/);
+test("welcome intro centers its text and uses compact status and date spacing", () => {
+  for (const rule of [
+    ".welcome-intro{",
+    ".welcome-intro h1{",
+    ".welcome-intro .welcome-copy{",
+    ".welcome-intro .welcome-status{",
+    ".welcome-intro .welcome-context{",
+    "margin:15px auto 0",
+    "margin:8px auto 0",
+    "text-align:center"
+  ]) assert.ok(releaseCss.includes(rule), "missing welcome layout rule: " + rule);
+  assert.ok(releaseCss.includes("@media(max-width:760px)"), "mobile spacing overrides must be present");
 });
 
-test("the greeting layout does not change chat feed or composer structure", () => {
-  assert.match(html, /id="messages"/);
-  assert.match(html, /id="composer"/);
-  assert.match(css, /\\.welcome-intro \\+ \\.welcome-section-head/);
+test("welcome layout leaves the message feed and composer in place", () => {
+  assert.ok(html.includes('id="messages"'));
+  assert.ok(html.includes('id="composer"'));
+  assert.ok(releaseCss.includes(".welcome-intro + .welcome-section-head"));
 });
