@@ -2541,3 +2541,85 @@ body{font-size:var(--ui-font-size);line-height:1.55}
   .composer-more-menu{gap:5px;padding:6px}
   .composer-more-menu .tool-button,.composer-more-menu .explain-toggle{width:38px;height:38px;min-width:38px}
 }
+
+
+/* v2.19.3 — centered single-viewport chat layout */
+html,body{
+  width:100%;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+}
+.app-shell{
+  width:100%;
+  height:100vh;
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+.main-panel{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.messages{
+  display:flex;
+  flex:1 1 0;
+  flex-direction:column;
+  align-items:center;
+  min-width:0;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding:clamp(18px,3.5vh,38px) clamp(16px,4vw,64px) 24px;
+}
+.message{
+  flex:0 0 auto;
+  width:min(100%,860px);
+  max-width:860px;
+  margin-inline:auto;
+}
+.welcome{
+  flex:0 0 auto;
+  width:min(100%,760px);
+  margin:auto;
+}
+.composer{
+  flex:0 0 auto;
+  align-self:center;
+}
+@media(max-width:760px){
+  .app-shell{height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr)}
+  .main-panel{width:100%;min-height:0}
+  .messages{
+    padding:clamp(12px,2.5vh,22px) max(12px,var(--safe-left)) 16px max(12px,var(--safe-right));
+    scrollbar-gutter:auto;
+  }
+  .message{width:100%;max-width:760px}
+  .welcome{
+    width:min(100%,620px);
+    margin:auto;
+  }
+}
+@media(max-height:720px){
+  .messages{padding-top:12px;padding-bottom:16px}
+  .welcome{margin-block:auto}
+  .welcome h1{font-size:clamp(28px,4.8vw,40px)}
+  .welcome-suggestions{margin-top:clamp(8px,1.8vh,16px)}
+  .composer textarea{max-height:min(100px,16dvh)}
+}
+@media(max-height:560px){
+  .topbar{flex-basis:50px;height:50px;min-height:50px}
+  .messages{padding-top:8px;padding-bottom:10px}
+  .welcome h1{font-size:clamp(24px,4vw,34px);margin-block:4px 8px}
+  .welcome-copy{font-size:12px;line-height:1.5}
+  .welcome-status,.welcome-context{display:none}
+  .welcome-section-head{margin-top:10px}
+  .welcome-prompt{min-height:54px;padding:7px 9px}
+  .composer{margin-bottom:max(4px,var(--safe-bottom));padding:7px 9px}
+}

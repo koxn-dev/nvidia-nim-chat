@@ -1,3 +1,10 @@
+## v2.19.3 — Centered single-viewport chat
+
+- Keep the application shell and composer within one viewport so the page itself does not scroll.
+- Center the conversation column horizontally and center the empty-chat welcome surface vertically in the available space.
+- Keep long conversation history scrollable only inside the message feed, preserving access to earlier messages without moving the header or composer.
+- Synchronize the package, visible version, static asset URLs, and Python Worker cache key to 2.19.3; add layout regression coverage.
+
 ## v2.19.2 — Icon-only Tools menu
 
 - Replace text labels in the composer Tools menu with compact pictogram-only controls for continuous execution, URL attachment, and answer-summary settings.
