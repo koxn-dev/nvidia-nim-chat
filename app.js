@@ -802,7 +802,12 @@ function renderChat() {
   updateTemporaryChatUI();
   renderComposerControls(chat);
   if(!chat||!chat.messages.length){
-    el.messages.innerHTML='<div class="welcome"><h1 id="welcomeGreeting">こんにちは。</h1><p class="welcome-copy" id="welcomeMessage">今日のひとことを準備しています…</p><p class="welcome-status" id="welcomeStatus" role="status">AI挨拶を準備中…</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="入力例"><button type="button" class="welcome-prompt" data-prompt="中学数学の一次関数を、グラフと具体例を使ってわかりやすく説明して">数学を解説</button><button type="button" class="welcome-prompt" data-prompt="次の要件を整理して、動くコードと実装手順を作ってください。">コードを作成</button><button type="button" class="welcome-prompt" data-prompt="このテーマを複数の信頼できる情報源で調査し、根拠と出典URLを付けて比較してください。">調べて比較</button><button type="button" class="welcome-prompt" data-prompt="この主張の前提・推論・反例を検討し、論理的な矛盾がないか検証して">論理を検証</button></div><div class="welcome-setup-banner" id="welcomeSetupBanner" hidden role="status"><span>APIキーを設定するとKotohaを利用できます。</span><button class="welcome-setup-button" id="welcomeSettings2" type="button">APIキーを設定</button></div></div>';
+    el.messages.innerHTML='<div class="welcome"><h1 id="welcomeGreeting">こんにちは。</h1><p class="welcome-copy" id="welcomeMessage">今日のひとことを準備しています…</p><p class="welcome-status" id="welcomeStatus" role="status">AI挨拶を準備中…</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="作業を始める">
+          <button type="button" class="welcome-prompt" data-action="canvas-new"><span class="material-symbols-rounded" aria-hidden="true">edit_document</span>Canvasを作成</button>
+          <button type="button" class="welcome-prompt" data-action="attach-file"><span class="material-symbols-rounded" aria-hidden="true">attach_file</span>ファイルを分析</button>
+          <button type="button" class="welcome-prompt" data-prompt="このテーマをWebで調査し、複数の信頼できる情報源を比較して根拠と出典URLを付けてまとめてください。"><span class="material-symbols-rounded" aria-hidden="true">travel_explore</span>Webで調査</button>
+          <button type="button" class="welcome-prompt" data-prompt="添付したデータや指定した数値をPythonで分析し、必要ならグラフも作成してください。"><span class="material-symbols-rounded" aria-hidden="true">query_stats</span>Pythonで分析</button>
+        </div></div><div class="welcome-setup-banner" id="welcomeSetupBanner" hidden role="status"><span>APIキーを設定するとKotohaを利用できます。</span><button class="welcome-setup-button" id="welcomeSettings2" type="button">APIキーを設定</button></div></div>';
     if(state.temporaryActive){
       const note=document.createElement('p');note.className='temporary-chat-notice';
       note.textContent='この会話は履歴・エクスポート・ブラウザー保存に残りません。画面を離れると破棄されます。';
@@ -2274,6 +2279,16 @@ function wire() {
   el.messages.addEventListener('click',(event)=>{
     const promptButton=event.target.closest('.welcome-prompt');
     if(promptButton){
+      const action=String(promptButton.dataset.action||'');
+      if(action==='canvas-new'){
+        if(globalThis.NimRichContent)globalThis.NimRichContent.newCanvas();
+        return;
+      }
+      if(action==='attach-file'){
+        if($('#attachFile').disabled)openSettings();
+        else el.fileInput.click();
+        return;
+      }
       const prompt=String(promptButton.dataset.prompt||'').trim();
       if(prompt&&!state.busy){el.prompt.value=prompt;el.prompt.focus();el.prompt.dispatchEvent(new Event('input',{bubbles:true}));}
       return;
