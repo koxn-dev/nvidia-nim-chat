@@ -50,6 +50,7 @@
     if (url.protocol !== "https:") {
       throw makeError("URL取得はHTTPSの公開ページのみ対応します。", 400, false);
     }
+    if (url.href.length > 4096) throw makeError("URLは4096文字以下で指定してください。", 400, false);
     if (url.username || url.password) {
       throw makeError("ユーザー名・パスワード付きURLには対応しません。", 400, false);
     }
@@ -57,7 +58,7 @@
       throw makeError("HTTPSの標準ポート(443)以外は利用できません。", 400, false);
     }
     const host = url.hostname.toLowerCase().replace(/\.$/, "");
-    const blockedSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".test", ".invalid", ".example", ".home", ".lan", ".onion"];
+    const blockedSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".intranet", ".private", ".corp", ".arpa", ".test", ".invalid", ".example", ".home", ".lan", ".onion"];
     if (!host || host === "localhost" || !host.includes(".") || blockedSuffixes.some(suffix => host.endsWith(suffix))) {
       throw makeError("公開ドメインのURLを指定してください。", 400, false);
     }
@@ -197,6 +198,7 @@
     normalizeLimit,
     requireApiKey,
     safePublicHttpsUrl,
-    normalizeSearchResults
+    normalizeSearchResults,
+    readLimitedResponseText
   });
 })(globalThis);

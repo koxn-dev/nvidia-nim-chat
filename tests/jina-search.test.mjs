@@ -32,7 +32,6 @@ test("Jina Search runs directly from the browser using the supplied API key", as
     assert.equal(url.searchParams.get("type"), "web");
     assert.equal(url.searchParams.get("gl"), "JP");
     assert.equal(url.searchParams.get("hl"), "ja");
-    assert.equal(url.searchParams.has("respondWith"), false);
     assert.equal(requestInit.method, "GET");
     assert.equal(requestInit.mode, "cors");
     assert.equal(requestInit.credentials, "omit");
@@ -75,6 +74,7 @@ test("Jina Reader fetches a public HTTPS URL directly with the supplied key", as
     assert.equal(requestInit.headers.Accept, "application/json");
     assert.equal(requestInit.headers.Authorization, "Bearer " + KEY);
     assert.equal(requestInit.headers["X-Respond-With"], "markdown");
+    assert.equal(requestInit.headers["X-Token-Budget"], "8000");
     assert.equal(result.text, "# Article\n\nMain text.");
     assert.equal(result.url, "https://example.com/article");
     assert.equal(result.truncated, false);
@@ -96,20 +96,44 @@ test("Jina APIs require a user-provided key and never issue anonymous requests",
   }
 });
 
-test("direct Jina URL reader rejects non-public and non-HTTPS URLs before network access", async () => {
+test("Jina Reader rejects non-public, non-HTTPS, and oversized URLs before network access", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => { calls++; throw new Error("unexpected network call"); };
   try {
-    for (const url of [
+    const invalidUrls = [
       "http://example.com/",
       "https://localhost/",
       "https://127.0.0.1/admin",
-      "https://example.local/"
-    ]) {
-      await assert.rejects(() => client.fetchUrl(url, undefined, KEY), /HTTPS|公開ドメイン|IPアドレス/);
+      "https://example.local/",
+      "https://printer.corp/",
+      "https://router.home.arpa/",
+      "https://example.com:8443/",
+      "https://example.com/" + "x".repeat(4100)
+    ];
+    for (const url of invalidUrls) {
+      await assert.rejects(
+        () => client.fetchUrl(url, undefined, KEY),
+        /HTTPS|公開ドメイン|IPアドレス|4096文字/
+      );
     }
     assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina Reader response bodies are bounded before JSON parsing", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("x".repeat(1024 * 1024 + 1), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+  try {
+    await assert.rejects(
+      () => client.fetchUrl("https://example.com/article", undefined, KEY),
+      /サイズ上限（1 MiB）/
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

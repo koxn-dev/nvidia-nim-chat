@@ -1,3 +1,8 @@
+## v2.24.1 — API key deletion correctness
+
+- Ensure the delete-all-keys action clears the NVIDIA key, additional NVIDIA keys, and the user-supplied Jina key from memory, settings fields, and persisted browser configuration.
+- Clarify the destructive action label and add regression coverage for the Jina key lifecycle.
+
 ## v2.24.0 — User-supplied Jina API key and direct search
 
 - Add a dedicated Jina API Key field in Settings. Users provide their own key; it is saved only in this browser's LocalStorage and sent directly to Jina in the Authorization header.

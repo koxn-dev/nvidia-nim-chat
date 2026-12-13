@@ -1438,7 +1438,8 @@ async function executeAutoFetchUrlTool(call,signal){
  if(!globalThis.NimJinaSearch)throw new Error('Jina Readerクライアントが読み込まれていません');
  const payload=await NimJinaSearch.fetchUrl(String(call.value||''),signal,state.config.jinaKey);
  if(typeof payload.text!=='string'||!payload.text.trim())throw new Error('Jina Readerから本文が返されませんでした');
- return JSON.stringify(payload,null,2).slice(0,26000);
+ const header=['Source: '+payload.url,'Provider: '+payload.provider,'Fetched: '+payload.fetchedAt,payload.truncated?'Notice: 本文は24,000文字で切り詰められています。':''].filter(Boolean).join('\n');
+ return (header+'\n\n'+payload.text).slice(0,26000);
 }
 async function executeAutoToolCall(normalizedCall,documentSources,signal){
  if(normalizedCall.toolId==='tool:read_canvas'){
