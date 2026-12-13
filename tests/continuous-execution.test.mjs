@@ -20,7 +20,7 @@ test("continuous mode removes fixed round and tool-count budgets only when enabl
 
 test("every actual NIM chat completion request passes through the rolling limiter", () => {
   const limiterAt = app.indexOf("state.agentRateLimiter.acquire(signal");
-  const fetchAt = app.indexOf("fetch(endpoint('chat/completions')");
+  const fetchAt = app.indexOf("fetchNvidiaApi('chat/completions'");
   assert.ok(limiterAt >= 0);
   assert.ok(fetchAt > limiterAt);
   assert.match(app, /state\.activeAutoMetrics\)state\.activeAutoMetrics\.apiCalls\+\+/);

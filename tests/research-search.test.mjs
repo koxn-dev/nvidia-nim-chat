@@ -105,7 +105,7 @@ test("invalid query, language, and year range fail before any request", async ()
   globalThis.fetch = async () => { calls++; throw new Error("unexpected"); };
   try {
     await assert.rejects(() => client.searchPapers({ query: "x" }), /2〜400/);
-    await assert.rejects(() => client.searchPapers({ query: "paper", year_from: 2028, year_to: 2020 }), /year_fromはyear_to以下/);
+    await assert.rejects(() => client.searchPapers({ query: "paper", year_from: 2025, year_to: 2020 }), /year_fromはyear_to以下/);
     await assert.rejects(() => client.searchWikipedia({ query: "topic", language: "fr" }), /languageはauto・ja・en/);
     assert.equal(calls, 0);
   } finally {

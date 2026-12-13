@@ -146,6 +146,16 @@ async function requestText(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
   }
   throw lastError || new Error("検索プロバイダーへの接続に失敗しました。");
 }
+
+async function requestJson(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
+  const text = await requestText(url, init, maxBytes);
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    throw new Error("検索プロバイダーのJSON応答を解析できませんでした。");
+  }
+}
+
 function unwrapDuckDuckGoUrl(value) {
   const url = safeResultUrl(value);
   if (!url) return "";
