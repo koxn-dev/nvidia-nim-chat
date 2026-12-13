@@ -2871,3 +2871,43 @@ html[data-welcome-width="narrow"] .messages.welcome-only .welcome-prompt-arrow{d
 @media(prefers-reduced-motion:reduce){
   .messages.welcome-only *{transition:none!important;animation:none!important}
 }
+
+
+/* v2.19.8 — separate the Canvas preview surface from the full-width source editor. */
+.canvas-preview{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.canvas-preview>.kotoha-sandbox-frame{
+  width:100%;
+  max-width:760px;
+  min-width:0;
+  margin-inline:auto;
+  align-self:center;
+  box-sizing:border-box;
+}
+.canvas-preview>.canvas-markdown-render{
+  width:100%;
+  max-width:760px;
+  min-width:0;
+  margin-inline:auto;
+  box-sizing:border-box;
+}
+.canvas-preview>.canvas-code-preview{
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  align-self:center;
+  box-sizing:border-box;
+  white-space:pre;
+  overflow:auto;
+}
+.canvas-editor-view #canvasEditor{
+  width:100%;
+  max-width:none;
+  box-sizing:border-box;
+}
