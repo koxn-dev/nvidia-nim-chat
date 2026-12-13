@@ -425,7 +425,7 @@ async function searchPapers(body, signal) {
 }
 
   root.NimResearchSearch = Object.freeze({
-    searchPapers: searchPapersDirect,
+    searchPapers,
     internals: Object.freeze({ normalizeQuery, normalizeLimit, safeResultUrl, normalizeDoi, mergePaperResults, requestText, requestCrossrefJson }),
     clearCache: () => resultCache.clear()
   });

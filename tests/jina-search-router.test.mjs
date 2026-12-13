@@ -45,7 +45,7 @@ test("paper search calls Jina first and only then enriches with OpenAlex and Cro
  assert.deepEqual(sequence,["jina","metadata"]);assert.equal(result.searchProvider,"Jina Search");
  assert.equal(result.primarySearch.results[0].title,"Jina-discovered paper");
  assert.equal(result.metadataEnrichment.results[0].title,"Metadata record");
- assert.match(result.note,/代替する検索エンジンとしては使いません/);
+ assert.match(result.note,/書誌情報の補完専用/);
 });
 test("metadata enrichment failure preserves successful Jina paper results",async()=>{
  const jina=makeJina({search:async()=>({ok:true,provider:"Jina Search",results:[{title:"Primary result",url:"https://example.org/primary"}]})});
