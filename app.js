@@ -1517,7 +1517,7 @@ function buildToolAgentSystemPrompt(strategy,agentTools,budget,continuousMode){
  if(kind==='research'||kind==='web-search'||kind==='paper-search')guidance.push('調査では必要な検索語を複数に分け、複数出典を照合したうえで、重要なページをfetch_urlで取得してください。');
  if(kind==='workspace')guidance.push('Canvasではread_canvasで現状を取得し、既存内容を必要なく消さず、目的の変更を反映した後にプレビュー・実行結果を確認してください。');
  if(kind==='document')guidance.push('長い文書はsearch_attachmentで該当箇所を探し、必要なページ・行だけをread_attachmentまたはread_pdf_pageで読む方針にしてください。');
- return guidance.join('\\n\\n');
+ return guidance.join('\n\n');
 }
 async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,documentSources=[],onArtifact=()=>{},omitPython=false,allowedTools=null,omitCalculate=false,strategy=null){
  const continuousMode=state.prefs.agentContinuousMode===true;
@@ -1595,7 +1595,7 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
   if(deferred.length){
    const note='次のツール呼び出しは上限のため実行していません: '+deferred.map(item=>item.name+'（'+item.reason+'）').join('、')+'。未実行の処理を完了済みとして扱わず、残り予算で可能な最小の代替手段を選んでください。';
    log('Tool Budget','','上限により'+deferred.length+'件の呼び出しを保留しました。');
-   if(!allowed.length){context.push('[ツール実行上限]\\n'+note);break;}
+   if(!allowed.length){context.push('[ツール実行上限]\n'+note);break;}
   }
   if(!allowed.length)break;
   messages.push({role:'assistant',content:result.text||null,tool_calls:allowed.map(call=>call.apiCall)});
