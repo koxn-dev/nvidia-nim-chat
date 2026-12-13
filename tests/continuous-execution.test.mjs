@@ -39,7 +39,7 @@ test("continuous mode includes progress-stall and conversation-compaction guards
 
 
 test("chat composer exposes a persisted toggle for continuous mode and displays the configured rate", () => {
-  assert.match(html, /id="agentContinuousToggle" aria-pressed="false"/);
+  assert.match(html, /id="agentContinuousToggle"[^>]*aria-pressed="false"/);
   assert.match(html, /id="agentContinuousToggleLabel">継続 OFF/);
   assert.match(html, /id="agentRateSummary"/);
   assert.match(app, /function updateAgentModeControl\(\)/);

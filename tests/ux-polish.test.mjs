@@ -10,8 +10,8 @@ const rich = read("rich-content.js");
 const css = read("style.css");
 
 test("visible release version and every local asset cache key stay aligned", () => {
-  assert.equal(pkg.version, "2.19.1");
-  assert.match(html, /id="appVersion"[^>]*>v2\.19\.1</);
+  assert.equal(pkg.version, "2.19.2");
+  assert.match(html, /id="appVersion"[^>]*>v2\.19\.2</);
   const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))[?]v=([^"]+)"/g)];
   assert.ok(refs.length > 0);
   assert.ok(refs.every(([, , version]) => version === pkg.version));

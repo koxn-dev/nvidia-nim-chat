@@ -1,3 +1,9 @@
+## v2.19.2 — Icon-only Tools menu
+
+- Replace text labels in the composer Tools menu with compact pictogram-only controls for continuous execution, URL attachment, and answer-summary settings.
+- Keep accessible names, keyboard focus indicators, and hover/tap tooltips so icon-only controls remain understandable.
+- Arrange the controls in one compact horizontal group and synchronize app, asset, and Worker cache versions to 2.19.2.
+
 ## v2.19.1 — Tools menu overflow fix
 
 - Keep the composer Tools menu within narrow viewports by correcting its minimum width and available horizontal space.
