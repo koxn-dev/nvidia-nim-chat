@@ -2506,7 +2506,8 @@ function initWelcomeViewportFit(){
   if(viewport)viewport.addEventListener('resize',schedule,{passive:true});
   update();
 }
-\nlet migratedProfiles=false;
+
+let migratedProfiles=false;
 state.history.forEach((chat)=>{if(chat&&KOTOHA_PROFILES.get(chat.model)&&chat.model!==NEMOTRON_AUTO_ID){chat.model=NEMOTRON_AUTO_ID;migratedProfiles=true;}});
 initWelcomeViewportFit();applyTheme();wire();renderHistory();renderChat();
 if(migratedProfiles)persist();
