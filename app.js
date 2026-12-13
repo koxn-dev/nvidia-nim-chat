@@ -2315,6 +2315,30 @@ function initSettingsTabs() {
   host.dataset.settingsTabsReady='true';
   activate(activeId);
 }
+/* Track the actually visible viewport, including mobile browser chrome and keyboard. */
+function initWelcomeViewportFit(){
+  const root=document.documentElement;
+  const viewport=window.visualViewport||null;
+  let frame=0;
+  const update=()=>{
+    frame=0;
+    const width=Math.max(280,Math.round(viewport?.width||root.clientWidth||window.innerWidth));
+    const height=Math.max(240,Math.round(viewport?.height||window.innerHeight));
+    root.style.setProperty('--app-visible-width',width+'px');
+    root.style.setProperty('--app-visible-height',height+'px');
+    root.dataset.welcomeDensity=height<380?'ultra-compact':(height<560?'compact':'normal');
+    root.dataset.welcomeWidth=width<360?'narrow':'normal';
+  };
+  const schedule=()=>{
+    if(frame)return;
+    frame=window.requestAnimationFrame(update);
+  };
+  window.addEventListener('resize',schedule,{passive:true});
+  window.addEventListener('orientationchange',schedule,{passive:true});
+  if(viewport)viewport.addEventListener('resize',schedule,{passive:true});
+  update();
+}
+
 function wire() {
   initSettingsTabs();
   el.messages.addEventListener('scroll',updateAutoFollowFromScroll,{passive:true});
@@ -2481,30 +2505,6 @@ function wire() {
   document.addEventListener('click',(event)=>{
     if(innerWidth<=760&&el.shell.classList.contains('sidebar-open')&&!event.target.closest('.sidebar')&&!event.target.closest('#mobileMenu'))setSidebarState(false);
   });
-}
-
-/* Track the actually visible viewport, including mobile browser chrome and keyboard. */
-function initWelcomeViewportFit(){
-  const root=document.documentElement;
-  const viewport=window.visualViewport||null;
-  let frame=0;
-  const update=()=>{
-    frame=0;
-    const width=Math.max(280,Math.round(viewport?.width||root.clientWidth||window.innerWidth));
-    const height=Math.max(240,Math.round(viewport?.height||window.innerHeight));
-    root.style.setProperty('--app-visible-width',width+'px');
-    root.style.setProperty('--app-visible-height',height+'px');
-    root.dataset.welcomeDensity=height<380?'ultra-compact':(height<560?'compact':'normal');
-    root.dataset.welcomeWidth=width<360?'narrow':'normal';
-  };
-  const schedule=()=>{
-    if(frame)return;
-    frame=window.requestAnimationFrame(update);
-  };
-  window.addEventListener('resize',schedule,{passive:true});
-  window.addEventListener('orientationchange',schedule,{passive:true});
-  if(viewport)viewport.addEventListener('resize',schedule,{passive:true});
-  update();
 }
 
 let migratedProfiles=false;
