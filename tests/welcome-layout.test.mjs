@@ -54,3 +54,19 @@ test("welcome screen adapts to available viewport and mobile keyboard changes", 
   assert.ok(css.includes('data-welcome-density="ultra-compact"'));
   assert.ok(css.includes('data-welcome-density="narrow"'));
 });
+
+test("welcome typography keeps readable minimum sizes and trims optional content first", () => {
+  const adaptiveCss = css.slice(css.lastIndexOf("/* v2.19.7 — readable welcome layout"));
+  for (const rule of [
+    "font-size:clamp(30px,4.6vh,46px)",
+    "font-size:clamp(12px,1.55vh,14px)",
+    "font-size:12px",
+    "min-height:clamp(58px,7vh,72px)",
+    'data-welcome-density="ultra-compact"',
+    'data-welcome-width="narrow"'
+  ]) assert.ok(adaptiveCss.includes(rule), "missing readable welcome rule: " + rule);
+  assert.ok(adaptiveCss.includes(".welcome-prompt-copy small,"));
+  assert.ok(adaptiveCss.includes(".welcome-prompt-arrow{display:none}"));
+  assert.ok(app.includes("height<430?'ultra-compact'"));
+  assert.ok(app.includes("height<680?'compact'"));
+});
