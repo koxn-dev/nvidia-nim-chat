@@ -36,7 +36,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市'},readJSON(STORE+'.ui',{})),active:null,temporaryActive:false,temporaryChat:null,busy:false,testingModel:false,controller:null,agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市'},readJSON(STORE+'.ui',{})),active:null,temporaryActive:false,temporaryChat:null,busy:false,testingModel:false,controller:null,nvidiaTransport:'unknown',agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -240,8 +240,22 @@ function persist() {
   }
 }
 function endpoint(path) {
-  const base=String(state.config.base||'').trim().replace(/\/+$/,'');
-  return (base.endsWith('/v1')?base:base+'/v1')+'/'+path.replace(/^\/+/,'');
+  return globalThis.NimApiConfig.joinEndpoint(state.config.base,path);
+}
+function recordNvidiaTransport(transport){
+  state.nvidiaTransport=String(transport||'unknown');
+  if(el.connection){
+    el.connection.title=state.nvidiaTransport==='direct'
+      ?'NVIDIA API: GitHub Pagesから直接接続'
+      :state.nvidiaTransport==='worker-fallback'
+        ?'NVIDIA API: Pages直接接続が利用できずWorkerへフォールバック'
+        :'NVIDIA API: カスタム接続先';
+  }
+}
+async function fetchNvidiaApi(path,init){
+  const result=await globalThis.NimApiConfig.fetchWithFallback(path,init,state.config.base);
+  recordNvidiaTransport(result.transport);
+  return result.response;
 }
 function activeChat() {
   if(state.temporaryActive)return state.temporaryChat;
@@ -1064,7 +1078,7 @@ async function requestCompletion(body,signal) {
       await state.agentRateLimiter.acquire(signal,(waitMs)=>setStatus('NVIDIA APIの毎分上限 ('+state.agentRateLimiter.limit+'回) に達したため、約'+Math.max(1,Math.ceil(waitMs/1000))+'秒待機しています。停止ボタンで中断できます。'));
     }
     if(state.activeAutoMetrics)state.activeAutoMetrics.apiCalls++;
-    const response=await fetch(endpoint('chat/completions'),{method:'POST',headers,body:JSON.stringify(body),signal});
+    const response=await fetchNvidiaApi('chat/completions',{method:'POST',headers,body:JSON.stringify(body),signal});
     if(response.ok){state.ui.apiKeyCursor=(keyIndex+1)%keys.length;return response;}
     const raw=await response.text();
     const workerRateLimitScope=response.headers.get('X-NIM-Rate-Limit');
@@ -1431,8 +1445,25 @@ async function executeAutoSearchTool(call,signal){
   const payload=await NimJinaSearch.search(call.value||{},signal,state.config.jinaKey);
   return JSON.stringify(payload,null,2).slice(0,22000);
  }
- const payload=await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API');
- return JSON.stringify(payload,null,2).slice(0,22000);
+ if(!globalThis.NimResearchSearch)throw new Error('Pages直接検索クライアントが読み込まれていません');
+ try{
+  const payload=provider==='papers'
+    ?await NimResearchSearch.searchPapers(call.value||{},signal)
+    :await NimResearchSearch.searchWikipedia(call.value||{},signal);
+  return JSON.stringify(payload,null,2).slice(0,22000);
+ }catch(directError){
+  if(signal&&signal.aborted)throw directError;
+  try{
+   const payload=await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API');
+   payload.transport='Cloudflare Worker fallback after Pages direct request failed';
+   payload.directError=String(directError&&directError.message||directError).slice(0,240);
+   return JSON.stringify(payload,null,2).slice(0,22000);
+  }catch(fallbackError){
+   const error=new Error('Pagesからの直接検索とWorkerフォールバックの両方に失敗しました。Pages: '+String(directError&&directError.message||directError).slice(0,240)+' / Worker: '+String(fallbackError&&fallbackError.message||fallbackError).slice(0,240));
+   error.cause=fallbackError;
+   throw error;
+  }
+ }
 }
 async function executeAutoFetchUrlTool(call,signal){
  if(!globalThis.NimJinaSearch)throw new Error('Jina Readerクライアントが読み込まれていません');
@@ -2171,7 +2202,40 @@ async function convertImageToJpeg(file) {
     return new File([blob],name,{type:'image/jpeg',lastModified:Date.now()});
   } finally {bitmap.close?.();}
 }
+async function uploadNvcfImageDirect(file) {
+  const description='NIM Studio image attachment';
+  const assetResponse=await fetch('https://api.nvcf.nvidia.com/v2/nvcf/assets',{
+    method:'POST',mode:'cors',credentials:'omit',
+    headers:{Authorization:'Bearer '+state.config.key,Accept:'application/json','Content-Type':'application/json'},
+    body:JSON.stringify({contentType:file.type,description})
+  });
+  if(!assetResponse.ok)throw new Error('NVIDIA Asset APIでアップロード準備に失敗しました (HTTP '+assetResponse.status+')。APIキーにinvoke_function権限があるか確認してください。');
+  const asset=await assetResponse.json();
+  const assetId=asset.assetId||asset.asset_id||asset.id;
+  const uploadUrl=asset.uploadUrl||asset.upload_url;
+  if(typeof assetId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assetId)||typeof uploadUrl!=='string')throw new Error('NVIDIA Asset APIから必要なアップロード情報を取得できませんでした。');
+  const signedUrl=new URL(uploadUrl);
+  if(signedUrl.protocol!=='https:'||!(signedUrl.hostname==='amazonaws.com'||signedUrl.hostname.endsWith('.amazonaws.com')))throw new Error('NVIDIA Asset APIが返したアップロード先を検証できませんでした。');
+  const uploadResponse=await fetch(signedUrl.href,{
+    method:'PUT',mode:'cors',credentials:'omit',
+    headers:{'Content-Type':file.type,'x-amz-meta-nvcf-asset-description':description},
+    body:file
+  });
+  if(!uploadResponse.ok)throw new Error('NVIDIAの一時アップロード先への転送に失敗しました (HTTP '+uploadResponse.status+')。');
+  return assetId;
+}
 async function uploadNvcfImage(file) {
+  if(globalThis.NimApiConfig.isDefaultProxy(state.config.base)){
+    try{
+      const assetId=await uploadNvcfImageDirect(file);
+      recordNvidiaTransport('direct');
+      return assetId;
+    }catch(error){
+      if(error&&error.name==='AbortError')throw error;
+      if(!(error instanceof TypeError)&&(!error||error.name!=='TypeError'))throw error;
+      recordNvidiaTransport('worker-fallback');
+    }
+  }
   const response=await fetch(endpoint('assets/upload'),{
     method:'POST',
     headers:{Authorization:'Bearer '+state.config.key,'Content-Type':file.type},
@@ -2274,7 +2338,7 @@ async function loadModels() {
   if(!state.config.key){openSettings();return;}
   el.connection.textContent='モデル取得中…';el.connection.classList.remove('ok');
   try{
-    const response=await fetch(endpoint('models'),{headers:{Authorization:'Bearer '+state.config.key,Accept:'application/json'}});
+    const response=await fetchNvidiaApi('models',{headers:{Authorization:'Bearer '+state.config.key,Accept:'application/json'}});
     if(!response.ok)throw new Error(apiError(await response.text(),response.status));
     const json=await response.json();const list=json.data||json.models||[];
     // Hide explicitly deprecated endpoints; /v1/models does not reliably expose lifecycle status.
@@ -2294,6 +2358,7 @@ async function loadModels() {
     const preferred=autoReady?NEMOTRON_AUTO_ID:preferredModels.find((id)=>state.models.some((model)=>model.id===id&&modelCheck(id)==='available'));
     const previousAvailable=isKotohaMode(previous)?autoReady:(previous&&modelCheck(previous)==='available');
     const selected=renderModelOptions(previousAvailable?previous:(preferred||''));
+    el.connection.title=state.nvidiaTransport==='direct'?'NVIDIA API: GitHub Pagesから直接接続':(state.nvidiaTransport==='worker-fallback'?'NVIDIA API: Pages直接接続が利用できずWorkerへフォールバック':'NVIDIA API: カスタム接続先');
     if(activeChat()&&selected)activeChat().model=selected;
     renderComposerControls(activeChat());updateModelSummary();el.connection.classList.add('ok');
     enableComposer(!!selected);updateCaps();setStatus(isKotohaMode(selected)?KOTOHA_PROFILES.get(selected).label+'を利用できます。専門プロファイルに合わせてモデルとツールを自動選択します。':(selected?'動作確認済みモデル '+availableModels().length+'件を表示しています。':'動作確認済みモデルがありません。'),!!selected);if(state.active===null&&!state.temporaryActive)refreshWelcomeIntelligence();

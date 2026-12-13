@@ -1,13 +1,16 @@
-## v2.24.1 — API key deletion correctness
+## v2.25.0 — Pages-direct API transport
 
-- Ensure the delete-all-keys action clears the NVIDIA key, additional NVIDIA keys, and the user-supplied Jina key from memory, settings fields, and persisted browser configuration.
-- Clarify the destructive action label and add regression coverage for the Jina key lifecycle.
+- Move OpenAlex + Crossref academic search and Wikipedia search to a browser-side client. Wikipedia requests include the anonymous MediaWiki CORS parameter.
+- Keep Jina Search and Reader direct from GitHub Pages. Weather/geocoding already run directly from the browser.
+- Prefer direct browser requests to NVIDIA Hosted API for model discovery and chat completions. Use the existing Worker only as a fallback when browser fetch is blocked at the network/CORS layer; HTTP/API errors remain visible.
+- Attempt direct NVCF asset creation and signed upload, then fall back to the existing Worker upload route only on browser network/CORS failure.
+- Add direct-search and direct-first/fallback regression tests. Actual provider CORS still requires a browser check with the user's own API credentials.
 
 ## v2.24.0 — User-supplied Jina API key and direct search
 
 - Add a dedicated Jina API Key field in Settings. Users provide their own key; it is saved only in this browser's LocalStorage and sent directly to Jina in the Authorization header.
 - Route general Web search and page reading from GitHub Pages directly to Jina Search and Jina Reader. These tools require the Jina key; ordinary NVIDIA NIM chat does not.
-- Keep the Cloudflare Worker for NVIDIA API proxying, academic search (OpenAlex + Crossref), and Wikipedia search.
+- Keep the Cloudflare Worker as the NVIDIA API compatibility fallback; academic and Wikipedia search now run directly from the browser.
 - Use manual redirect handling and reject unexpected redirects in the remaining Worker search requests; add regression tests.
 
 ## v2.22.0 — Full Canvas workspace
@@ -385,7 +388,7 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 
 - NVIDIA NIMの `GET /v1/models` からモデル一覧を取得。メインのモデル選択欄には、チャット応答まで成功確認したモデルだけを表示
 - 未確認モデルは設定画面から1モデルずつ短いテストリクエストで確認。一括テストによる不要なAPI消費を避けます
-- Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用。検索用の `POST /v1/search` は独立して動作し、学術論文・WikipediaをAIツールとして呼び出す。一般Web検索はGitHub PagesからJina Searchへ直接接続する。
+- NVIDIA Hosted API Catalogの `GET /v1/models` と `POST /v1/chat/completions` はGitHub Pagesからの直接接続を優先し、ブラウザーCORSで接続できない場合のみCloudflare Workerへフォールバックする。一般Web検索はJina Search、ページ本文取得はJina Reader、論文検索はOpenAlex + Crossref、Wikipedia検索はMediaWiki APIへそれぞれブラウザーから直接接続する。
 - ストリーミング／通常応答の切り替え、生成の中断
 - System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences
 - 対応モデルでの Reasoning Effort、Log probabilities
@@ -418,22 +421,25 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 
 ## 検索機能（v2.8.10）
 
-- 一般検索: WorkerはBrave Search APIキーがあればBrave、なければTavily APIキーがあればTavily、どちらも未設定ならDuckDuckGo HTML検索を試します。DuckDuckGoのHTML解析は非公式なベストエフォート方式であり、アクセス制限や仕様変更で失敗することがあります。
+- 一般Web検索: GitHub PagesからJina Searchへ直接接続します。Jina API Keyは設定画面でユーザー自身が入力し、LocalStorageに保存します。
 - 論文検索: OpenAlexとCrossrefを並列検索し、DOI・タイトルで重複を統合。著者、出版年、掲載誌、被引用数、Open Access URLなどを返します。出版年の絞り込みも可能です。
 - Wikipedia: MediaWiki APIで日本語／英語を検索し、記事URLと導入本文を取得します。言語autoは検索語の文字種から日本語／英語を選びます。
 - Nemotron Autoは依頼内容に応じて検索ツールを選び、必要な原文はfetch_urlで追加取得します。検索結果は候補情報として扱い、重要な結論は複数ソースで照合し、出典URLを最終回答に含めるよう指示します。
-- Brave Searchを使う場合はCloudflare WorkerのSecret `BRAVE_SEARCH_API_KEY`、Tavilyを使う場合は `TAVILY_API_KEY` を設定します。どちらも設定されていない場合はキー不要のDuckDuckGo HTML検索へフォールバックします。SecretはソースコードやGitHubへ保存しません。
-- `/v1/search` はNVIDIA Bearerキー不要ですが、許可Origin・JSON 16 KiB制限・検索レート制限の対象です。検索結果数は最大8件、上流接続はタイムアウトと応答サイズ制限を設けています。
+- 論文検索はOpenAlexとCrossrefへブラウザーから直接並列接続します。片方のAPIだけ失敗した場合は部分結果を残し、両方失敗した場合のみ既存Worker検索ルートへフォールバックします。
+- WikipediaはMediaWiki Action APIへ直接接続し、匿名CORS用の `origin=*` を付与します。直接接続が失敗した場合はWorkerへフォールバックします。
+- 直接検索はタイムアウト・応答サイズ制限・検索語と件数の検証を行います。Workerの旧検索ルートはフォールバックと旧クライアント互換用に残します。
 
 ## 接続アーキテクチャ
 
-ブラウザからNVIDIA Hosted APIへ直接接続すると、ブラウザのCORS制限で失敗する場合があるため、Cloudflare Workerを経由します。
+GitHub Pagesのブラウザーから外部APIへ直接接続する構成を基本とし、ブラウザーCORSで許可されない通信だけ既存Cloudflare Workerへフォールバックします。
 
-- フロントエンドの既定API Base URL: `https://nim-studio-proxy.study-eval-demo.workers.dev/v1`
-- WorkerのNVIDIA上流接続先は `https://integrate.api.nvidia.com` に固定し、`/v1/models` と `/v1/chat/completions` を中継します。検索API `POST /v1/search` はWorker上で検索先へ接続する独立ルートです。
-- GitHub PagesのOriginとローカル開発用Originだけを許可します。別のドメインで公開する場合は `worker/index.js` の `ALLOWED_ORIGINS` にそのOriginを追加してWorkerを再デプロイしてください。
-- NVIDIA APIキーはブラウザからHTTPSでWorkerへ送られ、WorkerからNVIDIAへ転送されます。Workerのコードではキーやリクエスト本文を保存・ログ出力しません。
-- APIキー自体は従来どおりブラウザのLocalStorageに保存され、暗号化はされません。共有端末では使用後に削除してください。
+- NVIDIA Hosted APIの直接接続先は `https://integrate.api.nvidia.com/v1` です。モデル一覧とChat CompletionsはPagesからの直接通信を先に試し、ブラウザー側のネットワーク/CORSエラー時のみ設定済みWorkerへ切り替えます。401・403・404・429などのHTTP/APIエラーは直接接続の結果として扱い、Workerで隠しません。
+- NVCF画像Asset APIと署名付きS3アップロードも直接接続を先に試します。ブラウザーのネットワーク/CORSエラー時のみWorker経由アップロードに切り替えます。署名付きURLはHTTPSかつAmazon AWSホストであることを検証します。
+- Jina Search/Reader、OpenAlex、Crossref、Wikipedia、Open-Meteoの検索・取得処理はブラウザーから各提供元へ直接接続します。論文・Wikipedia検索のWorker経路はフォールバックと旧クライアント互換用に残しています。
+- Workerフォールバックは `https://nim-studio-proxy.study-eval-demo.workers.dev/v1` を既定にします。独自のOpenAI互換APIを設定した場合は、その接続先を使用し、NVIDIA標準ホストへの自動切り替えは行いません。
+- Workerを使う場合は、GitHub PagesのOriginとローカル開発用Originだけを許可します。別の公開ドメインでは `worker/index.js` の `ALLOWED_ORIGINS` を更新してください。
+- NVIDIAおよびJinaのAPIキーはブラウザーのLocalStorageに保存され、暗号化されません。Pagesから直接送信する場合は対象API提供元へ送信され、Workerへフォールバックする場合はWorker経由で送信されます。共有端末では使用後に削除してください。
+- 直接接続の成否はブラウザーCORSとAPI権限に依存します。CIは通信構成とフォールバックをモックで検証しますが、実APIへの実ブラウザー通信を保証するものではありません。
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
 - Cloudflare Rate Limitingは接続元IP単位とNVIDIA API Key単位の両方で適用します。チャットはNIM_CHAT_LIMIT（1分あたり45回）、モデル一覧はNIM_MODELS_LIMIT（1分あたり12回）、画像AssetアップロードはNIM_ASSET_LIMIT（1分あたり6回）です。NVIDIA API Key単位の制限キーにはSHA-256フィンガープリントを使い、元のキーはレート制限識別子として保存・記録しません。検索はNVIDIA APIキー不要で、接続元IP単位のNIM_SEARCH_LIMIT（1分あたり12回）を適用します。
 - チャットPOSTの本文は最大8 MiBまでです。
@@ -453,7 +459,7 @@ npx wrangler deploy
 
 ## 対応APIの範囲
 
-このアプリの既定接続先はCloudflare Worker（`https://nim-studio-proxy.study-eval-demo.workers.dev/v1`）です。Workerの上流APIはNVIDIA Hosted API Catalog（`https://integrate.api.nvidia.com/v1`）で、NVIDIA推論用の `/v1/models` と `/v1/chat/completions` に加え、検索用の独立した `/v1/search` を実装しています。
+NVIDIAの既定接続はGitHub Pagesからの直接接続を優先します。モデル一覧とChat CompletionsのブラウザーCORS接続が失敗した場合に限り、Cloudflare Worker（`https://nim-studio-proxy.study-eval-demo.workers.dev/v1`）をフォールバックとして使用します。
 
 NVIDIA NIMのコンテナ向けAPIリファレンスには、環境や推論エンジンに応じて `/v1/responses`、`/v1/messages`、`/v1/completions`、トークナイズ関連API、メトリクス・ヘルスチェックなども記載されています。ただし、これらはNIMコンテナ側の機能を含み、NVIDIA Hosted API Catalogで全モデル・全アカウントに共通して利用できると確認できたわけではありません。そのため、Hosted APIで利用可能と確認できていない別エンドポイントを、使える前提でUIに追加していません。
 
@@ -547,7 +553,7 @@ Nemotron Autoは、Omni・Super VL・Ultraの必須3モデルがNVIDIA NIMの `/
 - 計算モードはdecimal / exact（分数優先）/ high_precision（64桁BigNumber）。BigNumberモードはライブラリが対応する算術演算を中心に使用し、超越関数まで一律に64桁保証するものではありません。
 - JSON指示に加え、`sin(pi/2)`、`integrate(x^2,x)`、`d/dx (x^3)`、簡単なLaTeX分数・平方根などの自由形式入力も受け付けます。記号計算で解けないときは未対応エラーとして返し、架空の式を作りません。
 - 計算はWeb Workerで実行します。式の長さ・AST要素数・結果サイズ・積分評価回数・区間数・総和の項数・実行時間に上限を設けます。JavaScriptの`eval`やユーザーコード実行は計算機能に使用しません。
-- `tool:time` はブラウザ日時、`tool:fetch_url` はJina Readerへ直接接続して指定されたHTTPSページの本文取得、`search_web` はGitHub PagesからJina Searchへの直接検索、`search_papers` はWorker経由のOpenAlex＋Crossref論文メタデータ検索、`search_wikipedia` は日本語／英語Wikipedia検索と導入本文取得を担当します。一般Web検索とURL本文取得はブラウザからJinaへ直接接続します。論文検索とWikipedia検索はCloudflare Worker経由です。
+- `tool:time` はブラウザ日時、`tool:fetch_url` はJina Reader、`search_web` はJina Search、`search_papers` はOpenAlex＋Crossref、`search_wikipedia` はWikipedia MediaWiki APIへそれぞれGitHub Pagesから直接接続します。論文検索・Wikipedia検索・NVIDIA推論のブラウザー直接接続がCORS等で失敗した場合のみ、既存Workerへフォールバックします。
 - `tool:js_eval` はネットワーク・DOM・ストレージAPIを制限したiframe/Worker環境で短時間だけ実行します。ただし、完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
 - ローカル音声・動画は小さいファイルをdata URLとしてOmniへ渡しますが、Hosted APIでの受け付け可否はモデル・エンドポイントによって異なるため未保証です。HTTPSメディアURLも利用できます。
 - Autoと通常チャットの両方に処理過程・判断ログを表示します。使用モデル、思考量、処理段階、フォールバック理由、ツール結果を確認できます。非公開の内部思考の逐語的な内容は取得・表示しません。
