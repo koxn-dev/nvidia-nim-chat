@@ -1,3 +1,11 @@
+## v2.20.0 — Per-tool operating intelligence
+
+- Add a dedicated operating guide to every advertised tool, including when to use it, when not to use it, argument construction, execution order, result verification, and common misuse.
+- Enrich each tool's model-facing description with its own guidance while preserving the original JSON parameter schema.
+- Add task-specific cross-tool workflows for research, web, papers, Wikipedia, attachments, PDFs, spreadsheets, Canvas, Python, statistics, math, JavaScript, JSON, text analysis, time, units, and artifact generation.
+- Generate guidance only for tools actually available to the current task, avoiding references to unavailable functions.
+- Add regression tests ensuring the advertised tool catalog and per-tool guidance remain in sync.
+
 ## v2.19.9 — Cross-tool orchestration overhaul
 
 - Make tool execution cancellation-aware: Stop now cancels queued calls before they start, while active workers receive the same abort signal.

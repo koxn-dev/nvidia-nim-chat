@@ -1316,13 +1316,16 @@ const DOCUMENT_AGENT_TOOLS=[
 function buildAutoAgentTools(documentSources,omitPython=false,allowedNames=null,omitCalculate=false){
  const tools=documentSources&&documentSources.length?AUTO_AGENT_TOOLS.concat(DOCUMENT_AGENT_TOOLS):AUTO_AGENT_TOOLS;
  const allowed=Array.isArray(allowedNames)?new Set(allowedNames):null;
- return tools.filter(item=>{
+ const availableTools=tools.filter(item=>{
   const name=item&&item.function&&item.function.name;
   if(omitPython&&name==='run_python')return false;
   if(omitCalculate&&name==='calculate')return false;
   if(allowed&&!allowed.has(name))return false;
   return true;
  });
+ return globalThis.NimToolGuidance
+  ?globalThis.NimToolGuidance.enrichTools(availableTools)
+  :availableTools;
 }
 function buildAutoDocumentSources(userMessage){
  const metadata=Array.isArray(userMessage&&userMessage.attachments)?userMessage.attachments:[];
@@ -1517,6 +1520,7 @@ function buildToolAgentSystemPrompt(strategy,agentTools,budget,continuousMode){
  if(kind==='research'||kind==='web-search'||kind==='paper-search')guidance.push('調査では必要な検索語を複数に分け、複数出典を照合したうえで、重要なページをfetch_urlで取得してください。');
  if(kind==='workspace')guidance.push('Canvasではread_canvasで現状を取得し、既存内容を必要なく消さず、目的の変更を反映した後にプレビュー・実行結果を確認してください。');
  if(kind==='document')guidance.push('長い文書はsearch_attachmentで該当箇所を探し、必要なページ・行だけをread_attachmentまたはread_pdf_pageで読む方針にしてください。');
+ if(globalThis.NimToolGuidance)guidance.push(globalThis.NimToolGuidance.buildSystemGuidance(agentTools,strategy));
  return guidance.join('\n\n');
 }
 async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,documentSources=[],onArtifact=()=>{},omitPython=false,allowedTools=null,omitCalculate=false,strategy=null){
