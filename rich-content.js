@@ -252,10 +252,23 @@
     }
     editor.addEventListener('input',()=>{canvasState.source=editor.value;canvasState.dirty=true;if(footnote)footnote.textContent='変更を検出 · 自動保存中';scheduleAutosave();});
     editor.addEventListener('keydown',event=>{
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
+        event.preventDefault();save();return;
+      }
       if(event.key==='Tab'){
         event.preventDefault();const start=editor.selectionStart,end=editor.selectionEnd;
         editor.setRangeText('  ',start,end,'end');editor.dispatchEvent(new Event('input',{bubbles:true}));
       }else if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();setTab('preview');}
+    });
+    const askAIButton=document.getElementById('canvasAskAI');
+    if(askAIButton)askAIButton.addEventListener('click',()=>{
+      const prompt=document.getElementById('prompt');if(!prompt)return;
+      const instruction='現在のCanvasを読み取り、次の指示に沿って対応してください。必要に応じて検索・計算・Python・添付ファイル分析を組み合わせ、変更が必要ならCanvasへ直接反映してください。';
+      const current=prompt.value.trim();
+      prompt.value=(current?current+'\\n\\n':'')+instruction+'\\n';
+      prompt.dispatchEvent(new Event('input',{bubbles:true}));
+      if(closeButton)closeButton.click();
+      prompt.focus();prompt.setSelectionRange(prompt.value.length,prompt.value.length);
     });
     previewTab.addEventListener('click',()=>setTab('preview'));codeTab.addEventListener('click',()=>setTab('code'));
     if(expandButton)expandButton.addEventListener('click',()=>setExpanded(!document.getElementById('appShell').classList.contains('canvas-expanded')));
