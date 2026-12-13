@@ -621,7 +621,18 @@ function toolExecutionPolicy(kind) {
   'web': {rounds:2,calls:2,perTool:{fetch_url:2}},
   'web-search': {rounds:3,calls:5,perTool:{search_web:2,fetch_url:3}},
   'research': {rounds:4,calls:7,perTool:{search_web:2,search_papers:2,search_wikipedia:1,fetch_url:3}},
-  'wiki-search': {rounds:2,calls:2,perTool:{search_wikipedia:2}}
+  'wiki-search': {rounds:2,calls:2,perTool:{search_wikipedia:2}},
+  workspace:{rounds:8,calls:14,perTool:{read_canvas:4,update_canvas:3,run_canvas_python:3,calculate:6,get_current_time:1,search_web:3,search_papers:3,search_wikipedia:2,fetch_url:5,run_javascript:3,convert_units:3,analyze_text:2,inspect_json:3,calculate_statistics:4,run_python:4,create_artifact:4,list_attachments:1,read_attachment:6,search_attachment:5,read_pdf_page:8,inspect_spreadsheet:3,read_spreadsheet_range:6}},
+  document:{rounds:5,calls:8,perTool:{list_attachments:1,read_attachment:6,search_attachment:5,read_pdf_page:8,inspect_spreadsheet:3,read_spreadsheet_range:6,calculate:4,run_python:3,create_artifact:3}},
+  python:{rounds:5,calls:8,perTool:{run_python:4,create_artifact:4}},
+  statistics:{rounds:4,calls:6,perTool:{calculate_statistics:4,run_python:3,create_artifact:3}},
+  artifact:{rounds:5,calls:8,perTool:{create_artifact:4,run_python:3}},
+  javascript:{rounds:3,calls:4,perTool:{run_javascript:3}},
+  json:{rounds:2,calls:2,perTool:{inspect_json:2}},
+  'text-analysis':{rounds:2,calls:2,perTool:{analyze_text:2}},
+  math:{rounds:3,calls:4,perTool:{calculate:3,run_python:2}},
+  time:{rounds:2,calls:2,perTool:{get_current_time:1}},
+  unit:{rounds:2,calls:2,perTool:{convert_units:2}}
  };
  const value=policies[String(kind||'')];
  return value?{rounds:value.rounds,calls:value.calls,perTool:{...value.perTool}}:null;
