@@ -38,3 +38,19 @@ test("welcome layout leaves the message feed and composer in place", () => {
   assert.ok(html.includes('id="composer"'));
   assert.ok(releaseCss.includes(".welcome-intro + .welcome-section-head"));
 });
+
+test("only the empty welcome state disables message-feed scrolling", () => {
+  assert.ok(app.includes("classList.toggle('welcome-only',!chat||!chat.messages.length)"));
+  assert.ok(css.includes(".messages.welcome-only{"));
+  assert.ok(css.includes(".messages:not(.welcome-only){overflow-y:auto}"));
+});
+
+test("welcome screen adapts to available viewport and mobile keyboard changes", () => {
+  assert.ok(app.includes("function initWelcomeViewportFit()"));
+  assert.ok(app.includes("visualViewport"));
+  assert.ok(app.includes("data-welcomeDensity"));
+  assert.ok(css.includes("--app-visible-height"));
+  assert.ok(css.includes('data-welcome-density="compact"'));
+  assert.ok(css.includes('data-welcome-density="ultra-compact"'));
+  assert.ok(css.includes('data-welcome-density="narrow"'));
+});
