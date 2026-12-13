@@ -1,3 +1,10 @@
+## v2.19.4 — Sidebar collapsed by default
+
+- Start with the navigation sidebar closed on desktop and mobile; keep the initial button state and accessible label synchronized.
+- Preserve the closed state when crossing the mobile/desktop breakpoint, without closing the sidebar during ordinary resizes within the same layout.
+- Keep the Canvas three-column layout working while the sidebar is collapsed.
+- Synchronize local asset URLs and the Python Worker cache key with package version 2.19.4; add sidebar regression coverage.
+
 ## v2.19.3 — Centered single-viewport chat
 
 - Keep the application shell and composer within one viewport so the page itself does not scroll.
