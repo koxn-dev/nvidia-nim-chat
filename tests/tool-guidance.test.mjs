@@ -57,6 +57,6 @@ test("task-specific workflows cover the main tool groups", () => {
 test("browser entrypoint loads the guidance module before the application", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(html.indexOf("tool-guidance.js") < html.indexOf("app.js"));
-  assert.match(app, /NimToolGuidance\\.enrichTools/);
-  assert.match(app, /NimToolGuidance\\.buildSystemGuidance/);
+  assert.match(app, /NimToolGuidance\.enrichTools/);
+  assert.match(app, /NimToolGuidance\.buildSystemGuidance/);
 });
