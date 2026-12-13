@@ -11,9 +11,9 @@ const layout = css.slice(css.lastIndexOf("/* v2.12.0 — viewport-first layout")
 
 test("v2.18.0 assets and package version stay in sync", () => {
   assert.equal(pkg.version, "2.18.0");
-  assert.match(html, /v=2\.17\.1/);
+  assert.match(html, /v=2\.18\.0/);
   assert.doesNotMatch(html, /2\.11\.1/);
-  assert.match(html, /style\.css\?v=2\.17\.1/);
+  assert.match(html, /style\.css\?v=2\.18\.0/);
 });
 
 test("the viewport itself never scrolls and the answer feed remains independently scrollable", () => {
