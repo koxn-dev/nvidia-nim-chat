@@ -68,7 +68,7 @@ test("Forge prioritizes code execution and artifact tools when requested", () =>
 
 test("Auto orchestration exposes only Kotoha-series engine labels", () => {
   assert.deepEqual(["lightning","bolt","omni","vl","ultra"].map((key) => profiles.engineLabel(key)), [
-    "Kotoha Swift", "Kotoha Spark", "Kotoha Echo", "Kotoha Lumen", "Kotoha Apex"
+    "Kotoha Pulsar", "Kotoha Spark", "Kotoha Echo", "Kotoha Lumen", "Kotoha Zenith"
   ]);
   assert.equal(profiles.engineLabel("unknown-provider/model"), "Kotoha Core");
 });

@@ -57,3 +57,13 @@ test('model responsibilities distinguish automatic routes from directly selected
   assert.equal(catalog.get('minimaxai/minimax-m3.1-flash').routingLabel, '個別指定モデル');
   assert.equal(catalog.get('moonshotai/kimi-k3.1-pro').routingLabel, '個別指定モデル');
 });
+
+
+test('visible model labels use the celestial Kotoha naming system without changing API IDs', () => {
+  const labels = catalog.list().map((entry) => entry.displayName);
+  for (const name of ['Kotoha Zenith', 'Kotoha Lumen', 'Kotoha Pulsar', 'Kotoha Echo', 'Kotoha Spark', 'Kotoha Comet', 'Kotoha Quasar']) {
+    assert.ok(labels.some((label) => label.includes(name)), 'missing visible brand: ' + name);
+  }
+  assert.equal(catalog.get('nvidia/nemotron-3-ultra-550b-a55b').id, 'nvidia/nemotron-3-ultra-550b-a55b');
+  assert.equal(catalog.get('moonshotai/kimi-k3.1-pro').id, 'moonshotai/kimi-k3.1-pro');
+});
