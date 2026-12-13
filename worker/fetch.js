@@ -2,7 +2,7 @@ const MAX_URL_LENGTH = 2048;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 12000;
-const USER_AGENT = "NIM-Studio-Fetch/2.8.23 (+https://koxn-dev.github.io/nvidia-nim-chat/)";
+const USER_AGENT = "NIM-Studio-Fetch/2.17.1 (+https://koxn-dev.github.io/nvidia-nim-chat/)";
 function httpError(message, status = 502, retryable = false) {
   const error = new Error(message); error.status = status; error.retryable = retryable; return error;
 }

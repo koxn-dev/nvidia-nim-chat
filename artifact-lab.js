@@ -60,7 +60,7 @@
  async function verifyGeneratedBlob(format,blob){
   const bytes=new Uint8Array(await blob.arrayBuffer());verifyByteSignature(format,bytes);
   if(['docx','xlsx','pptx'].includes(format)){
-   const mod=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm'),JSZip=mod.default||mod;
+   const mod=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.2/+esm'),JSZip=mod.default||mod;
    const archive=await JSZip.loadAsync(blob,{checkCRC32:true});
    verifyContainerEntries(format,Object.keys(archive.files).filter(name=>!archive.files[name].dir));
   }

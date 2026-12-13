@@ -14,14 +14,11 @@ function readJSON(key, fallback) {
   catch (_) { return fallback; }
 }
 const oldConfig = readJSON(OLD + '.config', null);
-const DEFAULT_API_BASE = 'https://nim-studio-proxy.study-eval-demo.workers.dev/v1';
+const DEFAULT_API_BASE = globalThis.NimApiConfig.DEFAULT_API_BASE;
 function normalizeConfig(config) {
   const value = config && typeof config === 'object' ? Object.assign({}, config) : {};
-  let configuredBase = String(value.base || '').trim();
-  while (configuredBase.endsWith('/')) configuredBase = configuredBase.slice(0, -1);
-  const isStaleLocalBase = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/v1)?\/?$/i.test(configuredBase);
-  if (!configuredBase || isStaleLocalBase || configuredBase === 'https://integrate.api.nvidia.com/v1') value.base = DEFAULT_API_BASE;
-  else value.base = configuredBase;
+  const configuredBase = String(value.base || '').trim();
+  value.base = globalThis.NimApiConfig.normalizeBase(configuredBase);
   if (typeof value.key !== 'string') value.key = '';
   value.keys=Array.isArray(value.keys)?value.keys.filter(key=>typeof key==='string').map(key=>key.trim()).filter(Boolean).slice(0,3):[];
   return value;
@@ -850,7 +847,7 @@ function readSettings() {
   const primaryKey=$('#key').value.trim();
   const extraKeys=$('#keyPool').value.split(/\r?\n/).map(key=>key.trim()).filter(Boolean);
   if(extraKeys.length>3)throw new Error('追加APIキーは3本までです（合計4本）');
-  const nextConfig={base:$('#base').value.trim().replace(/\/+$/,''),key:primaryKey,keys:Array.from(new Set(extraKeys)).filter(key=>key!==primaryKey)};
+  const nextConfig={base:globalThis.NimApiConfig.parseBase($('#base').value),key:primaryKey,keys:Array.from(new Set(extraKeys)).filter(key=>key!==primaryKey)};
   if(nextConfig.base!==state.config.base||nextConfig.key!==state.config.key){state.modelChecks={};state.modelProfiles={};}
   state.config=nextConfig;
   state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;

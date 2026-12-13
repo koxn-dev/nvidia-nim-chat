@@ -343,11 +343,13 @@ export default {
       }
     }
 
-    const upstreamHeaders = new Headers(request.headers);
-    [
-      "Origin", "Referer", "Cookie", "Host", "Content-Length",
-      "CF-Connecting-IP", "CF-Ray", "CF-Visitor", "X-Forwarded-For"
-    ].forEach((name) => upstreamHeaders.delete(name));
+    // Only forward the NVIDIA credential and protocol headers the upstream needs.
+    // Cookies, browser metadata, and arbitrary caller-supplied headers stay at the edge.
+    const upstreamHeaders = new Headers();
+    for (const name of ["Authorization", "Content-Type", "Accept", "NVCF-INPUT-ASSET-REFERENCES"]) {
+      const value = request.headers.get(name);
+      if (value) upstreamHeaders.set(name, value);
+    }
 
     const init = {
       method: request.method,

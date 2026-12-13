@@ -23,6 +23,7 @@ jobs:
         run: npm test
       - name: Check JavaScript syntax
         run: |
+          node --check api-config.js
           node --check app.js
           node --check rich-content.js
           node --check orchestrator-tools.js
