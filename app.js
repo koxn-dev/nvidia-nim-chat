@@ -2506,7 +2506,6 @@ function wire() {
     if(innerWidth<=760&&el.shell.classList.contains('sidebar-open')&&!event.target.closest('.sidebar')&&!event.target.closest('#mobileMenu'))setSidebarState(false);
   });
 }
-
 let migratedProfiles=false;
 state.history.forEach((chat)=>{if(chat&&KOTOHA_PROFILES.get(chat.model)&&chat.model!==NEMOTRON_AUTO_ID){chat.model=NEMOTRON_AUTO_ID;migratedProfiles=true;}});
 initWelcomeViewportFit();applyTheme();wire();renderHistory();renderChat();
