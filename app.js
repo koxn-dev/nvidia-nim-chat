@@ -20,6 +20,8 @@ function normalizeConfig(config) {
   const configuredBase = String(value.base || '').trim();
   value.base = globalThis.NimApiConfig.normalizeBase(configuredBase);
   if (typeof value.key !== 'string') value.key = '';
+  if (typeof value.jinaKey !== 'string') value.jinaKey = '';
+  value.jinaKey = value.jinaKey.trim();
   value.keys=Array.isArray(value.keys)?value.keys.filter(key=>typeof key==='string').map(key=>key.trim()).filter(Boolean).slice(0,3):[];
   return value;
 }
@@ -907,7 +909,7 @@ function updateMessage(message) {
   }
 }
 function openSettings() {
-  $('#base').value=state.config.base;$('#key').value=state.config.key;$('#keyPool').value=(state.config.keys||[]).join('\n');renderModelTestOptions();$('#systemPrompt').value=state.prefs.systemPrompt;
+  $('#base').value=state.config.base;$('#key').value=state.config.key;$('#keyPool').value=(state.config.keys||[]).join('\n');$('#jinaKey').value=state.config.jinaKey||'';renderModelTestOptions();$('#systemPrompt').value=state.prefs.systemPrompt;
   $('#themeColor').value=state.ui.theme;$('#autoTune').checked=state.ui.autoTune!==false;$('#welcomeIntelligence').checked=state.ui.welcomeIntelligence!==false;$('#weatherLocation').value=state.ui.weatherLocation||'飛騨市';
   $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
   $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
@@ -924,7 +926,7 @@ function readSettings() {
   const primaryKey=$('#key').value.trim();
   const extraKeys=$('#keyPool').value.split(/\r?\n/).map(key=>key.trim()).filter(Boolean);
   if(extraKeys.length>3)throw new Error('追加APIキーは3本までです（合計4本）');
-  const nextConfig={base:globalThis.NimApiConfig.parseBase($('#base').value),key:primaryKey,keys:Array.from(new Set(extraKeys)).filter(key=>key!==primaryKey)};
+  const nextConfig={base:globalThis.NimApiConfig.parseBase($('#base').value),key:primaryKey,keys:Array.from(new Set(extraKeys)).filter(key=>key!==primaryKey),jinaKey:$('#jinaKey').value.trim()};
   if(nextConfig.base!==state.config.base||nextConfig.key!==state.config.key){state.modelChecks={};state.modelProfiles={};}
   state.config=nextConfig;
   state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;
@@ -1426,7 +1428,7 @@ async function executeAutoSearchTool(call,signal){
  const provider=call.toolId==='tool:search_web'?'web':(call.toolId==='tool:search_papers'?'papers':'wikipedia');
  if(provider==='web'){
   if(!globalThis.NimJinaSearch)throw new Error('Jina Searchクライアントが読み込まれていません');
-  const payload=await NimJinaSearch.search(call.value||{},signal);
+  const payload=await NimJinaSearch.search(call.value||{},signal,state.config.jinaKey);
   return JSON.stringify(payload,null,2).slice(0,22000);
  }
  const payload=await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API');
@@ -1434,7 +1436,7 @@ async function executeAutoSearchTool(call,signal){
 }
 async function executeAutoFetchUrlTool(call,signal){
  if(!globalThis.NimJinaSearch)throw new Error('Jina Readerクライアントが読み込まれていません');
- const payload=await NimJinaSearch.fetchUrl(String(call.value||''),signal);
+ const payload=await NimJinaSearch.fetchUrl(String(call.value||''),signal,state.config.jinaKey);
  if(typeof payload.text!=='string'||!payload.text.trim())throw new Error('Jina Readerから本文が返されませんでした');
  return JSON.stringify(payload,null,2).slice(0,26000);
 }
@@ -2508,7 +2510,7 @@ function wire() {
     el.connection.textContent='未接続';
     el.connection.classList.remove('ok');
     enableComposer(false);
-    setStatus('登録済みのAPIキー（メイン・追加）をすべて削除しました',true);
+    setStatus('登録済みのNVIDIA・Jina APIキーをすべて削除しました',true);
   });
   $('#settings').addEventListener('submit',async(event)=>{
     event.preventDefault();

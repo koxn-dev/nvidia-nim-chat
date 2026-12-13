@@ -1,9 +1,9 @@
-## v2.23.0 — Direct Jina search from GitHub Pages
+## v2.24.0 — User-supplied Jina API key and direct search
 
-- Route general web search directly from the GitHub Pages browser to Jina Search (s.jina.ai); no Cloudflare Worker proxy or embedded Jina API key is required for the standard unauthenticated search endpoint.
-- Read search-result pages directly through Jina Reader (r.jina.ai) from the browser, returning bounded Markdown content to the agent.
+- Add a dedicated Jina API Key field in Settings. Users provide their own key; it is saved only in this browser's LocalStorage and sent directly to Jina in the Authorization header.
+- Route general Web search and page reading from GitHub Pages directly to Jina Search and Jina Reader. These tools require the Jina key; ordinary NVIDIA NIM chat does not.
 - Keep the Cloudflare Worker for NVIDIA API proxying, academic search (OpenAlex + Crossref), and Wikipedia search.
-- Replace the unsupported Fetch redirect mode in the remaining Worker search requests with manual redirect handling and explicit rejection; add regression coverage.
+- Use manual redirect handling and reject unexpected redirects in the remaining Worker search requests; add regression tests.
 
 ## v2.22.0 — Full Canvas workspace
 

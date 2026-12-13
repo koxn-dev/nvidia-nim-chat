@@ -6,7 +6,7 @@
   const MAX_QUERY_LENGTH = 400;
   const MAX_RESULTS = 8;
   const MAX_TEXT_LENGTH = 24000;
-  const JAPANESE_PATTERN = /[\\u3040-\\u30ff\\u3400-\\u9fff]/;
+  const JAPANESE_PATTERN = /[ぁ-んァ-ヶ一-龠]/;
 
   function makeError(message, status, retryable) {
     const error = new Error(message);
@@ -16,7 +16,7 @@
   }
 
   function normalizeQuery(value) {
-    const query = String(value || "").trim().replace(/\\s+/g, " ");
+    const query = String(value || "").trim().replace(/\s+/g, " ");
     if (query.length < 2 || query.length > MAX_QUERY_LENGTH) {
       throw makeError("検索語は2〜400文字で指定してください。", 400, false);
     }
@@ -29,6 +29,15 @@
       throw makeError("検索件数は1〜8件で指定してください。", 400, false);
     }
     return limit;
+  }
+
+  function requireApiKey(value) {
+    const key = String(value || "").trim();
+    if (!key) throw makeError("Jina API Keyを設定画面で入力してください。", 401, false);
+    if (key.length > 512 || /[\r\n]/.test(key)) {
+      throw makeError("Jina API Keyの形式を確認してください。", 400, false);
+    }
+    return key;
   }
 
   function safePublicHttpsUrl(value) {
@@ -47,16 +56,13 @@
     if (url.port && url.port !== "443") {
       throw makeError("HTTPSの標準ポート(443)以外は利用できません。", 400, false);
     }
-    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
     const blockedSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".test", ".invalid", ".example", ".home", ".lan", ".onion"];
     if (!host || host === "localhost" || !host.includes(".") || blockedSuffixes.some(suffix => host.endsWith(suffix))) {
       throw makeError("公開ドメインのURLを指定してください。", 400, false);
     }
-    if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.startsWith("[") || host.includes(":")) {
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.startsWith("[") || host.includes(":")) {
       throw makeError("IPアドレスを直接指定したURLには対応しません。", 400, false);
-    }
-    if (/^0x[0-9a-f]+$/i.test(host) || /^\\d+$/.test(host)) {
-      throw makeError("IPアドレス形式のURLには対応しません。", 400, false);
     }
     url.hash = "";
     return url;
@@ -111,16 +117,16 @@
     }).filter(Boolean).slice(0, limit);
   }
 
-  async function search(options, signal) {
+  async function search(options, signal, apiKey) {
     const body = options && typeof options === "object" ? options : {};
     const query = normalizeQuery(body.query);
     const limit = normalizeLimit(body.limit, 6);
+    const key = requireApiKey(apiKey);
     const url = new URL(SEARCH_ENDPOINT + encodeURIComponent(query));
     url.searchParams.set("num", String(limit));
     url.searchParams.set("type", "web");
     url.searchParams.set("gl", "JP");
     url.searchParams.set("hl", JAPANESE_PATTERN.test(query) ? "ja" : "en");
-    url.searchParams.set("respondWith", "no-content");
 
     const response = await fetch(url.href, {
       method: "GET",
@@ -128,7 +134,11 @@
       credentials: "omit",
       redirect: "follow",
       cache: "no-store",
-      headers: { "Accept": "application/json" },
+      headers: {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + key,
+        "X-Respond-With": "no-content"
+      },
       signal
     });
     const payload = await readJsonResponse(response, "Jina Search");
@@ -146,8 +156,9 @@
     };
   }
 
-  async function fetchUrl(value, signal) {
+  async function fetchUrl(value, signal, apiKey) {
     const target = safePublicHttpsUrl(value);
+    const key = requireApiKey(apiKey);
     const url = new URL(READER_ENDPOINT);
     url.searchParams.set("url", target.href);
     const response = await fetch(url.href, {
@@ -156,7 +167,11 @@
       credentials: "omit",
       redirect: "follow",
       cache: "no-store",
-      headers: { "Accept": "application/json" },
+      headers: {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + key,
+        "X-Respond-With": "markdown"
+      },
       signal
     });
     const payload = await readJsonResponse(response, "Jina Reader");
@@ -180,6 +195,7 @@
     fetchUrl,
     normalizeQuery,
     normalizeLimit,
+    requireApiKey,
     safePublicHttpsUrl,
     normalizeSearchResults
   });

@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import "../jina-search.js";
 
 const client = globalThis.NimJinaSearch;
+const KEY = "jina_test_key";
 
-test("Jina Search runs directly from the browser and normalizes SERP results", async () => {
+test("Jina Search runs directly from the browser using the supplied API key", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
   let requestInit;
@@ -23,21 +24,22 @@ test("Jina Search runs directly from the browser and normalizes SERP results", a
     });
   };
   try {
-    const result = await client.search({ query: "検索テスト", limit: 4 });
+    const result = await client.search({ query: "検索テスト", limit: 4 }, undefined, KEY);
     const url = new URL(requestedUrl);
     assert.equal(url.hostname, "s.jina.ai");
-    assert.equal(url.pathname, "/検索テスト".replace("検索テスト", encodeURIComponent("検索テスト")));
+    assert.equal(decodeURIComponent(url.pathname), "/検索テスト");
     assert.equal(url.searchParams.get("num"), "4");
     assert.equal(url.searchParams.get("type"), "web");
     assert.equal(url.searchParams.get("gl"), "JP");
     assert.equal(url.searchParams.get("hl"), "ja");
-    assert.equal(url.searchParams.get("respondWith"), "no-content");
+    assert.equal(url.searchParams.has("respondWith"), false);
     assert.equal(requestInit.method, "GET");
     assert.equal(requestInit.mode, "cors");
     assert.equal(requestInit.credentials, "omit");
     assert.equal(requestInit.redirect, "follow");
     assert.equal(requestInit.headers.Accept, "application/json");
-    assert.equal(requestInit.headers.Authorization, undefined);
+    assert.equal(requestInit.headers.Authorization, "Bearer " + KEY);
+    assert.equal(requestInit.headers["X-Respond-With"], "no-content");
     assert.equal(result.provider, "Jina Search (GitHub Pages direct)");
     assert.equal(result.results.length, 1);
     assert.equal(result.results[0].title, "Official source");
@@ -48,7 +50,7 @@ test("Jina Search runs directly from the browser and normalizes SERP results", a
   }
 });
 
-test("Jina Reader fetches a public HTTPS URL directly and returns Markdown", async () => {
+test("Jina Reader fetches a public HTTPS URL directly with the supplied key", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
   let requestInit;
@@ -60,20 +62,35 @@ test("Jina Reader fetches a public HTTPS URL directly and returns Markdown", asy
       status: 20000,
       data: {
         url: "https://example.com/article",
-        content: "# Article\\n\\nMain text."
+        content: "# Article\n\nMain text."
       }
     });
   };
   try {
-    const result = await client.fetchUrl("https://example.com/article", undefined);
+    const result = await client.fetchUrl("https://example.com/article", undefined, KEY);
     const url = new URL(requestedUrl);
     assert.equal(url.hostname, "r.jina.ai");
     assert.equal(url.searchParams.get("url"), "https://example.com/article");
     assert.equal(requestInit.method, "GET");
-    assert.equal(requestInit.headers.Authorization, undefined);
-    assert.equal(result.text, "# Article\\n\\nMain text.");
+    assert.equal(requestInit.headers.Accept, "application/json");
+    assert.equal(requestInit.headers.Authorization, "Bearer " + KEY);
+    assert.equal(requestInit.headers["X-Respond-With"], "markdown");
+    assert.equal(result.text, "# Article\n\nMain text.");
     assert.equal(result.url, "https://example.com/article");
     assert.equal(result.truncated, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina APIs require a user-provided key and never issue anonymous requests", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected network call"); };
+  try {
+    await assert.rejects(() => client.search({ query: "test query" }), /Jina API Key/);
+    await assert.rejects(() => client.fetchUrl("https://example.com/"), /Jina API Key/);
+    assert.equal(calls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -90,7 +107,7 @@ test("direct Jina URL reader rejects non-public and non-HTTPS URLs before networ
       "https://127.0.0.1/admin",
       "https://example.local/"
     ]) {
-      await assert.rejects(() => client.fetchUrl(url), /HTTPS|公開ドメイン|IPアドレス/);
+      await assert.rejects(() => client.fetchUrl(url, undefined, KEY), /HTTPS|公開ドメイン|IPアドレス/);
     }
     assert.equal(calls, 0);
   } finally {
@@ -98,9 +115,10 @@ test("direct Jina URL reader rejects non-public and non-HTTPS URLs before networ
   }
 });
 
-test("Jina Search validates query and result limits", () => {
+test("Jina query normalization and limits are validated", () => {
   assert.equal(client.normalizeQuery("  climate   change "), "climate change");
   assert.equal(client.normalizeLimit(8, 6), 8);
   assert.throws(() => client.normalizeQuery("x"), /2〜400/);
   assert.throws(() => client.normalizeLimit(9, 6), /1〜8/);
+  assert.throws(() => client.requireApiKey("bad\nkey"), /形式/);
 });
