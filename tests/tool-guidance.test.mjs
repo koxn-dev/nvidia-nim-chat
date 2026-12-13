@@ -64,7 +64,7 @@ test("browser entrypoint loads the guidance module before the application", () =
 test("search tool guidance requires Jina as primary and forbids automatic alternatives", () => {
   const tools = ["search_web", "search_papers", "search_wikipedia", "fetch_url"].map(name => ({ function: { name } }));
   const result = guidance.buildSystemGuidance(tools, { kind: "research" });
-  assert.match(result, /検索基盤の最優先はJina Search／Jina Reader/);
+  assert.match(result, /検索処理の基盤はJina Search／Jina Reader/);
   assert.match(result, /別検索エンジンやWorkerで隠さない/);
   const descriptions = guidance.enrichTools(tools).map(item => item.function.description).join("\n");
   assert.match(descriptions, /Jina Searchを唯一の標準Web検索エンジン/);
