@@ -10,8 +10,8 @@ const rich = read("rich-content.js");
 const css = read("style.css");
 
 test("visible release version and every local asset cache key stay aligned", () => {
-  assert.equal(pkg.version, "2.18.0");
-  assert.match(html, /id="appVersion"[^>]*>v2\.18\.0</);
+  assert.equal(pkg.version, "2.19.0");
+  assert.match(html, /id="appVersion"[^>]*>v2\.19\.0</);
   const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))[?]v=([^"]+)"/g)];
   assert.ok(refs.length > 0);
   assert.ok(refs.every(([, , version]) => version === pkg.version));
@@ -41,4 +41,44 @@ test("Canvas has a direct AI handoff and keyboard save shortcut", () => {
   assert.match(rich, /現在のCanvasを読み取り/);
   assert.match(rich, /event\.key\.toLowerCase\(\)==='s'/);
   assert.match(rich, /prompt\.focus\(\)/);
+});
+
+
+test("welcome surface presents four descriptive quick-start cards", () => {
+  assert.match(html, /class="welcome-eyebrow">KOTOHA WORKSPACE/);
+  assert.match(html, /class="welcome-section-head"/);
+  assert.match(html, /class="welcome-prompt-icon"/);
+  assert.match(html, /class="welcome-prompt-copy"/);
+  assert.match(html, /ファイルを分析/);
+  assert.match(html, /Webで調査/);
+  assert.match(html, /Pythonで分析/);
+  assert.match(app, /function welcomeMarkup\(\)/);
+  assert.match(app, /el\.messages\.innerHTML=welcomeMarkup\(\)/);
+});
+
+test("connection state uses plain-language labels instead of raw model counts", () => {
+  assert.match(app, /const status=available>0\?'接続済み':\(unknown>0\?'確認中'/);
+  assert.match(app, /el\.connection\.classList\.toggle\('ok',available>0\)/);
+  assert.doesNotMatch(app, /el\.connection\.textContent=state\.models\.length\?\(available\+' Models'\)/);
+});
+
+test("empty conversation history explains how to get started", () => {
+  assert.match(app, /className='history-empty'/);
+  assert.match(app, /会話はまだありません/);
+});
+
+test("automatic Orbit mode hides a disabled reasoning selector", () => {
+  assert.match(app, /classList\.toggle\('auto-reasoning',automatic\)/);
+  assert.match(css, /\.composer\.auto-reasoning \.chat-controls\{display:none\}/);
+});
+
+test("mobile settings controls and quick-start cards retain usable touch sizes", () => {
+  assert.match(css, /\.settings-tab\{[^}]*min-height:40px/s);
+  assert.match(css, /\.composer textarea\{[^}]*font-size:16px/s);
+  assert.match(css, /\.welcome-prompt\{[^}]*min-height:78px/s);
+});
+
+test("Tools menu selector is a valid standalone CSS rule", () => {
+  assert.doesNotMatch(css, /\\\\n\.composer-more-menu/);
+  assert.match(css, /\.composer-more-menu\{position:absolute/);
 });
