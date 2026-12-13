@@ -9,18 +9,22 @@ const app = read("app.js");
 const pkg = JSON.parse(read("package.json"));
 const layout = css.slice(css.lastIndexOf("/* v2.12.0 — viewport-first layout"));
 
-test("v2.19.2 assets and package version stay in sync", () => {
-  assert.equal(pkg.version, "2.19.2");
+test("v2.19.3 assets and package version stay in sync", () => {
+  assert.equal(pkg.version, "2.19.3");
   assert.match(html, /v=2\.19\.2/);
   assert.doesNotMatch(html, /2\.11\.1/);
   assert.match(html, /style\.css\?v=2\.19\.2/);
 });
 
-test("the viewport itself never scrolls and the answer feed remains independently scrollable", () => {
+test("the viewport itself never scrolls and the centered answer feed is the only chat scroll area", () => {
   assert.match(layout, /html,body\s*\{[^}]*overflow:hidden/s);
   assert.match(layout, /\.app-shell\s*\{[^}]*height:100dvh[^}]*overflow:hidden/s);
   assert.match(layout, /\.messages\s*\{[^}]*overflow-y:auto/s);
   assert.match(layout, /\.main-panel\s*\{[^}]*overflow:hidden/s);
+  assert.match(layout, /\.messages\s*\{[^}]*display:flex[^}]*flex-direction:column[^}]*align-items:center/s);
+  assert.match(layout, /\.message\s*\{[^}]*flex:0 0 auto[^}]*width:min\(100%,860px\)/s);
+  assert.match(layout, /\.welcome\s*\{[^}]*margin:auto/s);
+  assert.match(layout, /\.composer\s*\{[^}]*flex:0 0 auto/s);
 });
 
 test("settings are split into nine complete, keyboard-accessible categories", () => {

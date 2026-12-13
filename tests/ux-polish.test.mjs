@@ -10,7 +10,7 @@ const rich = read("rich-content.js");
 const css = read("style.css");
 
 test("visible release version and every local asset cache key stay aligned", () => {
-  assert.equal(pkg.version, "2.19.2");
+  assert.equal(pkg.version, "2.19.3");
   assert.match(html, /id="appVersion"[^>]*>v2\.19\.2</);
   const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))[?]v=([^"]+)"/g)];
   assert.ok(refs.length > 0);
@@ -90,4 +90,12 @@ test("Tools menu stays within narrow and short viewports", () => {
   assert.match(css, /overflow-y:\s*auto/);
   assert.match(css, /overscroll-behavior:\s*contain/);
   assert.match(css, /\.composer-more-menu \.agent-mode-chip\s*\{[^}]*width:\s*auto/s);
+});
+
+
+test("chat feed is centered and the empty welcome state uses the available viewport", () => {
+  assert.match(css, /\.messages\{[^}]*display:flex;[^}]*flex-direction:column;[^}]*align-items:center/s);
+  assert.match(css, /\.message\{[^}]*width:min\(100%,860px\)/s);
+  assert.match(css, /\.welcome\{[^}]*margin:auto/s);
+  assert.match(css, /html,body\{[^}]*overflow:hidden/s);
 });
