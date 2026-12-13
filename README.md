@@ -1,3 +1,10 @@
+## v2.19.1 — Tools menu overflow fix
+
+- Keep the composer Tools menu within narrow viewports by correcting its minimum width and available horizontal space.
+- Limit the menu height on short screens and allow its contents to scroll internally without moving or clipping the chat composer.
+- Prevent the continuous-execution control and its request-rate label from exceeding the menu row width.
+- Synchronize package, visible app, local asset, and Python Worker cache versions to 2.19.1; add responsive overflow regression checks.
+
 ## v2.19.0 — UX and interface redesign
 
 - Rebuild the empty-chat welcome area as clear, descriptive quick-start cards for Canvas, file analysis, Web research, and Python analysis.
