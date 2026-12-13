@@ -222,7 +222,7 @@
   return {paragraphs,tables};
  }
  async function pptx(file){
-  const JSZip=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm'),zip=await JSZip.loadAsync(await file.arrayBuffer());
+  const JSZip=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.2/+esm'),zip=await JSZip.loadAsync(await file.arrayBuffer());
   const names=Object.keys(zip.files).filter(name=>/^ppt\/slides\/slide\d+\.xml$/.test(name));
   names.sort((a,b)=>Number(a.match(/slide(\d+)/)[1])-Number(b.match(/slide(\d+)/)[1]));
   if(!names.length)throw Error('PowerPointにスライドが見つかりません');
@@ -246,7 +246,7 @@
  }
  async function zip(file){
   if(file.size>25*1024*1024)throw Error('ZIPは25 MiB以下にしてください');
-  const JSZip=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm'),archive=await JSZip.loadAsync(await file.arrayBuffer());
+  const JSZip=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.2/+esm'),archive=await JSZip.loadAsync(await file.arrayBuffer());
   const entries=Object.entries(archive.files).map(([name,entry])=>({name,dir:entry.dir,_data:entry._data}));
   const budget=zipBudget(entries),output=[];
   for(const name of budget.selected.slice(0,40)){
@@ -262,7 +262,7 @@
   return result.length>180000?result.slice(0,178500)+'\n\n[ZIP内の残りの内容は省略されました。必要なファイル名を指定してください。]':result;
  }
  async function odt(file){
-  const JSZip=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm'),archive=await JSZip.loadAsync(await file.arrayBuffer()),entry=archive.file('content.xml');
+  const JSZip=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.2/+esm'),archive=await JSZip.loadAsync(await file.arrayBuffer()),entry=archive.file('content.xml');
   if(!entry)throw Error('ODTのcontent.xmlが見つかりません');
   let xml=await entry.async('string');
   xml=xml.replace(/<text:h\b([^>]*)>([\s\S]*?)<\/text:h\s*>/gi,(_,attrs,body)=>{

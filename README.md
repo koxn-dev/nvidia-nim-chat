@@ -1,3 +1,13 @@
+## v2.17.1 — Security & maintenance audit
+
+- Restrict Python user-code imports to approved scientific and standard-library modules, remove dynamic execution built-ins from the user namespace, and confine the built-in file opener to the in-memory `/workspace` directory. This is defense-in-depth, not a hardened security boundary.
+- Validate custom API base URLs: HTTPS is required except for loopback development addresses; URL credentials, query strings and fragments are rejected before saving settings.
+- Forward only the NVIDIA proxy headers required by the upstream API, keeping cookies, browser metadata and arbitrary custom headers at the Worker edge.
+- Synchronize the independently cached Python Worker with the application version and update JSZip to 3.10.2.
+- Add weekly Dependabot updates for npm dependencies and GitHub Actions, plus regression tests for the security and release invariants.
+
+**Security notes:** NVIDIA API keys are retained in this browser profile's localStorage for convenience. Do not save a key on a shared or untrusted browser profile. Python runs client-side in a browser Worker; the added restrictions are defense-in-depth and must not be treated as a security boundary for untrusted code.
+
 ## v2.17.0 — Canvas workspace usability
 
 - Separate opening the existing Canvas workspace from creating a blank new Canvas. The composer button reopens the in-memory workspace or restores the last locally saved draft after a reload.

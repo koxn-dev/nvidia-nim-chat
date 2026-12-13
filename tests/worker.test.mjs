@@ -175,6 +175,10 @@ test("forwards chat request and preserves streamed SSE response and Vary headers
     assert.equal(upstreamRequest.headers.get("Authorization"), "Bearer test-key");
     assert.equal(upstreamRequest.headers.get("Origin"), null);
     assert.equal(upstreamRequest.headers.get("CF-Connecting-IP"), null);
+    assert.equal(upstreamRequest.headers.get("Cookie"), null);
+    assert.equal(upstreamRequest.headers.get("Referer"), null);
+    assert.equal(upstreamRequest.headers.get("X-Forwarded-For"), null);
+    assert.equal(upstreamRequest.headers.get("X-Custom-Secret"), null);
     return new Response(new ReadableStream({
       start(controller) {
         controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"hello"}}]}\\n\\n'));
@@ -197,7 +201,11 @@ test("forwards chat request and preserves streamed SSE response and Vary headers
     headers: {
       Authorization: "Bearer test-key",
       "Content-Type": "application/json",
-      Accept: "text/event-stream"
+      Accept: "text/event-stream",
+      Cookie: "session=should-not-forward",
+      Referer: "https://evil.example/",
+      "X-Forwarded-For": "198.51.100.8",
+      "X-Custom-Secret": "should-not-forward"
     },
     body: JSON.stringify({ model: "test-model", messages: [], stream: true })
   }), env());

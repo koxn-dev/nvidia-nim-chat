@@ -44,7 +44,7 @@ async function run(data){
  if(packages.length)await py.loadPackage(packages);
  lockdown();
  emit({type:'started',id:data.id});
- const setup=String.raw`import os, sys, io, json, traceback, contextlib, pathlib
+ const setup=String.raw`import os, sys, io, json, traceback, contextlib, pathlib, builtins as _builtins
 os.environ["MPLBACKEND"] = "Agg"
 root = pathlib.Path("/workspace")
 root.mkdir(exist_ok=True)
@@ -57,7 +57,40 @@ for item in list(root.iterdir()):
 os.chdir(root)
 _stdout = io.StringIO()
 _stderr = io.StringIO()
-_namespace = {"__name__": "__main__"}
+_USER_MODULE_ALLOWLIST = {
+    "numpy", "pandas", "matplotlib", "scipy", "sympy", "PIL",
+    "math", "statistics", "random", "decimal", "fractions",
+    "collections", "itertools", "functools", "operator", "datetime",
+    "re", "json", "csv", "textwrap", "typing", "time"
+}
+_REAL_IMPORT = __import__
+def _restricted_import(name, globals=None, locals=None, fromlist=(), level=0):
+    if level != 0 or not isinstance(name, str):
+        raise ImportError("このPython環境では相対importを利用できません")
+    root_module = name.split(".", 1)[0]
+    if root_module not in _USER_MODULE_ALLOWLIST:
+        raise ImportError("このPython環境では '" + root_module + "' のimportは許可されていません")
+    return _REAL_IMPORT(name, globals, locals, fromlist, level)
+
+_WORKSPACE_ROOT = root.resolve()
+_ORIGINAL_OPEN = _builtins.open
+def _workspace_open(file, mode="r", *args, **kwargs):
+    if not isinstance(file, (str, os.PathLike)):
+        raise PermissionError("ファイル操作は /workspace 内のパスのみ利用できます")
+    candidate = pathlib.Path(file)
+    if not candidate.is_absolute():
+        candidate = _WORKSPACE_ROOT / candidate
+    resolved = candidate.resolve()
+    if resolved != _WORKSPACE_ROOT and _WORKSPACE_ROOT not in resolved.parents:
+        raise PermissionError("ファイル操作は /workspace 内に限定されています")
+    return _ORIGINAL_OPEN(resolved, mode, *args, **kwargs)
+
+_safe_builtins = dict(_builtins.__dict__)
+for _blocked_builtin in ("eval", "exec", "compile", "breakpoint", "input", "help"):
+    _safe_builtins.pop(_blocked_builtin, None)
+_safe_builtins["__import__"] = _restricted_import
+_safe_builtins["open"] = _workspace_open
+_namespace = {"__name__": "__main__", "__builtins__": _safe_builtins}
 _error = None
 _result = None
 with contextlib.redirect_stdout(_stdout), contextlib.redirect_stderr(_stderr):

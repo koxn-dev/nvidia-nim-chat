@@ -21,6 +21,7 @@ jobs:
         run: npm run build:math
       - name: Check application and Worker syntax
         run: |
+          node --check api-config.js
           node --check app.js
           node --check nemotron-auto.js
           node --check worker/index.js
