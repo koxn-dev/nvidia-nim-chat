@@ -1604,6 +1604,7 @@ body { overscroll-behavior:none; }
 .canvas-icon-button{display:grid;place-items:center;width:34px;height:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aab3bd}
 .canvas-icon-button:hover{border-color:#3c4650;background:#20262d;color:#f0f3f6}
 .canvas-tabbar{display:flex;align-items:center;gap:5px;padding:10px 14px 0;border-bottom:1px solid #2b3037;flex:none}
+.canvas-tab-group{display:flex;align-items:center;gap:5px;min-width:0}
 .canvas-tab-create{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;margin-left:auto;padding:6px 11px;border:1px solid #3a4651;border-radius:7px;background:#1a2026;color:#b7c1cb;font-size:11px}
 .canvas-tab-create:hover{border-color:var(--accent-border);color:var(--accent)}
 .canvas-tab-create svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}

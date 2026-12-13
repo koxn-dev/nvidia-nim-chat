@@ -264,7 +264,7 @@
       const content=await file.text();loadCanvas({type,title:file.name,content},'canvas-file-'+Date.now());
     }
     titleNode.addEventListener('input',()=>{canvasState.title=titleNode.value;canvasState.dirty=true;if(footnote)footnote.textContent='名前を変更 · 自動保存中';scheduleAutosave();});
-    titleNode.addEventListener('blur',()=>{if(!titleNode.value.trim()){titleNode.value='Untitled artifact';canvasState.title=titleNode.value;}});
+    titleNode.addEventListener('blur',()=>{if(!titleNode.value.trim()){titleNode.value='Untitled artifact';canvasState.title=titleNode.value;canvasState.dirty=true;scheduleAutosave();}});
     editor.addEventListener('input',()=>{canvasState.source=editor.value;canvasState.dirty=true;if(footnote)footnote.textContent='変更を検出 · 自動保存中';scheduleAutosave();});
     editor.addEventListener('keydown',event=>{
       if(event.key==='Tab'){
