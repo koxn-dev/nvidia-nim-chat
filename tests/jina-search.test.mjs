@@ -212,13 +212,17 @@ test("Jina Search retries one temporary upstream failure but does not retry auth
 test("Jina Search treats a valid empty result set as a successful search", async () => {
   const originalFetch = globalThis.fetch;
   client.clearCache();
-  globalThis.fetch = async () => Response.json({ code: 200, status: 20000, data: [] });
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return Response.json({ code: 200, status: 20000, data: [] }); };
   try {
     const result = await client.search({ query: "no matching search result" }, undefined, KEY);
     assert.equal(result.ok, true);
     assert.equal(result.empty, true);
     assert.deepEqual(result.results, []);
     assert.match(result.note, /該当する検索結果/);
+    const repeated = await client.search({ query: "no matching search result" }, undefined, KEY);
+    assert.equal(repeated.cached, true);
+    assert.equal(calls, 1);
   } finally {
     client.clearCache();
     globalThis.fetch = originalFetch;
@@ -234,6 +238,117 @@ test("Jina Search validates type and region parameters before network access", a
     await assert.rejects(() => client.search({ query: "valid query", gl: "JPN" }, undefined, KEY), /glは2文字/);
     assert.equal(calls, 0);
   } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("Jina cache is isolated between API keys for Search and Reader", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  const calls = [];
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    calls.push(url.hostname);
+    if (url.hostname === "s.jina.ai") {
+      return Response.json({ code: 200, status: 20000, data: [{
+        title: "Key scoped result " + calls.length,
+        url: "https://example.com/key-scope"
+      }] });
+    }
+    return Response.json({ code: 200, status: 20000, data: {
+      url: "https://example.com/key-scope-reader",
+      content: "Reader key scope " + calls.length
+    } });
+  };
+  try {
+    const searchA = await client.search({ query: "cache key namespace search" }, undefined, "jina_key_A");
+    const searchB = await client.search({ query: "cache key namespace search" }, undefined, "jina_key_B");
+    assert.equal(searchA.cached, undefined);
+    assert.equal(searchB.cached, undefined);
+    assert.equal(calls.filter(host => host === "s.jina.ai").length, 2);
+
+    const readerA = await client.fetchUrl("https://example.com/key-scope-reader", undefined, "jina_key_A");
+    const readerB = await client.fetchUrl("https://example.com/key-scope-reader", undefined, "jina_key_B");
+    assert.equal(readerA.cached, undefined);
+    assert.equal(readerB.cached, undefined);
+    assert.equal(calls.filter(host => host === "r.jina.ai").length, 2);
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina Search sends a validated domain scope and includes it in the cache key", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  const scopes = [];
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    scopes.push(url.searchParams.get("site"));
+    return Response.json({ code: 200, status: 20000, data: [] });
+  };
+  try {
+    await client.search({ query: "site scope regression", site: "https://ja.wikipedia.org" }, undefined, KEY);
+    await client.search({ query: "site scope regression", site: "https://en.wikipedia.org" }, undefined, KEY);
+    assert.deepEqual(scopes, ["https://ja.wikipedia.org", "https://en.wikipedia.org"]);
+    await assert.rejects(
+      () => client.search({ query: "unsafe site value", site: "https://example.com/path" }, undefined, KEY),
+      /パスを含まないHTTPS/
+    );
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina image search keeps image URLs, source pages, and dimensions", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  globalThis.fetch = async () => Response.json({ code: 200, status: 20000, data: [
+    {
+      title: "Example image",
+      url: "https://example.com/gallery/item",
+      imageUrl: "https://cdn.example.com/images/item.jpg",
+      imageWidth: 1200,
+      imageHeight: 800,
+      description: "Image description"
+    },
+    { title: "Image URL only", imageUrl: "https://cdn.example.com/images/solo.jpg" },
+    { title: "Image direct URL", url: "https://cdn.example.com/images/direct.png" }
+  ] });
+  try {
+    const result = await client.search({ query: "image metadata regression", type: "images" }, undefined, KEY);
+    assert.equal(result.imageCount, 3);
+    assert.equal(result.results[0].url, "https://example.com/gallery/item");
+    assert.equal(result.results[0].sourceUrl, "https://example.com/gallery/item");
+    assert.equal(result.results[0].imageUrl, "https://cdn.example.com/images/item.jpg");
+    assert.equal(result.results[0].imageWidth, 1200);
+    assert.equal(result.results[0].imageHeight, 800);
+    assert.equal(result.results[1].url, "https://cdn.example.com/images/solo.jpg");
+    assert.equal(result.results[2].imageUrl, "https://cdn.example.com/images/direct.png");
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina respects long Retry-After values instead of retrying too early", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json({ detail: "rate limited" }, { status: 429, headers: { "Retry-After": "60" } });
+  };
+  try {
+    await assert.rejects(
+      () => client.search({ query: "long retry-after regression" }, undefined, KEY),
+      error => error.retryable === false && error.retryAfterMs === 60000 && /約60秒後/.test(error.message)
+    );
+    assert.equal(calls, 1);
+  } finally {
+    client.clearCache();
     globalThis.fetch = originalFetch;
   }
 });

@@ -215,7 +215,7 @@ async function searchWithDuckDuckGo(query, limit) {
     headers: {
       "Accept": "text/html,application/xhtml+xml",
       "Referer": "https://duckduckgo.com/",
-      "User-Agent": "Mozilla/5.0 (compatible; NIMStudioSearch/2.27.0; +https://koxn-dev.github.io/nvidia-nim-chat/)"
+      "User-Agent": "Mozilla/5.0 (compatible; NIMStudioSearch/2.28.0; +https://koxn-dev.github.io/nvidia-nim-chat/)"
     }
   });
   const results = parseDuckDuckGoResults(html, limit);

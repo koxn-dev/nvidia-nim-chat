@@ -70,3 +70,10 @@ test("search tool guidance requires Jina as primary and forbids automatic altern
   assert.match(descriptions, /Jina Searchを唯一の標準Web検索エンジン/);
   assert.match(descriptions, /Jina Searchで論文候補を発見/);
 });
+
+test("search guidance tells the agent how to distinguish image files from source pages", () => {
+  const tools = [{ function: { name: "search_web" } }];
+  const enriched = guidance.enrichTools(tools)[0].function.description;
+  assert.match(enriched, /imageUrlと元ページURLを区別/);
+  assert.match(enriched, /画像本体URLがない候補を画像として提示しない/);
+});

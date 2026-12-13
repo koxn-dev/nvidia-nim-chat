@@ -195,3 +195,17 @@ test("legacy URL fetch uses a supported manual redirect mode and rejects redirec
   assert.equal(requestInit.redirect,"manual");
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test("Jina Reader URL input limit matches its 4096-character client bound", () => {
+ const url = "https://example.com/" + "a".repeat(3000);
+ const call = tools.normalizeAutoToolCall({
+  id: "long_reader_url",
+  function: { name: "fetch_url", arguments: JSON.stringify({ url }) }
+ });
+ assert.equal(call.value, url);
+ const tooLong = "https://example.com/" + "a".repeat(4100);
+ assert.throws(() => tools.normalizeAutoToolCall({
+  id: "too_long_reader_url",
+  function: { name: "fetch_url", arguments: JSON.stringify({ url: tooLong }) }
+ }), /長すぎます/);
+});

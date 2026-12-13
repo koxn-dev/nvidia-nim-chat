@@ -10,10 +10,10 @@ const pkg = JSON.parse(read("package.json"));
 const layout = css.slice(css.lastIndexOf("/* v2.12.0 — viewport-first layout"));
 
 test("release assets and package version stay in sync", () => {
-  assert.equal(pkg.version, "2.27.0");
-  assert.match(html, /v=2\.27\.0/);
+  assert.equal(pkg.version, "2.28.0");
+  assert.match(html, /v=2\.28\.0/);
   assert.doesNotMatch(html, /2\.11\.1/);
-  assert.match(html, /style\.css\?v=2\.27\.0/);
+  assert.match(html, /style\.css\?v=2\.28\.0/);
 });
 
 test("the viewport itself never scrolls and the centered answer feed is the only chat scroll area", () => {

@@ -61,7 +61,9 @@ test("Wikipedia discovery uses Jina Search and retrieves the matching article wi
   fetchUrl:async url=>({url,text:"取得した記事本文",provider:"Jina Reader",fetchedAt:"now",truncated:false})
  });
  const result=await router.execute("search_wikipedia",{query:"テスト",language:"auto"},{jina,apiKey:"jina_key"});
- assert.equal(jina.calls[0].kind,"search");assert.match(jina.calls[0].options.query,/site:ja\.wikipedia\.org/);
+ assert.equal(jina.calls[0].kind,"search");assert.equal(jina.calls[0].options.query,"テスト");
+ assert.equal(jina.calls[0].options.site,"https://ja.wikipedia.org");
+ assert.equal(jina.calls[0].options.hl,"ja");
  assert.equal(jina.calls[1].kind,"reader");assert.equal(result.language,"ja");assert.equal(result.results.length,1);
  assert.equal(result.results[0].title,"日本語記事");assert.equal(result.article.text,"取得した記事本文");
 });
@@ -74,6 +76,68 @@ test("Wikipedia Reader failure stays visible as a warning while preserving Jina 
  assert.equal(result.results.length,1);assert.equal(result.article,null);assert.match(result.warnings[0],/Reader unavailable/);
 });
 test("contextual query remains within Jina's 400-character contract",()=>{
- const jina=makeJina(),query=router.contextualQuery("quantum "+"materials ".repeat(39),"site:ja.wikipedia.org",jina);
- assert.ok(query.length<=400);assert.match(query,/site:ja\.wikipedia\.org$/);
+ const jina=makeJina(),query=router.contextualQuery("quantum "+"materials ".repeat(39),"research paper scholarly article",jina);
+ assert.ok(query.length<=400);assert.match(query,/scholarly article$/);
+});
+
+
+test("Wikipedia search uses a dedicated site parameter without modifying the query", async () => {
+  const jina = makeJina({ search: async options => ({
+    ok: true,
+    query: options.query,
+    site: options.site,
+    results: [{ title: "Wiki article", url: "https://en.wikipedia.org/wiki/Topic" }]
+  }) });
+  await router.execute("search_wikipedia", { query: "topic name", language: "en" }, { jina, apiKey: "jina_key" });
+  assert.equal(jina.calls[0].options.query, "topic name");
+  assert.equal(jina.calls[0].options.site, "https://en.wikipedia.org");
+  assert.equal(jina.calls[0].options.hl, "en");
+});
+
+test("search result serializer always returns valid bounded JSON", () => {
+  const payload = {
+    ok: true,
+    provider: "Jina Search",
+    query: "large data test",
+    results: Array.from({ length: 30 }, (_, index) => ({
+      title: "Result " + index,
+      url: "https://example.com/" + index,
+      snippet: "Long snippet ".repeat(200),
+      source: "Example"
+    })),
+    article: { title: "Long article", url: "https://example.com/article", text: "article body ".repeat(3000) }
+  };
+  const serialized = router.serializeResult(payload, 700);
+  assert.ok(serialized.length <= 700);
+  const parsed = JSON.parse(serialized);
+  assert.equal(parsed.query, "large data test");
+  assert.equal(parsed.truncated, true);
+});
+
+test("image metadata survives compact tool serialization", () => {
+  const serialized = router.serializeResult({
+    ok: true, provider: "Jina Search", query: "sample image", type: "images",
+    results: [{
+      title: "Image result",
+      url: "https://example.com/page",
+      imageUrl: "https://cdn.example.com/image.jpg",
+      sourceUrl: "https://example.com/page",
+      imageWidth: 640,
+      imageHeight: 480
+    }]
+  });
+  const parsed = JSON.parse(serialized);
+  assert.equal(parsed.results[0].imageUrl, "https://cdn.example.com/image.jpg");
+  assert.equal(parsed.results[0].imageWidth, 640);
+});
+
+test("bounded serialization omits overlong URLs rather than corrupting them by truncation", () => {
+  const longUrl = "https://example.com/path/" + "x".repeat(1400);
+  const serialized = router.serializeResult({
+    ok: true, provider: "Jina Search", query: "long url result",
+    results: [{ title: "Long URL", url: longUrl, snippet: "A result" }]
+  });
+  const result = JSON.parse(serialized);
+  assert.equal(result.results[0].url, undefined);
+  assert.equal(result.results[0].title, "Long URL");
 });

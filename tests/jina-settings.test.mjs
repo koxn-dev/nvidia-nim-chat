@@ -44,3 +44,13 @@ test("Jina search router is loaded after both provider clients and before the ap
   assert.ok(html.indexOf("research-search.js") < html.indexOf("jina-search-router.js"));
   assert.ok(html.indexOf("jina-search-router.js") < html.indexOf("app.js"));
 });
+
+
+test("changing or clearing the Jina key clears cached search data", () => {
+  assert.match(app, /nextConfig\.jinaKey!==state\.config\.jinaKey[\s\S]{0,220}NimJinaSearch\.clearCache\(\)/);
+  const start = app.indexOf("$('#clearKey').addEventListener('click',()=>{");
+  const end = app.indexOf("$('#settings').addEventListener('submit'", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /state\.config\.jinaKey=''/);
+  assert.match(handler, /NimJinaSearch\.clearCache\(\)/);
+});

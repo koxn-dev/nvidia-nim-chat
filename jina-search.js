@@ -9,6 +9,8 @@
   const MAX_RESPONSE_BYTES = 1024 * 1024;
   const REQUEST_TIMEOUT_MS = 15000;
   const MAX_ATTEMPTS = 2;
+  const MAX_AUTORETRY_DELAY_MS = 2500;
+  const MAX_RETRY_AFTER_MS = 86400000;
   const CACHE_TTL_MS = 120000;
   const JAPANESE_PATTERN = /[ぁ-んァ-ヶ一-龠]/;
   const cache = new Map();
@@ -60,6 +62,32 @@
     return result;
   }
 
+  function normalizeSite(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    let url;
+    try { url = new URL(raw); }
+    catch (_) { throw makeError("siteはHTTPSの公開ドメインURLで指定してください。", 400, false); }
+    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash
+      || (url.port && url.port !== "443") || isBlockedHost(url.hostname)) {
+      throw makeError("siteはパスを含まないHTTPSの公開ドメインURLで指定してください。", 400, false);
+    }
+    return url.origin;
+  }
+
+  // API keys are reduced to a non-secret cache namespace; the raw key is never stored.
+  function keyScope(value) {
+    const input = String(value || "");
+    let first = 2166136261;
+    let second = 0x9e3779b9;
+    for (let index = 0; index < input.length; index++) {
+      const code = input.charCodeAt(index);
+      first = Math.imul(first ^ code, 16777619);
+      second = Math.imul(second ^ (code + index), 2246822519);
+    }
+    return (first >>> 0).toString(36) + "-" + (second >>> 0).toString(36);
+  }
+
   function requireApiKey(value) {
     const key = String(value || "").trim();
     if (!key) throw makeError("Jina API Keyを設定画面で入力してください。", 401, false);
@@ -104,7 +132,9 @@
 
   function resultUrl(value) {
     try {
-      const url = new URL(String(value || ""));
+      const raw = String(value || "").trim();
+      if (!raw || raw.length > 4096) return "";
+      const url = new URL(raw);
       if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
       if (isBlockedHost(url.hostname) || (url.port && url.port !== (url.protocol === "https:" ? "443" : "80"))) return "";
       url.hash = "";
@@ -118,9 +148,9 @@
     const raw = String(value || "").trim();
     if (!raw) return 0;
     const seconds = Number(raw);
-    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(2500, seconds * 1000);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(MAX_RETRY_AFTER_MS, seconds * 1000);
     const date = Date.parse(raw);
-    return Number.isFinite(date) ? Math.max(0, Math.min(2500, date - Date.now())) : 0;
+    return Number.isFinite(date) ? Math.max(0, Math.min(MAX_RETRY_AFTER_MS, date - Date.now())) : 0;
   }
 
   function sleep(ms, signal) {
@@ -138,45 +168,6 @@
         if (signal.aborted) onAbort();
       }
     });
-  }
-
-  async function readLimitedResponseText(response, label) {
-    const declaredLength = Number(response.headers && response.headers.get("content-length"));
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
-      if (response.body) await response.body.cancel().catch(() => {});
-      throw makeError(label + "の応答がサイズ上限（1 MiB）を超えています。", 413, false);
-    }
-    if (!response.body) {
-      const raw = await response.text();
-      if (new TextEncoder().encode(raw).byteLength > MAX_RESPONSE_BYTES) {
-        throw makeError(label + "の応答がサイズ上限（1 MiB）を超えています。", 413, false);
-      }
-      return raw;
-    }
-    const reader = response.body.getReader();
-    const chunks = [];
-    let total = 0;
-    try {
-      while (true) {
-        const part = await reader.read();
-        if (part.done) break;
-        total += part.value.byteLength;
-        if (total > MAX_RESPONSE_BYTES) {
-          await reader.cancel("Jina response exceeded 1 MiB.").catch(() => {});
-          throw makeError(label + "の応答がサイズ上限（1 MiB）を超えています。", 413, false);
-        }
-        chunks.push(part.value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return new TextDecoder().decode(bytes);
   }
 
   async function readLimitedResponseText(response, label = "Jina API") {
@@ -224,7 +215,7 @@
   }
 
   function retryableStatus(status) {
-    return status === 408 || status === 425 || status === 429 || status >= 500;
+    return status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600);
   }
 
   async function requestText(url, init, label, signal) {
@@ -278,7 +269,14 @@
         }
         lastError = error;
         if (!error.retryable || attempt + 1 >= MAX_ATTEMPTS) throw error;
-        const delay = parseRetryAfter(error.retryAfter) || 300 * (attempt + 1);
+        const retryAfterMs = parseRetryAfter(error.retryAfter);
+        if (retryAfterMs > MAX_AUTORETRY_DELAY_MS) {
+          error.retryable = false;
+          error.retryAfterMs = retryAfterMs;
+          error.message += "（Jina APIの指定により約" + Math.ceil(retryAfterMs / 1000) + "秒後に再試行してください）";
+          throw error;
+        }
+        const delay = retryAfterMs > 0 ? retryAfterMs : 300 * (attempt + 1);
         await sleep(delay, signal);
       } finally {
         clearTimeout(timer);
@@ -292,27 +290,57 @@
     return requestText(url, init, label, signal);
   }
 
-  function normalizeSearchResults(payload, limit) {
-    const source = Array.isArray(payload.data) ? payload.data
-      : Array.isArray(payload.results) ? payload.results
-      : payload.data && Array.isArray(payload.data.results) ? payload.data.results
-      : payload.data && typeof payload.data === "object" ? [payload.data] : [];
+  function normalizeSearchResults(payload, limit, type = "web") {
+    const data = payload && payload.data;
+    const imagePayload = (data && data.images) || (payload && payload.images);
+    let source = type === "images" && Array.isArray(imagePayload) ? imagePayload
+      : type === "images" && imagePayload && typeof imagePayload === "object"
+        ? Object.entries(imagePayload).map(([title, imageUrl]) => ({ title, imageUrl }))
+      : Array.isArray(data) ? data
+      : Array.isArray(payload && payload.results) ? payload.results
+      : data && Array.isArray(data.results) ? data.results
+      : data && Array.isArray(data.items) ? data.items
+      : data && typeof data === "object" ? [data] : [];
     const seen = new Set();
     return source.map(item => {
-      const url = resultUrl(item && (item.url || item.link));
+      if (!item || typeof item !== "object") return null;
+      const pageUrl = resultUrl(item.url || item.link || item.sourceUrl || item.source_url || item.pageUrl);
+      const imageValue = item.imageUrl || item.image_url || item.thumbnailUrl || item.thumbnail_url
+        || item.thumbnail || item.image || "";
+      const rawImage = typeof imageValue === "string" ? imageValue
+        : imageValue && typeof imageValue === "object" ? (imageValue.url || imageValue.src || imageValue.imageUrl || "") : "";
+      let imageUrl = resultUrl(rawImage);
+      let resolvedPageUrl = pageUrl;
+      if (type === "images" && !imageUrl && pageUrl) {
+        try {
+          const pathname = new URL(pageUrl).pathname;
+          if (/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(pathname)) {
+            imageUrl = pageUrl;
+            resolvedPageUrl = "";
+          }
+        } catch (_) {}
+      }
+      const url = resolvedPageUrl || (type === "images" ? imageUrl : "");
       if (!url) return null;
-      const title = String(item.title || item.name || url).trim().slice(0, 300);
+      const dedupeKey = (type === "images" ? imageUrl || url : url).toLowerCase();
+      if (seen.has(dedupeKey)) return null;
+      seen.add(dedupeKey);
+      const title = String(item.title || item.name || item.alt || url).trim().slice(0, 300);
       if (!title) return null;
-      const key = url.toLowerCase();
-      if (seen.has(key)) return null;
-      seen.add(key);
       const snippet = String(item.description || item.snippet || item.content || item.text || "").trim().slice(0, 1600);
       const publishedDate = item.publishedTime || item.published_time || item.publishedDate || item.published_at || item.date || item.timestamp || null;
       let sourceName = String(item.siteName || item.site_name || item.source || "").trim();
       if (!sourceName) {
-        try { sourceName = new URL(url).hostname; } catch (_) {}
+        try { sourceName = new URL(pageUrl || url).hostname; } catch (_) {}
       }
-      return { title, url, snippet, publishedDate, source: sourceName || "Jina Search" };
+      const result = { title, url, snippet, publishedDate, source: sourceName || "Jina Search" };
+      if (imageUrl) result.imageUrl = imageUrl;
+      if (resolvedPageUrl && imageUrl && resolvedPageUrl !== imageUrl) result.sourceUrl = resolvedPageUrl;
+      const width = Number(item.imageWidth || item.image_width || item.width);
+      const height = Number(item.imageHeight || item.image_height || item.height);
+      if (Number.isFinite(width) && width > 0) result.imageWidth = width;
+      if (Number.isFinite(height) && height > 0) result.imageHeight = height;
+      return result;
     }).filter(Boolean).slice(0, limit);
   }
 
@@ -334,10 +362,11 @@
     const query = normalizeQuery(body.query);
     const limit = normalizeLimit(body.limit, 6);
     const type = normalizeSearchType(body.type);
+    const site = normalizeSite(body.site);
     const gl = normalizeRegion(body.gl, "JP", "gl");
     const hl = normalizeRegion(body.hl, JAPANESE_PATTERN.test(query) ? "ja" : "en", "hl");
     const key = requireApiKey(apiKey);
-    const cacheKey = "search|" + JSON.stringify({query:query.toLowerCase(),limit,type,gl,hl});
+    const cacheKey = "search|" + JSON.stringify({query:query.toLowerCase(),limit,type,site,gl,hl,keyScope:keyScope(key)});
     if (!(signal && signal.aborted)) {
       const cached = cacheRead(cacheKey);
       if (cached) return cached;
@@ -345,6 +374,7 @@
     const url = new URL(SEARCH_ENDPOINT + encodeURIComponent(query));
     url.searchParams.set("num", String(limit));
     url.searchParams.set("type", type);
+    if (site) url.searchParams.set("site", site);
     url.searchParams.set("gl", gl.toUpperCase());
     url.searchParams.set("hl", hl);
     const payload = await requestJson(url.href, {
@@ -355,27 +385,30 @@
         "X-Respond-With": "no-content"
       }
     }, "Jina Search", signal);
-    const results = normalizeSearchResults(payload, limit);
+    const results = normalizeSearchResults(payload, limit, type);
     const result = {
       ok: true,
       provider: "Jina Search (GitHub Pages direct)",
       query,
       type,
+      site: site || null,
       fetchedAt: new Date().toISOString(),
       results,
+      imageCount: type === "images" ? results.filter(item => item.imageUrl).length : undefined,
       empty: results.length === 0,
       note: results.length
         ? "検索結果は候補情報です。重要な主張はリンク先の本文と別の情報源でも確認してください。"
         : "該当する検索結果がありませんでした。別の表現・固有名詞・検索タイプで再検索してください。"
     };
     if (results.length) cacheWrite(cacheKey, result);
+    else cacheWrite(cacheKey, result, 30000);
     return result;
   }
 
   async function fetchUrl(value, signal, apiKey) {
     const target = safePublicHttpsUrl(value);
     const key = requireApiKey(apiKey);
-    const cacheKey = "reader|" + target.href;
+    const cacheKey = "reader|" + target.href + "|" + keyScope(key);
     if (!(signal && signal.aborted)) {
       const cached = cacheRead(cacheKey);
       if (cached) return cached;
@@ -414,6 +447,7 @@
     normalizeQuery,
     normalizeLimit,
     normalizeSearchType,
+    normalizeSite,
     requireApiKey,
     safePublicHttpsUrl,
     normalizeSearchResults,

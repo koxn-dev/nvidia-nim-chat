@@ -1,4 +1,11 @@
-## v2.27.0 — Jina-first search architecture
+## v2.28.0 — Search audit and reliability hardening
+
+- Fix Jina Search site-scoped Wikipedia discovery, image-result URL normalization, and key-scoped cache isolation for Search and Reader.
+- Preserve valid empty-search results in short-lived caches; do not retry early when a provider requests a longer Retry-After delay.
+- Replace arbitrary string slicing of tool JSON with a bounded serializer that always returns valid JSON.
+- Remove the unused legacy MediaWiki and DuckDuckGo search implementation from the browser research client. OpenAlex and Crossref remain bibliographic enrichment only after Jina academic discovery.
+- Add regression coverage for API-key cache isolation, site filters, image metadata, cancellation, long Retry-After handling, and compact result serialization.
+
 
 - Make Jina Search the mandatory first and primary search engine for Web, news, images, academic discovery, and Wikipedia discovery; use Jina Reader for page-body retrieval.
 - Remove automatic search-provider and Cloudflare Worker fallbacks. Missing keys, authentication/permission failures, rate limits, CORS errors, and network failures remain visible as Jina errors instead of being silently replaced by another engine.
@@ -333,7 +340,7 @@
 
 # Kotoha
 
-**Current app version: `v2.27.0`**.
+**Current app version: `v2.28.0`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
@@ -435,14 +442,14 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 - コードブロックごとのコピー操作。Markdown内のHTMLは実行せず、リンクURLも許可したスキームに制限
 - モデル固有パラメータをJSONで追加指定（例：モデル固有の `chat_template_kwargs`）
 
-## 検索機能（v2.8.10）
+## 検索機能（v2.28.0）
 
-- 一般Web・ニュース・画像検索: GitHub PagesからJina Searchへ直接接続します。Jina API Keyは設定画面でユーザー自身が入力し、LocalStorageに保存します。
+- 一般Web・ニュース・画像検索: GitHub PagesからJina Searchへ直接接続します。画像検索は画像URLと元ページURLを分けて保持します。Jina API Keyは設定画面でユーザー自身が入力し、LocalStorageに保存します。
 - 論文検索: Jina Searchで候補を先に発見し、OpenAlex／Crossrefは著者・出版年・掲載誌・DOI・被引用数・Open Access URLなどの書誌情報を補完します。出版年の絞り込みも可能です。
-- Wikipedia: Jina Searchで日本語／英語のWikipedia記事候補を探し、Jina Readerで本文を取得します。言語autoは検索語の文字種から選びます。
+- Wikipedia: Jina Searchの専用 `site` パラメータで日本語／英語の記事候補を絞り、Jina Readerで本文を取得します。言語autoは検索語の文字種から選びます。
 - Nemotron Autoは依頼内容に応じて検索ツールを選び、必要な原文はfetch_urlで追加取得します。検索結果は候補情報として扱い、重要な結論は複数ソースで照合し、出典URLを最終回答に含めるよう指示します。
 - OpenAlex／CrossrefはJina Search成功後に書誌情報の補完としてだけ実行します。片方または両方が失敗してもJinaの検索結果を保持し、補完失敗を警告として返します。
-- Jina Search／Readerはタイムアウト・応答サイズ制限・検索語と件数の検証を行います。検索経路はJinaに固定し、Worker・DuckDuckGo・Brave・Tavily・MediaWiki APIへの自動フォールバックは行いません。
+- Jina Search／Readerはタイムアウト・応答サイズ制限・検索語と件数の検証を行います。APIキー・サイト指定ごとにキャッシュを分離し、有効な空結果も短時間キャッシュします。検索経路はJinaに固定し、Worker・DuckDuckGo・Brave・Tavily・MediaWiki APIへの自動フォールバックは行いません。
 
 ## 接続アーキテクチャ
 
@@ -450,13 +457,13 @@ GitHub Pagesのブラウザーから外部APIへ直接接続します。NVIDIA A
 
 - NVIDIA Hosted APIの直接接続先は `https://integrate.api.nvidia.com/v1` です。モデル一覧とChat CompletionsはPagesからの直接通信を先に試し、ブラウザー側のネットワーク/CORSエラー時のみ設定済みWorkerへ切り替えます。401・403・404・429などのHTTP/APIエラーは直接接続の結果として扱い、Workerで隠しません。
 - NVCF画像Asset APIと署名付きS3アップロードも直接接続を先に試します。ブラウザーのネットワーク/CORSエラー時のみWorker経由アップロードに切り替えます。署名付きURLはHTTPSかつAmazon AWSホストであることを検証します。
-- Jina Search／Reader、OpenAlex、Crossref、Open-Meteoの検索・取得処理はブラウザーから各提供元へ直接接続します。検索の起点はJinaに固定し、OpenAlex／Crossrefは論文書誌情報の補完に限定します。検索目的でCloudflare Workerは経由しません。
+- Jina Search／Reader、OpenAlex、Crossref、Open-Meteoの検索・取得処理はブラウザーから各提供元へ直接接続します。検索の起点はJinaに固定し、OpenAlex／Crossrefは論文書誌情報の補完に限定します。旧Worker検索APIのコードは互換用に残していますが、現行Pagesアプリからは呼び出しません。
 - Workerフォールバックは `https://nim-studio-proxy.study-eval-demo.workers.dev/v1` を既定にします。独自のOpenAI互換APIを設定した場合は、その接続先を使用し、NVIDIA標準ホストへの自動切り替えは行いません。
 - Workerを使う場合は、GitHub PagesのOriginとローカル開発用Originだけを許可します。別の公開ドメインでは `worker/index.js` の `ALLOWED_ORIGINS` を更新してください。
 - NVIDIAおよびJinaのAPIキーはブラウザーのLocalStorageに保存され、暗号化されません。Jina API Keyと検索語・取得対象URLはJinaへGitHub Pagesから直接送信されます。検索はWorkerへフォールバックしません。共有端末では使用後に削除してください。
 - 直接接続の成否はブラウザーCORSとAPI権限に依存します。CIは通信構成とフォールバックをモックで検証しますが、実APIへの実ブラウザー通信を保証するものではありません。
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
-- Cloudflare Rate Limitingは接続元IP単位とNVIDIA API Key単位の両方で適用します。チャットはNIM_CHAT_LIMIT（1分あたり45回）、モデル一覧はNIM_MODELS_LIMIT（1分あたり12回）、画像AssetアップロードはNIM_ASSET_LIMIT（1分あたり6回）です。NVIDIA API Key単位の制限キーにはSHA-256フィンガープリントを使い、元のキーはレート制限識別子として保存・記録しません。検索はNVIDIA APIキー不要で、接続元IP単位のNIM_SEARCH_LIMIT（1分あたり12回）を適用します。
+- Cloudflare Rate Limitingは接続元IP単位とNVIDIA API Key単位の両方で適用します。チャットはNIM_CHAT_LIMIT（1分あたり45回）、モデル一覧はNIM_MODELS_LIMIT（1分あたり12回）、画像AssetアップロードはNIM_ASSET_LIMIT（1分あたり6回）です。NVIDIA API Key単位の制限キーにはSHA-256フィンガープリントを使い、元のキーはレート制限識別子として保存・記録しません。旧Worker検索APIを互換目的で残す環境ではNIM_SEARCH_LIMIT（1分あたり12回）で保護しますが、現行Pagesアプリの検索はこのAPIを使いません。
 - チャットPOSTの本文は最大8 MiBまでです。
 - 元ファイルはブラウザIndexedDBに保存し、NVIDIA APIへ任意バイナリを直接送信しません。抽出テキストと対応画像のみ推論APIへ送信します。添付本体は同じブラウザ内に保存され、JSON会話エクスポートには含まれません。
 

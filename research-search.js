@@ -4,7 +4,8 @@
 const MAX_QUERY_LENGTH = 400;
 const MAX_SEARCH_RESULTS = 8;
 const MAX_RESPONSE_BYTES = 900 * 1024;
-const USER_AGENT = "NIM-Studio-Search/2.17.1 (+https://koxn-dev.github.io/nvidia-nim-chat/)";
+const MAX_AUTORETRY_DELAY_MS = 2500;
+const MAX_RETRY_AFTER_MS = 86400000;
 
 function normalizeQuery(value) {
   const query = String(value || "").trim().replace(/\s+/g, " ");
@@ -21,29 +22,6 @@ function normalizeLimit(value, fallback = 6) {
     throw new Error("検索件数は1〜8件で指定してください。");
   }
   return limit;
-}
-
-function decodeHtml(value) {
-  return String(value || "")
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&#([0-9]+);/g, (_, code) => String.fromCodePoint(parseInt(code, 10)))
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">");
-}
-
-function htmlToText(value) {
-  return decodeHtml(String(value || "")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " "))
-    .replace(/\s+/g, " ")
-    .replace(/\s+([,.;:!?，。；：！？])/g, "$1")
-    .trim();
 }
 
 function safeResultUrl(value) {
@@ -138,17 +116,24 @@ async function requestText(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
         : error;
       const status = Number(lastError && lastError.status);
       const retryable = typeof lastError.retryable === "boolean" ? lastError.retryable
-        : status === 408 || status === 425 || status === 429 || status >= 500
+        : status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600)
           || (!status && (lastError instanceof TypeError || /network|fetch failed|接続|タイムアウト/i.test(String(lastError && lastError.message || ""))));
       if (!retryable || attempt + 1 >= maxAttempts) throw lastError;
       const retryAfterRaw = String(lastError.retryAfter || "").trim();
       const retryAfterSeconds = Number(retryAfterRaw);
       const retryAfterDate = Date.parse(retryAfterRaw);
       const retryAfterMs = Number.isFinite(retryAfterSeconds) && retryAfterRaw !== ""
-        ? retryAfterSeconds * 1000
-        : (Number.isFinite(retryAfterDate) ? Math.max(0, retryAfterDate - Date.now()) : 0);
-      const delayMs = Math.min(2500, retryAfterMs || 300 * (attempt + 1));
-      await new Promise(resolve => setTimeout(resolve, delayMs));
+        ? Math.min(MAX_RETRY_AFTER_MS, retryAfterSeconds * 1000)
+        : (Number.isFinite(retryAfterDate) ? Math.max(0, Math.min(MAX_RETRY_AFTER_MS, retryAfterDate - Date.now())) : 0);
+      if (retryAfterMs > MAX_AUTORETRY_DELAY_MS) {
+        lastError.retryable = false;
+        lastError.retryAfterMs = retryAfterMs;
+        lastError.message = String(lastError.message || "検索プロバイダーがレート制限しました。")
+          + "（指定により約" + Math.ceil(retryAfterMs / 1000) + "秒後に再試行してください）";
+        throw lastError;
+      }
+      const delayMs = retryAfterMs > 0 ? retryAfterMs : 300 * (attempt + 1);
+      await abortableDelay(delayMs, parentSignal);
     } finally {
       clearTimeout(timer);
       if (parentSignal) parentSignal.removeEventListener("abort", forwardAbort);
@@ -165,37 +150,6 @@ async function requestJson(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
     throw new Error("検索プロバイダーのJSON応答を解析できませんでした。");
   }
 }
-
-function unwrapDuckDuckGoUrl(value) {
-  const url = safeResultUrl(value);
-  if (!url) return "";
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname.endsWith("duckduckgo.com") && parsed.pathname === "/l/") {
-      return safeResultUrl(parsed.searchParams.get("uddg") || "");
-    }
-  } catch (_) {}
-  return url;
-}
-
-function parseDuckDuckGoResults(html, limit) {
-  const links = [];
-  const linkPattern = /<a\b(?=[^>]*\bclass=["'][^"']*\bresult__a\b[^"']*["'])([^>]*)>([\s\S]*?)<\/a>/gi;
-  let match;
-  while ((match = linkPattern.exec(html)) && links.length < limit) {
-    const href = (match[1].match(/\bhref=["']([^"']+)["']/i) || [])[1] || "";
-    const title = htmlToText(match[2]);
-    const url = unwrapDuckDuckGoUrl(href);
-    if (url && title.length > 1) links.push({ title, url, snippet: "" });
-  }
-  const snippets = [];
-  const snippetPattern = /<(?:a|div)[^>]*class=["'][^"']*\bresult__snippet\b[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/gi;
-  while ((match = snippetPattern.exec(html)) && snippets.length < limit) {
-    snippets.push(htmlToText(match[1]));
-  }
-  return links.map((item, index) => ({ ...item, snippet: snippets[index] || "" }));
-}
-
 
 let crossrefQueue = Promise.resolve();
 let crossrefLastStarted = 0;
@@ -222,6 +176,32 @@ function abortableDelay(ms, signal) {
       reject(error);
     }
     if (signal) signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function abortableDelay(ms, signal) {
+  if (signal && signal.aborted) {
+    const error = new Error("検索を中断しました。");
+    error.name = "AbortError";
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(done, Math.max(0, ms));
+    function cleanup() {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+    }
+    function done() { cleanup(); resolve(); }
+    function onAbort() {
+      cleanup();
+      const error = new Error("検索を中断しました。");
+      error.name = "AbortError";
+      reject(error);
+    }
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) onAbort();
+    }
   });
 }
 
@@ -252,21 +232,26 @@ function readCachedResult(key) {
   return {...JSON.parse(JSON.stringify(entry.value)), cached: true, cacheAgeMs: Math.max(0, Date.now() - entry.createdAt)};
 }
 
-function writeCachedResult(key, value) {
+function writeCachedResult(key, value, ttlMs = RESULT_CACHE_TTL_MS) {
   resultCache.delete(key);
   if (resultCache.size >= 64) resultCache.delete(resultCache.keys().next().value);
-  resultCache.set(key, {value: JSON.parse(JSON.stringify(value)), createdAt: Date.now(), expiresAt: Date.now() + RESULT_CACHE_TTL_MS});
+  resultCache.set(key, {value: JSON.parse(JSON.stringify(value)), createdAt: Date.now(), expiresAt: Date.now() + ttlMs});
 }
 
 function normalizedPaperTitle(value) {
   return String(value || "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
+function normalizeDoi(value) {
+  const doi = String(value || "").trim().replace(/^https?:\/\/doi\.org\//i, "");
+  return /^10\.\d{4,9}\/[\x21-\x7e]+$/i.test(doi) && !/[?#<>"'\\]/.test(doi) ? doi : "";
+}
+
 function openAlexWork(item) {
   const authors = Array.isArray(item.authorships)
     ? item.authorships.slice(0, 6).map(entry => entry.author && entry.author.display_name).filter(Boolean)
     : [];
-  const doiValue = String(item.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+  const doiValue = normalizeDoi(item.doi);
   const oaUrl = item.open_access && item.open_access.oa_url ? safeResultUrl(item.open_access.oa_url) : "";
   const landing = item.primary_location && item.primary_location.landing_page_url
     ? safeResultUrl(item.primary_location.landing_page_url)
@@ -291,7 +276,7 @@ function openAlexWork(item) {
 function crossrefWork(item) {
   const dateParts = item.published && item.published["date-parts"] && item.published["date-parts"][0];
   const year = Array.isArray(dateParts) && dateParts.length ? Number(dateParts[0]) : null;
-  const doi = String(item.DOI || "").trim();
+  const doi = normalizeDoi(item.DOI);
   const authors = Array.isArray(item.author)
     ? item.author.slice(0, 6).map(author => [author.given, author.family].filter(Boolean).join(" ")).filter(Boolean)
     : [];
@@ -390,6 +375,11 @@ async function searchPapersUncached(body, signal) {
     requestJson(openAlexUrl.href, { signal }),
     requestCrossrefJson(crossrefUrl.href, signal)
   ]);
+  if (signal && signal.aborted) {
+    const aborted = new Error("検索を中断しました。");
+    aborted.name = "AbortError";
+    throw aborted;
+  }
   const openAlex = settled[0].status === "fulfilled" ? settled[0].value : null;
   const crossref = settled[1].status === "fulfilled" ? settled[1].value : null;
   const openItems = openAlex && Array.isArray(openAlex.results) ? openAlex.results : [];
@@ -419,79 +409,6 @@ async function searchPapersUncached(body, signal) {
     fetchedAt: new Date().toISOString(), warnings, results };
 }
 
-async function searchWikipediaUncached(body, signal) {
-  const query = normalizeQuery(body.query);
-  const limit = normalizeLimit(body.limit, 5);
-  const requestedLanguage = String(body.language || "auto").toLowerCase();
-  if (!["auto", "ja", "en"].includes(requestedLanguage)) throw new Error("Wikipediaのlanguageはauto・ja・enのいずれかです。");
-  const language = requestedLanguage === "auto"
-    ? (/[\u3040-\u30ff\u3400-\u9fff]/.test(query) ? "ja" : "en")
-    : requestedLanguage;
-  const api = "https://" + language + ".wikipedia.org/w/api.php";
-  const searchUrl = new URL(api);
-  Object.entries({
-    action: "query",
-    list: "search",
-    srsearch: query,
-    srlimit: String(limit),
-    srprop: "snippet|timestamp",
-    origin: "*",
-    format: "json",
-    formatversion: "2",
-    utf8: "1"
-  }).forEach(([key, value]) => searchUrl.searchParams.set(key, value));
-
-  const searchData = await requestJson(searchUrl.href, {
-    headers: { "Accept": "application/json" },
-    signal
-  }, 350 * 1024);
-  const hits = searchData.query && Array.isArray(searchData.query.search) ? searchData.query.search : [];
-  if (!hits.length) return { provider: "Wikipedia (" + language + ")", transport: "GitHub Pages direct", query, language, fetchedAt: new Date().toISOString(), results: [] };
-
-  const detailsUrl = new URL(api);
-  Object.entries({
-    action: "query",
-    prop: "extracts|info",
-    exintro: "1",
-    explaintext: "1",
-    exchars: "1800",
-    inprop: "url",
-    pageids: hits.map(item => item.pageid).join("|"),
-    origin: "*",
-    format: "json",
-    formatversion: "2",
-    utf8: "1"
-  }).forEach(([key, value]) => detailsUrl.searchParams.set(key, value));
-  const detailsData = await requestJson(detailsUrl.href, {
-    headers: { "Accept": "application/json" },
-    signal
-  }, 450 * 1024);
-  const pages = detailsData.query && Array.isArray(detailsData.query.pages) ? detailsData.query.pages : [];
-  const pageMap = new Map(pages.map(page => [page.pageid, page]));
-  const results = hits.map(hit => {
-    const page = pageMap.get(hit.pageid) || {};
-    return {
-      title: String(hit.title || page.title || "").slice(0, 300),
-      url: safeResultUrl(page.fullurl) || "https://" + language + ".wikipedia.org/wiki/" + encodeURIComponent(String(hit.title || "").replace(/ /g, "_")),
-      snippet: htmlToText(hit.snippet || "").slice(0, 600),
-      extract: String(page.extract || "").slice(0, 1800),
-      timestamp: hit.timestamp || null,
-      pageId: hit.pageid,
-      language,
-      source: "Wikipedia"
-    };
-  }).filter(item => item.title && item.url);
-  return {
-    provider: "Wikipedia (" + language + ")",
-    transport: "GitHub Pages direct",
-    query,
-    language,
-    fetchedAt: new Date().toISOString(),
-    results
-  };
-}
-
-
 async function searchPapers(body, signal) {
   const options = body && typeof body === "object" ? body : {};
   const query = normalizeQuery(options.query);
@@ -503,35 +420,13 @@ async function searchPapers(body, signal) {
   }
   const result = await searchPapersUncached(options, signal);
   if (result.results.length) writeCachedResult(key, result);
+  else if (result.empty) writeCachedResult(key, result, 45000);
   return result;
 }
 
-async function searchWikipedia(body, signal) {
-  const options = body && typeof body === "object" ? body : {};
-  const query = normalizeQuery(options.query);
-  const limit = normalizeLimit(options.limit, 5);
-  const language = String(options.language || "auto").toLowerCase();
-  if (!["auto", "ja", "en"].includes(language)) throw new Error("Wikipediaのlanguageはauto・ja・enのいずれかです。");
-  const key = "wikipedia|" + JSON.stringify([query.toLowerCase(), limit, language]);
-  if (!(signal && signal.aborted)) {
-    const cached = readCachedResult(key);
-    if (cached) return cached;
-  }
-  const result = await searchWikipediaUncached(options, signal);
-  if (result.results.length) writeCachedResult(key, result);
-  return result;
-}
-
-  async function searchPapersDirect(body, signal) {
-    return searchPapers(body, signal);
-  }
-  async function searchWikipediaDirect(body, signal) {
-    return searchWikipedia(body, signal);
-  }
   root.NimResearchSearch = Object.freeze({
     searchPapers: searchPapersDirect,
-    searchWikipedia: searchWikipediaDirect,
-    internals: Object.freeze({ normalizeQuery, normalizeLimit, htmlToText, safeResultUrl, mergePaperResults, requestText, requestCrossrefJson }),
+    internals: Object.freeze({ normalizeQuery, normalizeLimit, safeResultUrl, normalizeDoi, mergePaperResults, requestText, requestCrossrefJson }),
     clearCache: () => resultCache.clear()
   });
 })(globalThis);
