@@ -72,12 +72,16 @@ test("Canvas stores multiple drafts and offers a recent-draft switcher", () => {
 test("Canvas persists dirty content before switching documents or closing", () => {
   const load = rich.slice(rich.indexOf("async function loadCanvas(data,key)"), rich.indexOf("function markEdited", rich.indexOf("async function loadCanvas(data,key)")));
   assert.ok(load.indexOf("await persistDraft()") < load.indexOf("canvasState.key=nextKey"));
-  assert.match(rich, /未保存の変更をローカル下書きに保存してCanvasを閉じますか/);
+  const closeStart=rich.indexOf("closeButton.addEventListener('click',async()=>");
+  const closeEnd=rich.indexOf("function flushAutosave()",closeStart);
+  const close=rich.slice(closeStart,closeEnd);
+  assert.ok(close.indexOf("await persistDraft()")<close.indexOf("canvasState.open=false"));
+  assert.match(close, /保存できないためCanvasを開いたままにします/);
   assert.match(rich, /切り替えを中止しました/);
 });
 
 test("streamed Canvas updates refresh the clean editor but never replace local unsaved edits", () => {
-  assert.match(rich, /reusedNode&&canvasState\.key===key&&!canvasState\.dirty&&canvasState\.source!==segment\.content/);
+  assert.match(rich, /canvasState\.key===key&&!canvasState\.dirty&&canvasState\.source!==segment\.content/);
   assert.match(rich, /手元で編集中の内容を保護しました/);
   assert.match(rich, /if\(!canvasState\.dirty&&canvasState\.source!==String\(data\.content\?\?''\)\)/);
 });

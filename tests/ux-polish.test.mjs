@@ -38,7 +38,8 @@ test("composer keeps common actions visible and moves advanced controls into Too
 
 test("Canvas has a direct AI handoff and keyboard save shortcut", () => {
   assert.match(html, /id="canvasAskAI"/);
-  assert.match(rich, /現在のCanvasを読み取り/);
+  assert.match(rich, /既存内容を保ったまま必要箇所だけ編集/);
+  assert.match(rich, /update_canvasでCanvasへ反映/);
   assert.match(rich, /event\.key\.toLowerCase\(\)==='s'/);
   assert.match(rich, /prompt\.focus\(\)/);
 });

@@ -68,7 +68,7 @@ test("Canvas supports split editing, recent drafts and a type selector", () => {
 });
 
 test("Canvas can update streaming content while preserving a user's dirty version", () => {
-  assert.match(rich, /reusedNode&&canvasState\.key===key&&!canvasState\.dirty/);
+  assert.match(rich, /canvasState\.key===key&&!canvasState\.dirty&&canvasState\.source!==segment\.content/);
   assert.match(rich, /手元で編集中の内容を保護しました/);
 });
 
@@ -78,5 +78,9 @@ test("Canvas switches and closes only after the dirty draft has been persisted",
   const load=rich.slice(start,end);
   assert.ok(load.indexOf("await persistDraft()")<load.indexOf("canvasState.key=nextKey"));
   assert.match(rich, /panel\.removeAttribute\('inert'\)/);
-  assert.match(rich, /未保存の変更をローカル下書きに保存してCanvasを閉じますか/);
+  const closeStart=rich.indexOf("closeButton.addEventListener('click',async()=>");
+  const closeEnd=rich.indexOf("function flushAutosave()",closeStart);
+  const close=rich.slice(closeStart,closeEnd);
+  assert.ok(close.indexOf("await persistDraft()")<close.indexOf("canvasState.open=false"));
+  assert.match(close, /保存できないためCanvasを開いたままにします/);
 });
