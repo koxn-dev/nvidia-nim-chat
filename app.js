@@ -1293,8 +1293,8 @@ const AUTO_AGENT_TOOLS=[
  {type:'function',function:{name:'run_canvas_python',description:'現在のCanvasのソースをPythonとしてブラウザ内の隔離Workerで実行する。codeを指定した場合はそのコードを実行する。生成ファイルは成果物として保存する。',parameters:{type:'object',properties:{code:{type:'string'},packages:{type:'array',items:{type:'string',enum:['numpy','pandas','matplotlib','scipy','sympy','pillow']},maxItems:6},timeout_ms:{type:'integer',minimum:1000,maximum:60000}},additionalProperties:false}}},
  {type:'function',function:{name:'calculate',description:'数式・方程式・微分・積分などをブラウザ内のローカルMath Workerで計算する。NVIDIA APIへ計算式を送って計算するのではなく、計算結果だけをAIへ返す。',parameters:{type:'object',properties:{expression:{type:'string',description:'計算する数式または数学的指示'}},required:['expression'],additionalProperties:false}}},
  {type:'function',function:{name:'get_current_time',description:'現在の日時とタイムゾーンを取得する。',parameters:{type:'object',properties:{},additionalProperties:false}}},
- {type:'function',function:{name:'fetch_url',description:'HTTPSの公開Webページを取得して本文テキストを読む。CORS非対応ページは取得できない。',parameters:{type:'object',properties:{url:{type:'string',description:'取得するHTTPS公開URL'}},required:['url'],additionalProperties:false}}},
- {type:'function',function:{name:'search_web',description:'一般Web検索を行い、タイトル・URL・説明文・公開時期を取得する。最新情報や複数出典の調査で使い、重要な原文はfetch_urlで確認する。',parameters:{type:'object',properties:{query:{type:'string',description:'検索したい内容'},limit:{type:'integer',minimum:1,maximum:8}},required:['query'],additionalProperties:false}}},
+ {type:'function',function:{name:'fetch_url',description:'Jina ReaderへGitHub Pagesから直接接続し、HTTPS公開WebページをMarkdown本文として取得する。Workerは経由しない。',parameters:{type:'object',properties:{url:{type:'string',description:'取得するHTTPS公開URL'}},required:['url'],additionalProperties:false}}},
+ {type:'function',function:{name:'search_web',description:'Jina SearchへGitHub Pagesから直接接続し、タイトル・URL・説明文・公開時期を取得する。最新情報や複数出典の調査で使い、重要な原文はJina Readerのfetch_urlで確認する。',parameters:{type:'object',properties:{query:{type:'string',description:'検索したい内容'},limit:{type:'integer',minimum:1,maximum:8}},required:['query'],additionalProperties:false}}},
  {type:'function',function:{name:'search_papers',description:'OpenAlexとCrossrefを横断して学術論文を検索する。著者・出版年・掲載誌・DOI・被引用数・オープンアクセスURLを返す。',parameters:{type:'object',properties:{query:{type:'string'},limit:{type:'integer',minimum:1,maximum:8},year_from:{type:'integer',minimum:1800},year_to:{type:'integer',minimum:1800}},required:['query'],additionalProperties:false}}},
  {type:'function',function:{name:'search_wikipedia',description:'Wikipediaを検索し、記事URL・スニペット・導入本文を取得する。languageはauto・ja・en。概要確認用として使い、重要な事実は別の情報源でも照合する。',parameters:{type:'object',properties:{query:{type:'string'},limit:{type:'integer',minimum:1,maximum:8},language:{type:'string',enum:['auto','ja','en']}},required:['query'],additionalProperties:false}}},
  {type:'function',function:{name:'run_javascript',description:'ネットワーク・DOM・ストレージにアクセスできない隔離環境でJavaScriptを実行する。',parameters:{type:'object',properties:{code:{type:'string',description:'実行するJavaScriptコード'}},required:['code'],additionalProperties:false}}},
@@ -1424,12 +1424,18 @@ async function postWorkerJson(path,payload,signal,label){
 }
 async function executeAutoSearchTool(call,signal){
  const provider=call.toolId==='tool:search_web'?'web':(call.toolId==='tool:search_papers'?'papers':'wikipedia');
+ if(provider==='web'){
+  if(!globalThis.NimJinaSearch)throw new Error('Jina Searchクライアントが読み込まれていません');
+  const payload=await NimJinaSearch.search(call.value||{},signal);
+  return JSON.stringify(payload,null,2).slice(0,22000);
+ }
  const payload=await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API');
  return JSON.stringify(payload,null,2).slice(0,22000);
 }
 async function executeAutoFetchUrlTool(call,signal){
- const payload=await postWorkerJson('fetch-url',{url:String(call.value||'')},signal,'Web取得API');
- if(typeof payload.text!=='string'||!payload.text.trim())throw new Error('Web取得APIから本文が返されませんでした');
+ if(!globalThis.NimJinaSearch)throw new Error('Jina Readerクライアントが読み込まれていません');
+ const payload=await NimJinaSearch.fetchUrl(String(call.value||''),signal);
+ if(typeof payload.text!=='string'||!payload.text.trim())throw new Error('Jina Readerから本文が返されませんでした');
  return JSON.stringify(payload,null,2).slice(0,26000);
 }
 async function executeAutoToolCall(normalizedCall,documentSources,signal){

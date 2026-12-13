@@ -1,3 +1,10 @@
+## v2.23.0 — Direct Jina search from GitHub Pages
+
+- Route general web search directly from the GitHub Pages browser to Jina Search (s.jina.ai); no Cloudflare Worker proxy or embedded Jina API key is required for the standard unauthenticated search endpoint.
+- Read search-result pages directly through Jina Reader (r.jina.ai) from the browser, returning bounded Markdown content to the agent.
+- Keep the Cloudflare Worker for NVIDIA API proxying, academic search (OpenAlex + Crossref), and Wikipedia search.
+- Replace the unsupported Fetch redirect mode in the remaining Worker search requests with manual redirect handling and explicit rejection; add regression coverage.
+
 ## v2.22.0 — Full Canvas workspace
 
 - Add side-by-side live preview and source editing, plus a format selector for HTML, Markdown, and code.
@@ -373,7 +380,7 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 
 - NVIDIA NIMの `GET /v1/models` からモデル一覧を取得。メインのモデル選択欄には、チャット応答まで成功確認したモデルだけを表示
 - 未確認モデルは設定画面から1モデルずつ短いテストリクエストで確認。一括テストによる不要なAPI消費を避けます
-- Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用。検索用の `POST /v1/search` は独立して動作し、一般Web・学術論文・WikipediaをAIツールとして呼び出す。
+- Cloudflare Worker経由でNVIDIA Hosted API CatalogのOpenAI互換 `GET /v1/models` と `POST /v1/chat/completions` を利用。検索用の `POST /v1/search` は独立して動作し、学術論文・WikipediaをAIツールとして呼び出す。一般Web検索はGitHub PagesからJina Searchへ直接接続する。
 - ストリーミング／通常応答の切り替え、生成の中断
 - System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences
 - 対応モデルでの Reasoning Effort、Log probabilities
@@ -535,7 +542,7 @@ Nemotron Autoは、Omni・Super VL・Ultraの必須3モデルがNVIDIA NIMの `/
 - 計算モードはdecimal / exact（分数優先）/ high_precision（64桁BigNumber）。BigNumberモードはライブラリが対応する算術演算を中心に使用し、超越関数まで一律に64桁保証するものではありません。
 - JSON指示に加え、`sin(pi/2)`、`integrate(x^2,x)`、`d/dx (x^3)`、簡単なLaTeX分数・平方根などの自由形式入力も受け付けます。記号計算で解けないときは未対応エラーとして返し、架空の式を作りません。
 - 計算はWeb Workerで実行します。式の長さ・AST要素数・結果サイズ・積分評価回数・区間数・総和の項数・実行時間に上限を設けます。JavaScriptの`eval`やユーザーコード実行は計算機能に使用しません。
-- `tool:time` はブラウザ日時、`tool:fetch_url` は指定されたHTTPSページの本文取得、`search_web` は一般Web検索、`search_papers` はOpenAlex＋Crossrefの論文メタデータ検索、`search_wikipedia` は日本語／英語Wikipedia検索と導入本文取得を担当します。検索はCloudflare Worker側で実行するため、ブラウザのCORS制約を回避します。
+- `tool:time` はブラウザ日時、`tool:fetch_url` はJina Readerへ直接接続して指定されたHTTPSページの本文取得、`search_web` はGitHub PagesからJina Searchへの直接検索、`search_papers` はWorker経由のOpenAlex＋Crossref論文メタデータ検索、`search_wikipedia` は日本語／英語Wikipedia検索と導入本文取得を担当します。一般Web検索とURL本文取得はブラウザからJinaへ直接接続します。論文検索とWikipedia検索はCloudflare Worker経由です。
 - `tool:js_eval` はネットワーク・DOM・ストレージAPIを制限したiframe/Worker環境で短時間だけ実行します。ただし、完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
 - ローカル音声・動画は小さいファイルをdata URLとしてOmniへ渡しますが、Hosted APIでの受け付け可否はモデル・エンドポイントによって異なるため未保証です。HTTPSメディアURLも利用できます。
 - Autoと通常チャットの両方に処理過程・判断ログを表示します。使用モデル、思考量、処理段階、フォールバック理由、ツール結果を確認できます。非公開の内部思考の逐語的な内容は取得・表示しません。

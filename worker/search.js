@@ -88,8 +88,15 @@ async function requestText(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal,
+      const response = await fetch(url, { ...init, redirect: "manual", signal: controller.signal,
         headers: { "User-Agent": USER_AGENT, "Accept": "application/json,text/html;q=0.9,*/*;q=0.5", ...(init.headers || {}) } });
+      if (response.status >= 300 && response.status < 400) {
+        if (response.body) await response.body.cancel().catch(() => {});
+        const error = new Error("検索プロバイダーが予期しないリダイレクトを返しました。");
+        error.status = 502;
+        error.retryable = false;
+        throw error;
+      }
       if (!response.ok) {
         const error = new Error("検索プロバイダーがHTTP " + response.status + "を返しました。");
         error.status = response.status; error.retryAfter = response.headers.get("Retry-After") || ""; throw error;
@@ -99,8 +106,9 @@ async function requestText(url, init = {}, maxBytes = MAX_RESPONSE_BYTES) {
       lastError = error && error.name === "AbortError"
         ? Object.assign(new Error("検索がタイムアウトしました。"), { status: 504, retryable: true }) : error;
       const status = Number(lastError && lastError.status);
-      const retryable = status === 408 || status === 425 || status === 429 || status >= 500
-        || (!status && (lastError instanceof TypeError || /network|fetch failed|接続|タイムアウト/i.test(String(lastError && lastError.message || ""))));
+      const retryable = typeof lastError.retryable === "boolean" ? lastError.retryable
+        : status === 408 || status === 425 || status === 429 || status >= 500
+          || (!status && (lastError instanceof TypeError || /network|fetch failed|接続|タイムアウト/i.test(String(lastError && lastError.message || ""))));
       if (!retryable || attempt + 1 >= maxAttempts) throw lastError;
       const retryAfter = Number(lastError.retryAfter);
       const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(1000, retryAfter * 1000) : 250 * (attempt + 1);
@@ -463,5 +471,6 @@ export const searchInternals = Object.freeze({
   htmlToText,
   safeResultUrl,
   parseDuckDuckGoResults,
-  mergePaperResults
+  mergePaperResults,
+  requestText
 });

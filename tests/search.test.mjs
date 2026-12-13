@@ -91,3 +91,37 @@ test("paper search returns partial results when one provider remains unavailable
     assert.match(result.warnings[0], /OpenAlex/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("search provider requests use manual redirects supported by Cloudflare Workers", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestInit;
+  globalThis.fetch = async (_url, init) => {
+    requestInit = init;
+    return new Response("ok", { status: 200 });
+  };
+  try {
+    assert.equal(await searchInternals.requestText("https://example.com/test"), "ok");
+    assert.equal(requestInit.redirect, "manual");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("search provider redirects are rejected without automatic follow", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (_url, init) => {
+    calls++;
+    assert.equal(init.redirect, "manual");
+    return new Response(null, { status: 302, headers: { Location: "https://example.org/next" } });
+  };
+  try {
+    await assert.rejects(
+      () => searchInternals.requestText("https://example.com/redirect"),
+      /予期しないリダイレクト/
+    );
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
