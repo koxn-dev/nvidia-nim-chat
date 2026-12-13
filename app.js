@@ -153,7 +153,7 @@ async function refreshWelcomeIntelligence(){
   const city=String(state.ui.weatherLocation||'飛騨市').trim().slice(0,80)||'飛騨市';
   const local=globalThis.NimWelcomeIntelligence.getLocalContext(new Date());
   const canGenerate=enabled&&hasApiKey()&&state.models.length>0;
-  const pendingView={greeting:'こんにちは。',message:canGenerate?'今日のひとことをAIが生成しています…':welcomeFallback(local).message};
+  const pendingView={greeting:'こんにちは。',message:welcomeFallback(local).message};
   const initialStatus=!enabled?'AIによるウェルカムメッセージはOFF':(!hasApiKey()?'APIキー未設定 · 標準の挨拶を表示中':(!state.models.length?'モデル一覧の取得後にAI挨拶を生成します':'AI挨拶を準備中…'));
   setWelcomeView(local,canGenerate?pendingView:welcomeFallback(local),initialStatus);
   welcomeRefreshPromise=(async()=>{
@@ -173,7 +173,7 @@ async function refreshWelcomeIntelligence(){
       setWelcomeView(context,welcomeFallback(context),!hasApiKey()?'APIキー未設定 · 標準の挨拶を表示中':'利用可能なモデルがないため標準の挨拶を表示中');
       return;
     }
-    setWelcomeView(context,{greeting:'こんにちは。',message:'今日のひとことをAIが生成しています…'},'AI生成中 · 3時間ごとに自動更新');
+    setWelcomeView(context,{greeting:'こんにちは。',message:welcomeFallback(context).message},'挨拶を更新中');
     const generated=await generateWelcomeWithLightModel(context,key);
     if(!generated&&state.active===null&&!state.temporaryActive)setWelcomeView(context,welcomeFallback(context),'AI生成に失敗したため標準の挨拶を表示中');
   })().finally(()=>{
@@ -289,8 +289,13 @@ function updateModelSummary() {
   const available=state.models.filter((model)=>modelCheck(model.id)==='available').length;
   const unknown=state.models.filter((model)=>modelCheck(model.id)==='unknown').length;
   const unavailable=state.models.filter((model)=>modelCheck(model.id)==='unavailable').length;
-  el.connection.textContent=state.models.length?(available+' Models'):'未接続';
-  el.connection.title='確認済み '+available+' / 未確認 '+unknown+' / 使用不可 '+unavailable+'（全'+state.models.length+'モデル）';
+  const status=available>0?'接続済み':(unknown>0?'確認中':(state.models.length?'利用不可':'未接続'));
+  el.connection.textContent=status;
+  el.connection.classList.toggle('ok',available>0);
+  el.connection.dataset.state=available>0?'connected':(unknown>0?'pending':(state.models.length?'unavailable':'disconnected'));
+  const dot=document.querySelector('.status-dot');
+  if(dot){dot.classList.toggle('is-connected',available>0);dot.classList.toggle('is-pending',available===0&&unknown>0);}
+  el.connection.title='利用可能 '+available+' / 未確認 '+unknown+' / 利用不可 '+unavailable+'（一覧 '+state.models.length+'モデル）';
   el.connection.setAttribute('aria-label',el.connection.title);
 }
 function recordModelCheck(id,status) {
@@ -406,6 +411,13 @@ function textOf(content) {
 }
 function renderHistory() {
   el.history.replaceChildren();
+  if(!state.history.length){
+    const empty=document.createElement('div');empty.className='history-empty';
+    const icon=document.createElement('span');icon.className='material-symbols-rounded';icon.setAttribute('aria-hidden','true');icon.textContent='forum';
+    const title=document.createElement('strong');title.textContent='会話はまだありません';
+    const note=document.createElement('small');note.textContent='新しいチャットを始めると、ここに表示されます。';
+    empty.append(icon,title,note);el.history.append(empty);return;
+  }
   state.history.forEach((chat,index)=>{
     const entry=document.createElement('div');entry.className='history-entry'+(!state.temporaryActive&&state.active===index?' active':'');
     const open=document.createElement('button');open.type='button';open.className='history-open';
@@ -776,8 +788,10 @@ function renderComposerControls(chat=activeChat()) {
   updateAgentModeControl();
   const modelId=chat?.model||el.model.value||'';
   const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
+  const automatic=isKotohaMode(modelId);
+  $('#composer').classList.toggle('auto-reasoning',automatic);
   updateModelRoleBadge();
-  if(isKotohaMode(modelId)){
+  if(automatic){
     const mode=KOTOHA_PROFILES.get(modelId);
     select.replaceChildren(new Option('自動調整','default'));select.value='default';select.disabled=true;
     $('#reasoningHint').textContent=mode.shortDescription+' · 依頼に応じて自動調整';
@@ -794,12 +808,47 @@ function renderComposerControls(chat=activeChat()) {
   $('#reasoningHint').textContent=profile.hint;
   el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
 }
+function welcomeMarkup(){return `<div class="welcome">
+        <span class="welcome-eyebrow">KOTOHA WORKSPACE</span>
+        <h1 id="welcomeGreeting">こんにちは。</h1>
+        <p class="welcome-copy" id="welcomeMessage">調べものも、数式も、プログラミングも。やりたいことをそのまま入力できます。</p>
+        <p class="welcome-status" id="welcomeStatus" role="status">準備完了</p>
+        <p class="welcome-context" id="welcomeContext" aria-live="polite"></p>
+        <div class="welcome-section-head"><span>よく使う作業</span><span class="welcome-section-meta">QUICK START</span></div>
+        <div class="welcome-suggestions" aria-label="作業を始める">
+          <button type="button" class="welcome-prompt" data-action="canvas-new" aria-label="Canvasを作成">
+            <span class="welcome-prompt-icon"><span class="material-symbols-rounded" aria-hidden="true">edit_document</span></span>
+            <span class="welcome-prompt-copy"><strong>Canvasを作成</strong><small>コードや文章を編集・プレビュー</small></span>
+            <span class="welcome-prompt-arrow material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+          </button>
+          <button type="button" class="welcome-prompt" data-action="attach-file" aria-label="ファイルを分析">
+            <span class="welcome-prompt-icon"><span class="material-symbols-rounded" aria-hidden="true">attach_file</span></span>
+            <span class="welcome-prompt-copy"><strong>ファイルを分析</strong><small>PDF・画像・文書・データを読み取る</small></span>
+            <span class="welcome-prompt-arrow material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+          </button>
+          <button type="button" class="welcome-prompt" data-prompt="このテーマをWebで調査し、複数の信頼できる情報源を比較して根拠と出典URLを付けてまとめてください。" aria-label="Webで調査">
+            <span class="welcome-prompt-icon"><span class="material-symbols-rounded" aria-hidden="true">travel_explore</span></span>
+            <span class="welcome-prompt-copy"><strong>Webで調査</strong><small>最新情報や論文・公式資料を比較</small></span>
+            <span class="welcome-prompt-arrow material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+          </button>
+          <button type="button" class="welcome-prompt" data-prompt="添付したデータや指定した数値をPythonで分析し、必要ならグラフも作成してください。" aria-label="Pythonで分析">
+            <span class="welcome-prompt-icon"><span class="material-symbols-rounded" aria-hidden="true">query_stats</span></span>
+            <span class="welcome-prompt-copy"><strong>Pythonで分析</strong><small>データ処理・計算・グラフ作成</small></span>
+            <span class="welcome-prompt-arrow material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+          </button>
+        </div>
+        <div class="welcome-setup-banner" id="welcomeSetupBanner" hidden role="status">
+          <span class="material-symbols-rounded" aria-hidden="true">key</span>
+          <span class="welcome-setup-copy">APIキーを設定すると、Kotohaを利用できます。</span>
+          <button class="welcome-setup-button" id="welcomeSettings2" type="button">接続設定へ</button>
+        </div>
+      </div>`;}
 function renderChat() {
   el.messages.replaceChildren();const chat=activeChat();
   updateTemporaryChatUI();
   renderComposerControls(chat);
   if(!chat||!chat.messages.length){
-    el.messages.innerHTML='<div class="welcome"><h1 id="welcomeGreeting">こんにちは。</h1><p class="welcome-copy" id="welcomeMessage">今日のひとことを準備しています…</p><p class="welcome-status" id="welcomeStatus" role="status">AI挨拶を準備中…</p><p class="welcome-context" id="welcomeContext" aria-live="polite"></p><div class="welcome-suggestions" aria-label="作業を始める"><button type="button" class="welcome-prompt" data-action="canvas-new"><span class="material-symbols-rounded" aria-hidden="true">edit_document</span>Canvasを作成</button><button type="button" class="welcome-prompt" data-action="attach-file"><span class="material-symbols-rounded" aria-hidden="true">attach_file</span>ファイルを分析</button><button type="button" class="welcome-prompt" data-prompt="このテーマをWebで調査し、複数の信頼できる情報源を比較して根拠と出典URLを付けてまとめてください。"><span class="material-symbols-rounded" aria-hidden="true">travel_explore</span>Webで調査</button><button type="button" class="welcome-prompt" data-prompt="添付したデータや指定した数値をPythonで分析し、必要ならグラフも作成してください。"><span class="material-symbols-rounded" aria-hidden="true">query_stats</span>Pythonで分析</button></div><div class="welcome-setup-banner" id="welcomeSetupBanner" hidden role="status"><span>APIキーを設定するとKotohaを利用できます。</span><button class="welcome-setup-button" id="welcomeSettings2" type="button">APIキーを設定</button></div></div>';
+    el.messages.innerHTML=welcomeMarkup()
     if(state.temporaryActive){
       const note=document.createElement('p');note.className='temporary-chat-notice';
       note.textContent='この会話は履歴・エクスポート・ブラウザー保存に残りません。画面を離れると破棄されます。';
