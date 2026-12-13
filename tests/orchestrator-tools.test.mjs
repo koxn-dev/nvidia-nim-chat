@@ -131,7 +131,7 @@ test('search tool calls are normalized with constrained provider arguments',()=>
  const wiki=tools.normalizeAutoToolCall({id:'wk1',function:{name:'search_wikipedia',arguments:JSON.stringify({query:'飛騨市',language:'ja'})}});
  assert.equal(wiki.toolId,'tool:search_wikipedia');assert.equal(wiki.value.language,'ja');
  assert.throws(()=>tools.normalizeAutoToolCall({id:'bad',function:{name:'search_web',arguments:JSON.stringify({query:'x',extra:true})}}),/未知のツール引数/);
- assert.throws(()=>tools.normalizeAutoToolCall({id:'bad2',function:{name:'search_papers',arguments:JSON.stringify({query:'x',year_from:'2020'})}}),/有限数値/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad2',function:{name:'search_papers',arguments:JSON.stringify({query:'xx',year_from:'2020'})}}),/有限数値/);
 });
 
 test("tool result verification rejects empty and explicit error results without caching them",()=>{
