@@ -1,8 +1,11 @@
-## v2.19.8 — Reliable welcome generation and focused Canvas preview
+## v2.19.9 — Cross-tool orchestration overhaul
 
-- Disable hidden reasoning for short Kotoha Spark / Kotoha Pulsar welcome requests and raise the output allowance so the short visible greeting has room to complete.
-- Keep Spark-first / Pulsar-fallback behavior, continue to the fallback model after a model-specific error, and retain a concise diagnostic in the welcome status tooltip.
-- Keep the Canvas source editor full-width while centering and constraining preview surfaces; code preview blocks now shrink to the content width without overflowing their viewport.
+- Make tool execution cancellation-aware: Stop now cancels queued calls before they start, while active workers receive the same abort signal.
+- Serialize shared resources across tool types: Canvas read/update/Canvas-Python calls share a Canvas lock, and all Python execution shares a Python lock; independent web and analysis tasks remain parallel.
+- Enforce per-tool limits across all classified task categories and send explicit feedback when a requested tool call was not executed because of a budget.
+- Replace the oversized generic tool-agent prompt with a compact task-aware contract covering tool choice, parallel vs dependent work, evidence, untrusted tool output, recovery, and honest completion.
+- Paginate large Canvas reads and strengthen tool argument validation for ranges, package allowlists, timeouts, output formats, payload sizes, and cross-field constraints.
+- Add regression tests for tool-catalog consistency, cancellation, resource locks, argument validation, and execution policy.
 
 ## v2.19.7 — Readable welcome layout
 
