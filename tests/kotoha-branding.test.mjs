@@ -40,7 +40,9 @@ test("Kotoha continuous controls are only visible when Kotoha auto routing is se
 
 test("welcome shortcuts fill the composer without sending automatically", () => {
   assert.match(html, /class="welcome-prompt" data-action="canvas-new"/);
-  assert.match(html, /class="welcome-prompt" data-action="attach-file"/);\n  assert.match(html, /class="welcome-prompt" data-prompt="このテーマをWebで調査/);\n  assert.match(html, /class="welcome-prompt" data-prompt="添付したデータや指定した数値をPythonで分析/);
+  assert.match(html, /class="welcome-prompt" data-action="attach-file"/);
+  assert.match(html, /class="welcome-prompt" data-prompt="このテーマをWebで調査/);
+  assert.match(html, /class="welcome-prompt" data-prompt="添付したデータや指定した数値をPythonで分析/);
   assert.match(app, /event\.target\.closest\('\.welcome-prompt'\)/);
   assert.match(app, /el\.prompt\.value=prompt;el\.prompt\.focus\(\)/);
   assert.doesNotMatch(app.slice(app.indexOf("const promptButton=event.target.closest('.welcome-prompt')"), app.indexOf("const download=event.target.closest('.code-download')")), /send\(\)/);
