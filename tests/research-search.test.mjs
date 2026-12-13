@@ -112,3 +112,60 @@ test("invalid query, language, and year range fail before any request", async ()
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("paper result merging interleaves OpenAlex and Crossref and retains unique Crossref papers", () => {
+  const openAlex = [
+    { title: "OpenAlex A", publication_year: 2025, authorships: [] },
+    { title: "OpenAlex B", publication_year: 2024, authorships: [] }
+  ];
+  const crossref = [
+    { DOI: "10.1234/crossref-a", title: ["Crossref A"], published: { "date-parts": [[2025]] }, author: [] },
+    { DOI: "10.1234/crossref-b", title: ["Crossref B"], published: { "date-parts": [[2024]] }, author: [] }
+  ];
+  const merged = client.internals.mergePaperResults(openAlex, crossref, 4);
+  assert.deepEqual(merged.map(item => item.title), ["OpenAlex A", "Crossref A", "OpenAlex B", "Crossref B"]);
+  assert.deepEqual(merged.map(item => item.sources[0]), ["OpenAlex", "Crossref", "OpenAlex", "Crossref"]);
+});
+
+test("paper search caches successful queries so repeated prompts do not hit Crossref again", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  let calls = 0;
+  globalThis.fetch = async input => {
+    calls++;
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "api.openalex.org") return Response.json({ results: [{
+      title: "Cached research result", publication_year: 2025, authorships: []
+    }] });
+    if (url.hostname === "api.crossref.org") return Response.json({ message: { items: [] } });
+    throw new Error("unexpected provider");
+  };
+  try {
+    const first = await client.searchPapers({ query: "cache stability unique test", limit: 4 });
+    const second = await client.searchPapers({ query: "cache stability unique test", limit: 4 });
+    assert.equal(first.results[0].title, "Cached research result");
+    assert.equal(second.cached, true);
+    assert.equal(calls, 2);
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("paper search returns a valid empty result instead of treating no matches as an execution error", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "api.openalex.org") return Response.json({ results: [] });
+    if (url.hostname === "api.crossref.org") return Response.json({ message: { items: [] } });
+    throw new Error("unexpected provider");
+  };
+  try {
+    const result = await client.searchPapers({ query: "no matching paper sample", limit: 4 });
+    assert.equal(result.empty, true);
+    assert.deepEqual(result.results, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

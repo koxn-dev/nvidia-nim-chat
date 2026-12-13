@@ -46,8 +46,12 @@ function htmlToText(value) {
 function safeResultUrl(value) {
   try {
     const url = new URL(String(value || ""));
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
+    const blockedSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".intranet", ".private", ".corp", ".arpa", ".test", ".invalid", ".example", ".home", ".lan", ".onion"];
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
-    if (!url.hostname || url.hostname === "localhost" || /^\d+(?:\.\d+){3}$/.test(url.hostname)) return "";
+    if (!host || !host.includes(".") || host === "localhost" || blockedSuffixes.some(suffix => host.endsWith(suffix))) return "";
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.startsWith("[") || host.includes(":")) return "";
+    if (url.port && url.port !== (url.protocol === "https:" ? "443" : "80")) return "";
     url.hash = "";
     return url.href;
   } catch (_) {

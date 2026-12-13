@@ -1,3 +1,12 @@
+## v2.26.0 — Search reliability and routing fixes
+
+- Add bounded 15-second Jina request timeouts, one transient retry with Retry-After support, 1 MiB response limits, short-lived result caching, and a valid empty-results response.
+- Add Jina search types for web/news/images and clearer diagnostics while keeping Pages-to-Jina direct requests and the user-provided browser API key.
+- Interleave OpenAlex and Crossref results before DOI/title deduplication so unique Crossref papers are not crowded out. Add a browser-side Crossref request queue and short-lived result cache to reduce rate-limit bursts.
+- Only fall back to Worker search for transient network/CORS or temporary upstream errors; do not hide authentication, validation, or other permanent errors.
+- Fix search-vs-URL-reading intent priority and cap fallback query text to the provider's 400-character limit.
+- Remove the legacy invalid redirect setting and reject unexpected redirects explicitly.
+
 ## v2.25.0 — Pages-direct API transport
 
 - Move OpenAlex + Crossref academic search and Wikipedia search to a browser-side client. Wikipedia requests include the anonymous MediaWiki CORS parameter.

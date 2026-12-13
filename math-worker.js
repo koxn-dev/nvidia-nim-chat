@@ -1,6 +1,6 @@
 'use strict';
 try {
-  importScripts('./math-engine.bundle.js?v=2.25.0');
+  importScripts('./math-engine.bundle.js?v=2.26.0');
 } catch (error) {
   self.__mathEngineLoadError = String(error && error.message || error);
 }

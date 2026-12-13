@@ -496,3 +496,26 @@ test("router guidance treats casual chat as normal conversation",()=>{
   assert.match(prompt,/挨拶・お礼・雑談・相づち/);
   assert.match(prompt,/根拠データ、計算結果、ツール実行/);
 });
+
+
+test("URL reading and explicit Web search intents are routed separately", () => {
+ const readOnly=auto.classifyTask("https://example.com/article を読んで要約して",[]);
+ assert.equal(readOnly.kind,"web");
+ assert.deepEqual(readOnly.allowedTools,["fetch_url"]);
+ const combined=auto.classifyTask("このページも確認しながら、NVIDIAの2026年最新ニュースを検索して https://example.com/article",[]);
+ assert.equal(combined.kind,"web-search");
+ assert.ok(combined.allowedTools.includes("search_web"));
+ assert.ok(combined.allowedTools.includes("fetch_url"));
+ const paper=auto.classifyTask("このURLも参考に学習時間と学力の関係について査読論文を探して https://example.com/paper",[]);
+ assert.equal(paper.kind,"paper-search");
+ assert.ok(paper.allowedTools.includes("search_papers"));
+ assert.ok(paper.allowedTools.includes("fetch_url"));
+});
+
+test("long fallback prompts become safe, bounded search queries", () => {
+ const long=("学習時間と学力の関係について根拠を調査する。").repeat(60);
+ const query=auto.buildSearchQuery("この内容を調査して https://example.com/page "+long);
+ assert.ok(query.length<=400);
+ assert.doesNotMatch(query,/https?:\/\//);
+ assert.ok(query.length>=200);
+});

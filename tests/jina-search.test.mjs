@@ -146,3 +146,93 @@ test("Jina query normalization and limits are validated", () => {
   assert.throws(() => client.normalizeLimit(9, 6), /1〜8/);
   assert.throws(() => client.requireApiKey("bad\nkey"), /形式/);
 });
+
+
+test("Jina Search supports the news type and caches successful results briefly", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  let calls = 0;
+  let requestedUrl = "";
+  globalThis.fetch = async input => {
+    calls++;
+    requestedUrl = String(input);
+    return Response.json({ code: 200, status: 20000, data: [{
+      title: "Latest report", url: "https://example.com/news", description: "News summary"
+    }] });
+  };
+  try {
+    const first = await client.search({ query: "latest technology news", type: "news" }, undefined, KEY);
+    assert.equal(new URL(requestedUrl).searchParams.get("type"), "news");
+    assert.equal(first.type, "news");
+    const second = await client.search({ query: "latest technology news", type: "news" }, undefined, KEY);
+    assert.equal(calls, 1);
+    assert.equal(second.cached, true);
+    assert.equal(second.results[0].title, "Latest report");
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina Search retries one temporary upstream failure but does not retry authentication errors", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  let transientCalls = 0;
+  globalThis.fetch = async () => {
+    transientCalls++;
+    if (transientCalls === 1) return Response.json({ detail: "temporary failure" }, {
+      status: 503, headers: { "Retry-After": "0" }
+    });
+    return Response.json({ code: 200, status: 20000, data: [{
+      title: "Recovered", url: "https://example.com/recovered"
+    }] });
+  };
+  try {
+    const result = await client.search({ query: "temporary retry scenario" }, undefined, KEY);
+    assert.equal(transientCalls, 2);
+    assert.equal(result.results[0].title, "Recovered");
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+  let authCalls = 0;
+  globalThis.fetch = async () => {
+    authCalls++;
+    return Response.json({ detail: "invalid key" }, { status: 401 });
+  };
+  try {
+    await assert.rejects(() => client.search({ query: "authentication scenario" }, undefined, KEY), error => error.status === 401 && error.retryable === false);
+    assert.equal(authCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina Search treats a valid empty result set as a successful search", async () => {
+  const originalFetch = globalThis.fetch;
+  client.clearCache();
+  globalThis.fetch = async () => Response.json({ code: 200, status: 20000, data: [] });
+  try {
+    const result = await client.search({ query: "no matching search result" }, undefined, KEY);
+    assert.equal(result.ok, true);
+    assert.equal(result.empty, true);
+    assert.deepEqual(result.results, []);
+    assert.match(result.note, /該当する検索結果/);
+  } finally {
+    client.clearCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Jina Search validates type and region parameters before network access", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected fetch"); };
+  try {
+    await assert.rejects(() => client.search({ query: "valid query", type: "video" }, undefined, KEY), /検索タイプ/);
+    await assert.rejects(() => client.search({ query: "valid query", gl: "JPN" }, undefined, KEY), /glは2文字/);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -1310,7 +1310,7 @@ const AUTO_AGENT_TOOLS=[
  {type:'function',function:{name:'calculate',description:'数式・方程式・微分・積分などをブラウザ内のローカルMath Workerで計算する。NVIDIA APIへ計算式を送って計算するのではなく、計算結果だけをAIへ返す。',parameters:{type:'object',properties:{expression:{type:'string',description:'計算する数式または数学的指示'}},required:['expression'],additionalProperties:false}}},
  {type:'function',function:{name:'get_current_time',description:'現在の日時とタイムゾーンを取得する。',parameters:{type:'object',properties:{},additionalProperties:false}}},
  {type:'function',function:{name:'fetch_url',description:'Jina ReaderへGitHub Pagesから直接接続し、HTTPS公開WebページをMarkdown本文として取得する。Workerは経由しない。',parameters:{type:'object',properties:{url:{type:'string',description:'取得するHTTPS公開URL'}},required:['url'],additionalProperties:false}}},
- {type:'function',function:{name:'search_web',description:'Jina SearchへGitHub Pagesから直接接続し、タイトル・URL・説明文・公開時期を取得する。最新情報や複数出典の調査で使い、重要な原文はJina Readerのfetch_urlで確認する。',parameters:{type:'object',properties:{query:{type:'string',description:'検索したい内容'},limit:{type:'integer',minimum:1,maximum:8}},required:['query'],additionalProperties:false}}},
+  {type:'function',function:{name:'search_web',description:'Jina SearchへGitHub Pagesから直接接続する。通常のWeb検索はtype=web、ニュース調査はtype=news、画像候補はtype=imagesを指定する。queryは2〜400文字で具体的にする。タイトル・URL・説明・公開時期を取得し、重要な原文はJina Readerのfetch_urlで確認する。',parameters:{type:'object',properties:{query:{type:'string',description:'検索したい内容（2〜400文字）'},limit:{type:'integer',minimum:1,maximum:8},type:{type:'string',enum:['web','news','images']}},required:['query'],additionalProperties:false}}},
  {type:'function',function:{name:'search_papers',description:'OpenAlexとCrossrefを横断して学術論文を検索する。著者・出版年・掲載誌・DOI・被引用数・オープンアクセスURLを返す。',parameters:{type:'object',properties:{query:{type:'string'},limit:{type:'integer',minimum:1,maximum:8},year_from:{type:'integer',minimum:1800},year_to:{type:'integer',minimum:1800}},required:['query'],additionalProperties:false}}},
  {type:'function',function:{name:'search_wikipedia',description:'Wikipediaを検索し、記事URL・スニペット・導入本文を取得する。languageはauto・ja・en。概要確認用として使い、重要な事実は別の情報源でも照合する。',parameters:{type:'object',properties:{query:{type:'string'},limit:{type:'integer',minimum:1,maximum:8},language:{type:'string',enum:['auto','ja','en']}},required:['query'],additionalProperties:false}}},
  {type:'function',function:{name:'run_javascript',description:'ネットワーク・DOM・ストレージにアクセスできない隔離環境でJavaScriptを実行する。',parameters:{type:'object',properties:{code:{type:'string',description:'実行するJavaScriptコード'}},required:['code'],additionalProperties:false}}},
@@ -1438,12 +1438,42 @@ async function postWorkerJson(path,payload,signal,label){
  if(!data||data.ok!==true)throw new Error(label+'の応答形式が不正です');
  return data;
 }
+function shouldFallbackSearchError(error,signal){
+ if(signal&&signal.aborted)return false;
+ if(error&&error.name==='AbortError')return false;
+ if(error&&error.retryable===false)return false;
+ const status=Number(error&&error.status);
+ if([408,425,429].includes(status)||status>=500)return true;
+ if(error&&error.retryable===true)return true;
+ if(error instanceof TypeError||error&&error.name==='TypeError')return true;
+ return /failed to fetch|fetch failed|network|cors|接続に失敗|ネットワーク|タイムアウト|一時的/i.test(String(error&&error.message||error||''));
+}
+function annotateSearchFallback(payload,provider,directError){
+ payload.transport='Cloudflare Worker fallback after GitHub Pages direct request failed';
+ payload.providerFallback=provider;
+ payload.directError=String(directError&&directError.message||directError||'').replace(/\s+/g,' ').slice(0,240);
+ return payload;
+}
 async function executeAutoSearchTool(call,signal){
  const provider=call.toolId==='tool:search_web'?'web':(call.toolId==='tool:search_papers'?'papers':'wikipedia');
  if(provider==='web'){
   if(!globalThis.NimJinaSearch)throw new Error('Jina Searchクライアントが読み込まれていません');
-  const payload=await NimJinaSearch.search(call.value||{},signal,state.config.jinaKey);
-  return JSON.stringify(payload,null,2).slice(0,22000);
+  try{
+   const payload=await NimJinaSearch.search(call.value||{},signal,state.config.jinaKey);
+   return JSON.stringify(payload,null,2).slice(0,22000);
+  }catch(directError){
+   if(!shouldFallbackSearchError(directError,signal))throw directError;
+   try{
+    const payload=annotateSearchFallback(await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API'),provider,directError);
+    return JSON.stringify(payload,null,2).slice(0,22000);
+   }catch(fallbackError){
+    const error=new Error('Jina Searchの直接接続と予備検索の両方に失敗しました。Jina: '+String(directError&&directError.message||directError).slice(0,200)+' / 予備検索: '+String(fallbackError&&fallbackError.message||fallbackError).slice(0,200));
+    error.status=Number(fallbackError&&fallbackError.status)||Number(directError&&directError.status)||502;
+    error.retryable=shouldFallbackSearchError(fallbackError,signal);
+    error.cause=fallbackError;
+    throw error;
+   }
+  }
  }
  if(!globalThis.NimResearchSearch)throw new Error('Pages直接検索クライアントが読み込まれていません');
  try{
@@ -1452,14 +1482,14 @@ async function executeAutoSearchTool(call,signal){
     :await NimResearchSearch.searchWikipedia(call.value||{},signal);
   return JSON.stringify(payload,null,2).slice(0,22000);
  }catch(directError){
-  if(signal&&signal.aborted)throw directError;
+  if(!shouldFallbackSearchError(directError,signal))throw directError;
   try{
-   const payload=await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API');
-   payload.transport='Cloudflare Worker fallback after Pages direct request failed';
-   payload.directError=String(directError&&directError.message||directError).slice(0,240);
+   const payload=annotateSearchFallback(await postWorkerJson('search',{provider,...(call.value||{})},signal,'検索API'),provider,directError);
    return JSON.stringify(payload,null,2).slice(0,22000);
   }catch(fallbackError){
-   const error=new Error('Pagesからの直接検索とWorkerフォールバックの両方に失敗しました。Pages: '+String(directError&&directError.message||directError).slice(0,240)+' / Worker: '+String(fallbackError&&fallbackError.message||fallbackError).slice(0,240));
+   const error=new Error('Pagesからの直接検索とWorkerフォールバックの両方に失敗しました。Pages: '+String(directError&&directError.message||directError).slice(0,200)+' / Worker: '+String(fallbackError&&fallbackError.message||fallbackError).slice(0,200));
+   error.status=Number(fallbackError&&fallbackError.status)||Number(directError&&directError.status)||502;
+   error.retryable=shouldFallbackSearchError(fallbackError,signal);
    error.cause=fallbackError;
    throw error;
   }
@@ -1532,9 +1562,9 @@ function buildRequiredToolFallback(strategy,prompt,agentTools){
  else if(kind==='web'){
   const match=text.match(/https:\/\/[^\s<>]+/i);
   if(match){name='fetch_url';args={url:match[0].replace(/[),.;!?]+$/,'')};}
- }else if(kind==='web-search'||kind==='research'){name='search_web';args={query:text.slice(0,1200),limit:6};}
- else if(kind==='paper-search'){name='search_papers';args={query:text.slice(0,1200),limit:6};}
- else if(kind==='wiki-search'){name='search_wikipedia';args={query:text.slice(0,1200),limit:5,language:'auto'};}
+ }else if(kind==='web-search'||kind==='research'){name='search_web';args={query:NimNemotronAuto.buildSearchQuery(text),limit:6};}
+ else if(kind==='paper-search'){name='search_papers';args={query:NimNemotronAuto.buildSearchQuery(text),limit:6};}
+ else if(kind==='wiki-search'){name='search_wikipedia';args={query:NimNemotronAuto.buildSearchQuery(text),limit:5,language:'auto'};}
  else if(kind==='document'){name='list_attachments';}
  if(!name||!names.has(name))return null;
  return {id:'kotoha_fallback_'+kind,type:'function',function:{name,arguments:JSON.stringify(args)}};

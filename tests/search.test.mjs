@@ -125,3 +125,18 @@ test("search provider redirects are rejected without automatic follow", async ()
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Worker academic result merge keeps unique papers from both providers in ranked interleaved order",()=>{
+ const openAlex=[
+  {title:"OpenAlex A",publication_year:2025,authorships:[]},
+  {title:"OpenAlex B",publication_year:2024,authorships:[]}
+ ];
+ const crossref=[
+  {DOI:"10.1234/crossref-a",title:["Crossref A"],published:{"date-parts":[[2025]]},author:[]},
+  {DOI:"10.1234/crossref-b",title:["Crossref B"],published:{"date-parts":[[2024]]},author:[]}
+ ];
+ const merged=searchInternals.mergePaperResults(openAlex,crossref,4);
+ assert.deepEqual(merged.map(item=>item.title),["OpenAlex A","Crossref A","OpenAlex B","Crossref B"]);
+ assert.deepEqual(merged.map(item=>item.sources[0]),["OpenAlex","Crossref","OpenAlex","Crossref"]);
+});

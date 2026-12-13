@@ -403,6 +403,13 @@ function isCasualConversation(input){
 function toolCallSignature(toolId,args){
  return String(toolId||'')+'|'+stableValue(args);
 }
+function buildSearchQuery(value,maxLength=400){
+ let query=String(value||'').replace(/https?:\/\/[^\s<>]+/gi,' ').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim();
+ if(query.length<=maxLength)return query;
+ const fragment=query.slice(0,maxLength);
+ const cut=Math.max(fragment.lastIndexOf(' '),fragment.lastIndexOf('。'),fragment.lastIndexOf('、'),fragment.lastIndexOf(';'));
+ return (cut>=Math.floor(maxLength*0.55)?fragment.slice(0,cut):fragment).trim();
+}
 function classifyTask(prompt,mediaKinds,options={}){
  const currentText=String(prompt||'').trim(),contextual=resolveClassificationText(currentText,options);
  const text=contextual.text,kinds=new Set(Array.isArray(mediaKinds)?mediaKinds:[]);
@@ -430,7 +437,8 @@ function classifyTask(prompt,mediaKinds,options={}){
  const paperIntent=/(論文|学術論文|研究論文|先行研究|関連研究|文献調査|文献検索|研究レビュー|査読|メタ分析|システマティックレビュー|DOI|academic paper|research paper|scholarly article|systematic review|meta-analysis)/i.test(text);
  const wikipediaIntent=/(Wikipedia|ウィキペディア)/i.test(text);
  const currentInfoIntent=/(最新|現在の|現行|今週|今月|今年|最近|直近|ニュース|価格|料金|値段|相場|発売日|在庫|営業時間|営業中|スケジュール|日程|改正|改定|施行|規制|ランキング|レビュー|評判|アップデート|最新版|バージョン|202[6-9])/i.test(text);
- const broadSearchIntent=/(検索|調べて|調査|リサーチ|最新情報|Webで|ネットで|出典|根拠|ソース|一次資料|情報を集め)/i.test(text)||currentInfoIntent;
+ const explicitSearchIntent=/(検索|検索して|調べて|調査|リサーチ|Webで|ウェブで|ネットで|出典|根拠|ソース|一次資料|情報を集め)/i.test(text);
+ const broadSearchIntent=explicitSearchIntent||currentInfoIntent;
  const combinedResearchIntent=paperIntent&&(wikipediaIntent||/(一般検索|Web検索|ウェブ検索|ネット検索|複数の情報源|幅広く|横断的)/i.test(text));
  const unitIntent=/(?:単位変換|単位換算|換算して|を.+に変換|から.+に変換|cm|mm|km|kg|mg|\b(?:inch|inches|feet|miles|fahrenheit|celsius)\b)/i.test(text)&&/(?:変換|換算|convert|to\s+[a-z]+)/i.test(text);
  const statisticsIntent=/(?:統計|平均値|中央値|分散|標準偏差|回帰分析|相関係数|データ分析|データセット|集計して|ヒストグラム|相関分析)/i.test(text);
@@ -452,15 +460,15 @@ function classifyTask(prompt,mediaKinds,options={}){
   kind='visual';execution='vl-vision';model=hard?'ultra':'vl';effort=hard?'high':'medium';reason='画像・図表は視覚モデルで解析し、必要な推論だけ追加する';
  }else if(timeIntent){
   kind='time';execution='local-time-tool';requiresToolLoop=true;allowedTools=TOOL_GROUPS.time;reason='現在日時はローカル時計から取得する';toolBudget={rounds:2,calls:2};
- }else if(webIntent){
-  kind='web';execution='local-web-fetch';requiresToolLoop=true;allowedTools=['fetch_url'];model=hard?'ultra':'vl';effort=hard?'high':'low';toolModel=hard?'ultra':'vl';reason='指定されたHTTPSページだけを取得し、本文を根拠に回答する';toolBudget={rounds:4,calls:6};
  }else if(combinedResearchIntent){
   kind='research';execution='server-research-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.research;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='一般Web・論文・Wikipediaを横断し、複数の独立した情報源で照合する';toolBudget=hard?{rounds:8,calls:12}:{rounds:6,calls:10};
  }else if(paperIntent){
   kind='paper-search';execution='server-paper-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.papers;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='OpenAlexとCrossrefで論文メタデータを照合し、必要なら原文を取得する';toolBudget=hard?{rounds:6,calls:10}:{rounds:4,calls:7};
  }else if(wikipediaIntent){
   kind='wiki-search';execution='server-wikipedia-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.wikipedia;model=hard?'ultra':'vl';effort='low';toolModel='vl';reason='指定言語のWikipedia検索と導入本文取得を行う';toolBudget={rounds:4,calls:6};
- }else if(broadSearchIntent&&!textIntent){
+ }else if(webIntent&&!explicitSearchIntent&&!currentInfoIntent){
+  kind='web';execution='local-web-fetch';requiresToolLoop=true;allowedTools=['fetch_url'];model=hard?'ultra':'vl';effort=hard?'high':'low';toolModel=hard?'ultra':'vl';reason='指定されたHTTPSページだけを取得し、本文を根拠に回答する';toolBudget={rounds:4,calls:6};
+ }else if((broadSearchIntent||webIntent)&&!textIntent){
   kind='web-search';execution='server-web-search';requiresToolLoop=true;allowedTools=TOOL_GROUPS.web;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel='vl';reason='検索結果から関連性と鮮度を確認し、原文取得と出典照合を行う';toolBudget=hard?{rounds:6,calls:10}:{rounds:4,calls:7};
  }else if(hasDocuments){
   kind='document';execution='local-document-tools';requiresToolLoop=true;allowedTools=TOOL_GROUPS.document;model=hard?'ultra':'vl';effort=hard?'high':'medium';toolModel=hard?'ultra':'vl';reason='添付文書の必要な範囲だけを読み、内容に応じて検証する';toolBudget=hard?{rounds:8,calls:12}:{rounds:5,calls:8};
@@ -664,5 +672,5 @@ function fallbackModel(model){
 
  function chooseMediaAction(kinds){const values=new Set(Array.isArray(kinds)?kinds:[]);if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return null;}
  function enforceMediaAction(action,kinds,mediaAnalyzed){const values=new Set(Array.isArray(kinds)?kinds:[]);if(mediaAnalyzed||!values.size)return action;if(values.has('audio')||values.has('video'))return 'omni';if(values.has('image'))return 'vl';return action;}
- root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MODEL_ROUTE_KEYS,modelRoutingSystemPrompt,parseModelRouting,applyModelRouting,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,choosePlannerModel,assessMathDifficulty,isTrivialNumericMath,shouldUseRouter,TOOL_GROUPS,DOCUMENT_TOOL_NAMES,applyRoutingPolicy,fallbackModel,isContextualFollowUp,resolveClassificationText,assessComplexity,toolCallSignature,toolExecutionPolicy,isRetryableToolFailure});
+ root.NimNemotronAuto=Object.freeze({IDS,ORDER,REQUIRED,ACTIONS,EFFORTS,ROUTES,CALC_OPS,MODEL_ROUTE_KEYS,modelRoutingSystemPrompt,parseModelRouting,applyModelRouting,buildSearchQuery,MAX_STEPS:3,MAX_IMAGE_STEPS,AUTO_ID:'nemotron-auto',stackAvailability,parseDecision,parsePlan,fallbackCalcTasks,isMathIntent,extractPythonCode,plannerSystemPrompt,routerSystemPrompt,mediaPrompt,chooseMediaAction,enforceMediaAction,getStepPlan,parseMediaReport,shouldReviewMedia,imageAnalysisPrompt,formatMediaReport,formatCalculationEvidence,formatExecutionEvidence,classifyTask,normalizeTaskProfile,choosePlannerModel,assessMathDifficulty,isTrivialNumericMath,shouldUseRouter,TOOL_GROUPS,DOCUMENT_TOOL_NAMES,applyRoutingPolicy,fallbackModel,isContextualFollowUp,resolveClassificationText,assessComplexity,toolCallSignature,toolExecutionPolicy,isRetryableToolFailure});
 })(globalThis);

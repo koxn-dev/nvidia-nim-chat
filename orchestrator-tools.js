@@ -21,8 +21,9 @@
   const url=safeUrl(value),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
   try{
    let response;
-   try{response=await fetch(url.href,{method:'GET',mode:'cors',credentials:'omit',redirect:'error',signal:controller.signal,headers:{Accept:'text/html,application/xhtml+xml,text/plain,application/json'}});
+   try{response=await fetch(url.href,{method:'GET',mode:'cors',credentials:'omit',redirect:'manual',signal:controller.signal,headers:{Accept:'text/html,application/xhtml+xml,text/plain,application/json'}});
    }catch(error){if(error.name==='AbortError')throw new Error('ページ取得がタイムアウトしました');throw new Error('ページがCORS取得を許可していないか、ネットワークに接続できません');}
+   if(response.status>=300&&response.status<400||response.type==='opaqueredirect')throw new Error('ページがリダイレクトを返しました。転送先URLを直接指定してください。');
    if(!response.ok)throw new Error('ページ取得に失敗しました (HTTP '+response.status+')');safeUrl(response.url||url.href);
    const type=(response.headers.get('content-type')||'').toLowerCase();
    const isText=type.includes('text/html')||type.includes('application/xhtml+xml')||type.includes('text/plain')||type.includes('application/json')||type.includes('text/xml');
@@ -148,7 +149,7 @@
   calculate:{toolId:'tool:calc',field:'expression',types:{expression:'string'},limits:{expression:{maxLength:12000}},label:'計算ツール'},
   get_current_time:{toolId:'tool:time',field:null,label:'日時ツール'},
   fetch_url:{toolId:'tool:fetch_url',field:'url',types:{url:'string'},limits:{url:{maxLength:2048}},label:'Web取得ツール'},
-  search_web:{toolId:'tool:search_web',fields:['query'],types:{query:'string'},optional:['limit'],optionalTypes:{limit:'number'},limits:{query:{minLength:2,maxLength:400},limit:{min:1,max:8,integer:true}},label:'一般検索ツール'},
+  search_web:{toolId:'tool:search_web',fields:['query'],types:{query:'string'},optional:['limit','type'],optionalTypes:{limit:'number',type:'string'},limits:{query:{minLength:2,maxLength:400},limit:{min:1,max:8,integer:true},type:{enum:['web','news','images']}},label:'一般検索ツール'},
   search_papers:{toolId:'tool:search_papers',fields:['query'],types:{query:'string'},optional:['limit','year_from','year_to'],optionalTypes:{limit:'number',year_from:'number',year_to:'number'},limits:{query:{minLength:2,maxLength:400},limit:{min:1,max:8,integer:true},year_from:{min:1800,max:2100,integer:true},year_to:{min:1800,max:2100,integer:true}},label:'論文検索ツール'},
   search_wikipedia:{toolId:'tool:search_wikipedia',fields:['query'],types:{query:'string'},optional:['limit','language'],optionalTypes:{limit:'number',language:'string'},limits:{query:{minLength:2,maxLength:400},limit:{min:1,max:8,integer:true},language:{enum:['auto','ja','en']}},label:'Wikipedia検索ツール'},
   run_javascript:{toolId:'tool:js_eval',field:'code',types:{code:'string'},limits:{code:{maxLength:12000}},label:'JavaScript実行ツール'},

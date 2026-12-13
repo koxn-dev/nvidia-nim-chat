@@ -175,3 +175,23 @@ test('cross-field document and paper arguments are checked before execution', ()
  assert.throws(()=>tools.normalizeAutoToolCall({id:'lines',function:{name:'read_attachment',arguments:JSON.stringify({file_name:'a.txt',start_line:20,end_line:10})}}),/end_lineはstart_line以上/);
  assert.throws(()=>tools.normalizeAutoToolCall({id:'range',function:{name:'read_pdf_page',arguments:JSON.stringify({file_name:'a.pdf',page:0})}}),/1 以上/);
 });
+
+
+test("search_web validates the supported Jina search types", () => {
+ const news=tools.normalizeAutoToolCall({id:"news",function:{name:"search_web",arguments:JSON.stringify({query:"latest news",type:"news",limit:5})}});
+ assert.equal(news.value.type,"news");
+ assert.throws(()=>tools.normalizeAutoToolCall({id:"bad-type",function:{name:"search_web",arguments:JSON.stringify({query:"latest news",type:"video"})}}),/未対応/);
+});
+
+test("legacy URL fetch uses a supported manual redirect mode and rejects redirects explicitly",async()=>{
+ const originalFetch=globalThis.fetch;
+ let requestInit=null;
+ globalThis.fetch=async(_url,init)=>{
+  requestInit=init;
+  return new Response("",{status:302,headers:{Location:"https://example.org/next"}});
+ };
+ try{
+  await assert.rejects(()=>tools.execute("tool:fetch_url","https://example.com/redirect"),/リダイレクト/);
+  assert.equal(requestInit.redirect,"manual");
+ }finally{globalThis.fetch=originalFetch;}
+});
