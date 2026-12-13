@@ -187,7 +187,7 @@
    const maxItems=rule.maxItems===undefined?10000:rule.maxItems,minItems=rule.minItems===undefined?0:rule.minItems;
    if(value.length<minItems||value.length>maxItems)throw new Error(prefix+field+' の配列件数が範囲外です（'+minItems+'〜'+maxItems+'件）');
    const itemType=rule.itemType||(expected==='string_array'?'string':null);
-   if(itemType&&value.some(item=>typeof item!==itemType||(itemType==='number'&&!Number.isFinite(item))))throw new Error(prefix+field+' の配列要素の型が不正です');
+   if(itemType&&value.some(item=>typeof item!==itemType||(itemType==='number'&&!Number.isFinite(item))))throw new Error(prefix+field+(expected==='string_array'?' は文字列配列':' の配列要素の型')+' が不正です');
    if(rule.enum&&value.some(item=>!rule.enum.includes(item)))throw new Error(prefix+field+' に未対応の値が含まれています');
   }
   if(value&&typeof value==='object'&&!Array.isArray(value)&&rule.maxSerializedLength){
