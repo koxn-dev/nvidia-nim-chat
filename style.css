@@ -2066,7 +2066,7 @@ body{font-size:var(--ui-font-size);line-height:1.55}
 .composer-more>summary::-webkit-details-marker{display:none}
 .composer-more>summary:hover,.composer-more[open]>summary{border-color:var(--accent-border);color:var(--accent);background:var(--accent-soft)}
 .composer-more>summary .material-symbols-rounded{font-size:17px}
-.composer-more-menu{position:absolute;left:0;bottom:calc(100% + 9px);z-index:40;display:grid;gap:8px;min-width:240px;max-width:min(310px,calc(100vw - 24px));padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 16px 44px #0009}
+.composer-more:not([open]) .composer-more-menu{display:none}\n.composer-more-menu{position:absolute;left:0;bottom:calc(100% + 9px);z-index:40;display:grid;gap:8px;min-width:240px;max-width:min(310px,calc(100vw - 24px));padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 16px 44px #0009}
 .composer-more-menu .tool-button{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-height:38px;padding:8px 10px;border-color:var(--line);font-size:11px}
 .composer-more-menu .agent-mode-chip{width:100%;color:var(--text)}
 .composer-mode-row{display:flex;align-items:center;gap:8px;min-width:0}
