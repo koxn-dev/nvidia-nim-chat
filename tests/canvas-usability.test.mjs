@@ -42,8 +42,8 @@ test("the Canvas-wide save shortcut and download feedback are available", () => 
   assert.match(html, /Canvasをファイルとしてダウンロード/);
 });
 
-test("v2.17.1 package, visible version and asset cache keys are aligned", () => {
-  assert.equal(pkg.version, "2.17.1");
+test("v2.18.0 package, visible version and asset cache keys are aligned", () => {
+  assert.equal(pkg.version, "2.18.0");
   assert.match(html, /id="appVersion"[^>]*>v2\.17\.1</);
   assert.match(html, /app\.js\?v=2\.17\.1/);
   const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))\?v=([^"]+)"/g)];
