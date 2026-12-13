@@ -150,3 +150,28 @@ test("tool result verification preserves valid empty-search and invalid-JSON fin
 test("JavaScript sandbox failures are surfaced as rejected tool executions",async()=>{
  await assert.rejects(()=>tools.execute("tool:js_eval","console.log(1)"),/隔離実行環境/);
 });
+
+test('tool registry exposes bounded, normalized argument contracts for all tools', () => {
+ const names=tools.listAutoToolNames();
+ assert.ok(names.includes('read_canvas'));
+ assert.ok(names.includes('run_canvas_python'));
+ assert.ok(names.includes('read_spreadsheet_range'));
+ assert.equal(new Set(names).size,names.length);
+ const page=tools.normalizeAutoToolCall({id:'canvas-page',function:{name:'read_canvas',arguments:JSON.stringify({start:24000,max_chars:12000})}});
+ assert.deepEqual(page.value,{start:24000,max_chars:12000});
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad-page',function:{name:'read_canvas',arguments:'{"start":-1}'}}),/0 以上/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad-size',function:{name:'read_canvas',arguments:'{"max_chars":25000}'}}),/24000 以下/);
+});
+
+test('tool schemas enforce package allowlists, timeouts, output formats and data sizes', () => {
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad-package',function:{name:'run_python',arguments:JSON.stringify({code:'print(1)',packages:['unknown-lib']})}}),/未対応/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad-timeout',function:{name:'run_python',arguments:JSON.stringify({code:'print(1)',timeout_ms:90000})}}),/60000 以下/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad-format',function:{name:'create_artifact',arguments:JSON.stringify({format:'exe',filename:'x.exe'})}}),/未対応/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'bad-data',function:{name:'create_artifact',arguments:JSON.stringify({format:'json',filename:'x.json',data:{payload:'x'.repeat(181000)}})}}),/大きすぎます/);
+});
+
+test('cross-field document and paper arguments are checked before execution', () => {
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'years',function:{name:'search_papers',arguments:JSON.stringify({query:'AI',year_from:2025,year_to:2020})}}),/year_fromはyear_to以下/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'lines',function:{name:'read_attachment',arguments:JSON.stringify({file_name:'a.txt',start_line:20,end_line:10})}}),/end_lineはstart_line以上/);
+ assert.throws(()=>tools.normalizeAutoToolCall({id:'range',function:{name:'read_pdf_page',arguments:JSON.stringify({file_name:'a.pdf',page:0})}}),/1 以上/);
+});
