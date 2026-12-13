@@ -1,3 +1,10 @@
+## v2.19.7 — Readable welcome layout
+
+- Keep welcome headings at 28px or larger, body copy at 12px or larger, and quick-start labels at 12px; avoid shrinking essential text on short screens.
+- On constrained viewports, reduce spacing and hide secondary labels or descriptions before reducing text size.
+- Keep welcome-only scrolling disabled while preserving normal scroll behavior for long assistant responses.
+- Synchronize package, visible app, static asset, and Python Worker cache versions; add regression checks for readable typography.
+
 ## v2.19.6 — Welcome screen fits without scrolling
 
 - Mark the empty welcome state separately so it can use a fixed, non-scrollable viewport while normal chat responses retain their own scroll area.
