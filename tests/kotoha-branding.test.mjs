@@ -28,7 +28,7 @@ test("Kotoha is the visible product and assistant name", () => {
 test("the underlying NVIDIA model routing identifiers remain unchanged", () => {
   assert.match(auto, /AUTO_ID:'nemotron-auto'/);
   assert.match(app, /const NEMOTRON_IDS=globalThis\.NimNemotronAuto\.IDS/);
-  assert.match(html, /kotoha-profiles\.js\?v=2\.18\.0/);
+  assert.match(html, /kotoha-profiles\.js\?v=2\.19\.0/);
   for (const name of ["Kotoha Orbit", "Kotoha Kepler", "Kotoha Nova", "Kotoha Nebula"]) assert.match(profiles, new RegExp(name));
 });
 
@@ -100,7 +100,7 @@ test("manual model selection only exposes Kotoha profiles and the Kotoha Lumen f
 
 
 test("Intelligent UI and Canvas hooks are available in the chat surface", () => {
-  assert.ok(html.includes('rich-content.js?v=2.18.0'));
+  assert.ok(html.includes('rich-content.js?v=2.19.0'));
   assert.match(html, /id="canvasPanel"/);
   assert.match(html, /id="canvasPreviewTab"/);
   assert.match(html, /id="canvasCodeTab"/);
@@ -132,7 +132,8 @@ test("welcome greeting is constrained to AI-generated こんにちは and refres
   assert.match(app, /scheduleWelcomeRefresh\(\)/);
   assert.match(app, /document\.addEventListener\('visibilitychange'/);
   assert.match(app, /view\.greeting\.startsWith\('こんにちは'\)/);
-  assert.match(app, /AI生成中 · 3時間ごとに自動更新/);
+  assert.match(app, /挨拶を更新中/);
+  assert.doesNotMatch(app, /今日のひとことをAIが生成しています/);
   assert.doesNotMatch(app, /class="welcome-symbol"/);
   assert.match(app, /details\.open=message\.orchestrationLogsOpen===true/);
   assert.match(app, /逐語的な内部思考/);

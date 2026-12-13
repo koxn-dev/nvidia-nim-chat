@@ -1,3 +1,13 @@
+## v2.19.0 — UX and interface redesign
+
+- Rebuild the empty-chat welcome area as clear, descriptive quick-start cards for Canvas, file analysis, Web research, and Python analysis.
+- Keep a useful welcome message visible while the optional generated greeting refreshes in the background instead of showing a loading placeholder.
+- Replace the ambiguous model-count label in the top bar with clear connection states: connected, checking, unavailable, and disconnected. Keep detailed model counts in the accessible tooltip.
+- Add a helpful empty state to conversation history.
+- Hide the disabled reasoning selector in Kotoha automatic mode, where reasoning is selected automatically; keep it available for manually selected models.
+- Improve the composer, focus states, target sizes, settings navigation, and mobile input sizing for clearer hierarchy and more reliable touch interaction.
+- Correct a malformed CSS newline in the Tools menu rule and synchronize app/Python Worker cache versions to 2.19.0.
+
 ## v2.18.0 — Orbit naming system
 
 - Unify the visible model and specialist names around astronomy, celestial objects, and orbital terminology.
