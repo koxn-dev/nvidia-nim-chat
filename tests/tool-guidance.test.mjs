@@ -67,6 +67,6 @@ test("search tool guidance requires Jina as primary and forbids automatic altern
   assert.match(result, /検索基盤の最優先はJina Search／Jina Reader/);
   assert.match(result, /別検索エンジンやWorkerで隠さない/);
   const descriptions = guidance.enrichTools(tools).map(item => item.function.description).join("\n");
-  assert.match(descriptions, /唯一の標準Web検索エンジンとしてJina Search/);
+  assert.match(descriptions, /Jina Searchを唯一の標準Web検索エンジン/);
   assert.match(descriptions, /Jina Searchで論文候補を発見/);
 });

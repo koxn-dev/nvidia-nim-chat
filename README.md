@@ -333,7 +333,7 @@
 
 # Kotoha
 
-**Current app version: `v2.13.6`**.
+**Current app version: `v2.27.0`**.
 
 Kotoha is the product brand. **Kotoha-Orbit**, **Kotoha-Axiom**, **Kotoha-Atlas**, and **Kotoha-Forge** are specialist profiles powered by the same routing engine and the NVIDIA NIM models available to the configured account; they are not separate model checkpoints.
 
@@ -442,12 +442,11 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 - Wikipedia: Jina Searchで日本語／英語のWikipedia記事候補を探し、Jina Readerで本文を取得します。言語autoは検索語の文字種から選びます。
 - Nemotron Autoは依頼内容に応じて検索ツールを選び、必要な原文はfetch_urlで追加取得します。検索結果は候補情報として扱い、重要な結論は複数ソースで照合し、出典URLを最終回答に含めるよう指示します。
 - OpenAlex／CrossrefはJina Search成功後に書誌情報の補完としてだけ実行します。片方または両方が失敗してもJinaの検索結果を保持し、補完失敗を警告として返します。
-- WikipediaはMediaWiki Action APIへ直接接続し、匿名CORS用の `origin=*` を付与します。直接接続が失敗した場合はWorkerへフォールバックします。
 - Jina Search／Readerはタイムアウト・応答サイズ制限・検索語と件数の検証を行います。検索経路はJinaに固定し、Worker・DuckDuckGo・Brave・Tavily・MediaWiki APIへの自動フォールバックは行いません。
 
 ## 接続アーキテクチャ
 
-GitHub Pagesのブラウザーから外部APIへ直接接続する構成を基本とし、ブラウザーCORSで許可されない通信だけ既存Cloudflare Workerへフォールバックします。
+GitHub Pagesのブラウザーから外部APIへ直接接続します。NVIDIA APIの互換通信ではCloudflare Workerを予備経路として使いますが、検索はJina Search／Jina Readerに固定し、別検索エンジンやWorkerへフォールバックしません。
 
 - NVIDIA Hosted APIの直接接続先は `https://integrate.api.nvidia.com/v1` です。モデル一覧とChat CompletionsはPagesからの直接通信を先に試し、ブラウザー側のネットワーク/CORSエラー時のみ設定済みWorkerへ切り替えます。401・403・404・429などのHTTP/APIエラーは直接接続の結果として扱い、Workerで隠しません。
 - NVCF画像Asset APIと署名付きS3アップロードも直接接続を先に試します。ブラウザーのネットワーク/CORSエラー時のみWorker経由アップロードに切り替えます。署名付きURLはHTTPSかつAmazon AWSホストであることを検証します。

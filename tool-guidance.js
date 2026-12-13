@@ -24,9 +24,9 @@
   inspect_spreadsheet:{purpose:'Excelブックのシート・使用範囲・結合セル・数式・エラーセルを調べる。',useWhen:'Excel分析の最初の構造確認。',avoid:'シート構造を知らずに広い範囲を読み込まない。',input:'file_nameは一覧で確認した正確なExcel名。',steps:'list_attachments→inspect_spreadsheet→対象シート・使用範囲・数式・エラーを把握→必要範囲を読む。',verify:'シート名・使用範囲・数式・エラーセル・先頭データを確認する。',pitfalls:'数式と表示値を混同しない。別シートや結合セルの見落としを考慮する。'},
   read_spreadsheet_range:{purpose:'Excelの指定シート・A1形式の範囲を読み、値・数式・エラーを確認する。',useWhen:'inspect_spreadsheetで構造を把握した後の必要データ取得。',avoid:'ブック全体を無計画に読む。600セルを超える範囲は分割する。',input:'file_name・sheetは正確な名前、rangeはA1:D20形式。最大600セル。',steps:'inspect_spreadsheet→必要列・行を決める→範囲読取→大表は小範囲に分割。',verify:'セル番地・表示値・数式・エラーを確認し、列名・単位・空欄・合計行を照合。',pitfalls:'存在しないシート名を作らない。表示値だけを見て数式やエラーを見逃さない。'}
  });
- const PIPELINES=Object.freeze({
+  const PIPELINES=Object.freeze({
   research:['search_web','search_papers','search_wikipedia','fetch_url'],
-    'paper-search':'Jina Searchで候補を先に発見し、OpenAlex／Crossrefは書誌補完に限定。DOI・著者・年・掲載誌を照合し、本文はJina Readerで取得できた範囲だけを扱う。',
+  'web-search':['search_web','fetch_url'],'paper-search':['search_papers','fetch_url'],
   'wiki-search':['search_wikipedia','search_web'],web:['fetch_url'],
   document:['list_attachments','search_attachment','read_attachment','read_pdf_page','inspect_spreadsheet','read_spreadsheet_range'],
   workspace:['read_canvas','update_canvas','run_canvas_python','calculate','run_python','create_artifact'],
@@ -51,7 +51,7 @@
   const enabled=requested.filter(name=>names.includes(name));
   const lines=[
    '【ツール選択と連携の追加規則】',
-   '検索基盤の最優先はJina Search／Jina Readerです。search_web・search_papers・search_wikipediaは必ずJinaを先に通し、Jinaの未設定・認証・レート制限・CORS・通信エラーを別検索エンジンやWorkerで隠さないでください。OpenAlex／CrossrefはJina成功後の書誌情報補完だけに使います。',
+    '検索処理の基盤はJina Search／Jina Readerです。利用可能な検索ツールは必ずJinaを最初に通し、Jinaの認証・通信エラーを別検索エンジンやWorkerで隠さないでください。OpenAlex／CrossrefはJina Search成功後の論文書誌情報補完に限定します。',
    '各関数の説明には、関数別の用途・入力・手順・検証・誤用防止が定義されています。呼び出す前に該当ガイドを確認し、その規則に従ってください。',
    '利用可能ツール一覧にない関数名を作らないでください。必要がない場面では、名前だけを理由に呼び出さず、最小コストの確実な方法を選んでください。',
    '独立した読み取り・検索・計算は並列化できますが、同じCanvas・Python Worker・同じ添付データの状態を変更または共有する処理は、先行結果を確認してから順に実行してください。',
@@ -61,8 +61,8 @@
   if(enabled.length)lines.push('このタスク種別で利用可能な標準フロー: '+enabled.join(' → ')+ '。固定の全件実行リストではありません。依頼に必要な段階だけ選択してください。');
   const detail={
    research:'検索の起点は常にJina Search。Web・論文・百科事典の役割を分け、OpenAlex／CrossrefはJina成功後の書誌補完としてのみ使う。一次資料・方法・対象範囲を比較し、重要な主張はJina Readerで原文を読む。',
-   'web-search':'検索結果の日時・発信元・URLを比較する。重要ページだけ本文を確認し、公開日と出来事の日付を分ける。',
-   'paper-search':'書誌情報を先に確定し、DOI・著者・掲載誌・年を照合する。要旨しか得られない場合は本文を読んだように書かない。',
+    'web-search':'Jina Searchの結果の日時・発信元・URLを比較する。重要ページの本文はJina Readerで確認し、公開日と出来事の日付を分ける。Jina障害時は代替検索へ自動切替しない。',
+    'paper-search':'Jina Searchで候補を先に発見し、OpenAlex／Crossrefは書誌補完に限定。DOI・著者・年・掲載誌を照合し、本文はJina Readerで取得できた範囲だけを扱う。',
    'wiki-search':'Jina Searchで指定言語のWikipedia候補を探し、Jina Readerで本文を取得する。重要な定義・数値・経緯は記事内の出典や独立資料で照合する。',
    web:'指定URLを直接取得する。失敗時はCORSや公開URL制約を説明し、検索クエリをfetch_urlへ送らない。',
    document:'添付名を一覧で確定する。文書は検索して必要箇所を読み、PDFはページ単位、Excelはシート構造を確認してから範囲を読む。',

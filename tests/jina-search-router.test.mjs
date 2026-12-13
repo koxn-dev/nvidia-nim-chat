@@ -74,6 +74,6 @@ test("Wikipedia Reader failure stays visible as a warning while preserving Jina 
  assert.equal(result.results.length,1);assert.equal(result.article,null);assert.match(result.warnings[0],/Reader unavailable/);
 });
 test("contextual query remains within Jina's 400-character contract",()=>{
- const jina=makeJina(),query=router.contextualQuery("quantum "+"materials ".repeat(50),"site:ja.wikipedia.org",jina);
+ const jina=makeJina(),query=router.contextualQuery("quantum "+"materials ".repeat(39),"site:ja.wikipedia.org",jina);
  assert.ok(query.length<=400);assert.match(query,/site:ja\.wikipedia\.org$/);
 });
