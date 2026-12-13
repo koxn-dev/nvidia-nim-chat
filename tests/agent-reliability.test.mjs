@@ -11,7 +11,7 @@ const fixtures={
  calculate:{expression:"17 * 23"},get_current_time:{},fetch_url:{url:"https://example.com/"},
  search_web:{query:"test query"},search_papers:{query:"test paper"},search_wikipedia:{query:"test topic",language:"ja"},
  run_javascript:{code:"console.log(2 + 2)"},convert_units:{value:1,from:"km",to:"m"},analyze_text:{text:"A short test sentence."},
- inspect_json:{json:JSON.stringify({ok:true})},
+ inspect_json:{json:JSON.stringify({ok:true})},calculate_statistics:{values:[1,2,3],operation:"mean"},run_python:{code:"print(2 + 2)"},
  create_artifact:{format:"txt",filename:"result.txt",content:"done"},list_attachments:{},read_attachment:{file_name:"notes.txt"},
  search_attachment:{file_name:"notes.txt",query:"results"},read_pdf_page:{file_name:"paper.pdf",page:1},
  inspect_spreadsheet:{file_name:"data.xlsx"},read_spreadsheet_range:{file_name:"data.xlsx",sheet:"Sheet1",range:"A1:B2"}
