@@ -1,3 +1,11 @@
+## v2.21.0 — Agent reliability and recovery
+
+- Add a shared verified-tool execution boundary with elapsed-time measurement and explicit failure categories.
+- Retry transient failures at most once, and only for read-only/idempotent tools. Never automatically repeat Canvas mutations, Python execution, or artifact creation after an ambiguous failure.
+- Redact bearer credentials and NVIDIA API keys from tool error summaries before they enter execution logs.
+- Add deterministic mocked end-to-end workflows for research, attachments, data analysis, artifacts, and Canvas, plus schema checks for all 22 advertised tools.
+- Include tool execution durations and retry eligibility in the orchestration activity log.
+
 ## v2.20.0 — Per-tool operating intelligence
 
 - Add a dedicated operating guide to every advertised tool, including when to use it, when not to use it, argument construction, execution order, result verification, and common misuse.

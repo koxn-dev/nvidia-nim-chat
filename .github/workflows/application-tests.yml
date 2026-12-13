@@ -32,6 +32,7 @@ jobs:
           node --check math-worker.js
           node --check math-engine-client.js
           node --check orchestrator-tools.js
+          node --check agent-reliability.js
           node --check markdown.js
           node --check python-runner.js
           node --check python-worker.js

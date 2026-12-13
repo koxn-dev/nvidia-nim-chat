@@ -1613,15 +1613,12 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
     return {content:'同一引数の再試行を停止しました。直前のエラー: '+priorFailure.message,ok:false,blockedRetry:true};
    }
    try{
-    let content=await executeAutoToolCall(call,documentSources,state.controller?.signal);
-    const verification=NimOrchestratorTools.verifyToolResult(call.toolId,content);
-    if(!verification.ok){
-     const failure=new Error(verification.error||'ツール結果を検証できませんでした');
-     if(verification.status)failure.status=verification.status;
-     failure.retryable=NimNemotronAuto.isRetryableToolFailure(failure.message)||[408,425,429,500,502,503,504].includes(Number(failure.status));
-     throw failure;
-    }
-    content=verification.content;
+    const execution=await NimAgentReliability.runVerifiedTool(
+     call.toolId,
+     ()=>executeAutoToolCall(call,documentSources,state.controller?.signal),
+     NimOrchestratorTools.verifyToolResult
+    );
+    let content=execution.content;
     if(typeof content==='string'){
      try{
       const payload=JSON.parse(content);
@@ -1634,13 +1631,15 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
       }
      }catch(_){}
     }
-    return {content:String(content??''),ok:true};
+    return {content:String(content??''),ok:true,durationMs:execution.durationMs};
    }catch(error){
     if(error.name==='AbortError')throw error;
-    const message=String(error&&error.message||error).slice(0,500);
-    const retryable=typeof error.retryable==='boolean'?error.retryable:(NimNemotronAuto.isRetryableToolFailure(message)||[408,425,429,500,502,503,504].includes(Number(error&&error.status)));
-    if(signature)failedSignatures.set(signature,{attempts:(priorFailure&&priorFailure.attempts||0)+1,retryable,message});
-    return {content:'ツール実行エラー: '+message,ok:false,retryable:retryable&&(!priorFailure||priorFailure.attempts<1)};
+    const message=NimAgentReliability.sanitizeErrorMessage(error&&error.message||error,500);
+    const completedAttempts=priorFailure&&priorFailure.attempts||0;
+    const retry=NimAgentReliability.decideRetry(call.toolId,error,completedAttempts);
+    const attempts=completedAttempts+1;
+    if(signature)failedSignatures.set(signature,{attempts,retryable:retry.retry,message,kind:retry.kind});
+    return {content:'ツール実行エラー: '+message,ok:false,retryable:retry.retry,durationMs:Number(error&&error.durationMs)||0,failureKind:retry.kind,retryReason:retry.reason};
    }
   },{
    cache:seen,
@@ -1658,11 +1657,13 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
    const call=item.item,label=call.label||'ツール',content=item.result.content,ok=item.result.ok;
    if(item.reused)log('Tool · '+label,'','同じ引数の実行結果を再利用し、重複実行を省略しました。');
    totalExecuted++;
-   executed.push({name:label,ok,error:ok?'':content});if(executed.length>80)executed.shift();
+   executed.push({name:label,ok,error:ok?'':content,durationMs:Number(item.result.durationMs)||0,reused:!!item.reused,failureKind:item.result.failureKind||''});if(executed.length>80)executed.shift();
    evidence.push({tool:call.apiCall.function.name,label,arguments:call.apiCall.function.arguments,ok,output:String(content??'').slice(0,16000)});
    messages.push({role:'tool',tool_call_id:call.apiCall.id,name:call.apiCall.function.name,content:String(content??'').slice(0,16000)});
    const retryable=!!(item.result&&item.result.retryable);
-   log('Tool · '+label,'',ok?'実行結果をモデルへ返しました。':'失敗: '+String(content||'原因不明').replace(/\\s+/g,' ').slice(0,220)+(retryable?'（一時障害・同一引数の再試行は最大1回）':'（恒久エラー・同一引数の再試行は停止）'));
+   const timing=Number.isFinite(Number(item.result.durationMs))?' · '+NimAgentReliability.formatDuration(item.result.durationMs):'';
+   const retryNote=item.result.retryReason==='non_idempotent_tool'?'（副作用があるため自動再試行しません）':(item.result.failureKind==='transient'?'（一時障害）':'');
+   log('Tool · '+label,'',ok?'実行結果をモデルへ返しました。'+timing:'失敗: '+NimAgentReliability.sanitizeErrorMessage(content||'原因不明',220)+timing+retryNote+(retryable?'（読み取り系のみ1回再試行できます）':'（自動再試行なし）'));
   }
   if(deferred.length)messages.push({role:'user',content:'[Tool Budget] '+deferred.map(item=>item.name+'（'+item.reason+'）').join('、')+' は実行されていません。完了済みとして扱わず、残りの予算に合わせて作業を整理してください。'});
   const madeProgress=batchResults.some(item=>!item.reused&&item.result&&item.result.ok&&!item.result.blockedRetry);
@@ -1686,7 +1687,7 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
    break;
   }
  }
- const executionSummary=executed.slice(-80).map((item,index)=>(Math.max(1,totalExecuted-executed.length)+index+1)+'. '+item.name+' — '+(item.ok?'成功':'未完了: '+item.error)).join('\n');
+ const executionSummary=executed.slice(-80).map((item,index)=>(Math.max(1,totalExecuted-executed.length)+index+1)+'. '+item.name+' — '+(item.ok?'成功':'未完了: '+item.error)+(item.durationMs?' · '+NimAgentReliability.formatDuration(item.durationMs):'')+(item.reused?' · 再利用':'')).join('\\n');
  context.push('[AIツール実行ログ]\n'+(totalExecuted?executionSummary+(totalExecuted>executed.length?'\n（直近80件を表示。総実行数 '+totalExecuted+' 件）':''):'AIは追加ツールを必要と判断しませんでした。')+'\n実行モード: '+(continuousMode?'継続実行':'通常')+' / エージェント反復: '+roundsUsed+'/'+(continuousMode?'制限なし':budget.rounds)+'、ツール呼び出し: '+totalExecuted+'/'+(continuousMode?'制限なし':budget.calls));
  context.push(NimNemotronAuto.formatExecutionEvidence(evidence,18000));
  if(!continuousMode&&(roundsUsed>=budget.rounds||totalExecuted>=budget.calls))context.push('[ツール実行予算]\n通常モードの実行上限に到達しました。継続実行を有効にすると固定の総回数上限を解除できます。');

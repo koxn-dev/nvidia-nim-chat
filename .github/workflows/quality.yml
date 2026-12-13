@@ -27,4 +27,5 @@ jobs:
           node --check app.js
           node --check rich-content.js
           node --check orchestrator-tools.js
+          node --check agent-reliability.js
           node --check nemotron-auto.js
