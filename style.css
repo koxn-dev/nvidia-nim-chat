@@ -2514,3 +2514,30 @@ body{font-size:var(--ui-font-size);line-height:1.55}
 @media (max-height: 520px) {
   .composer-more-menu { max-height: min(58dvh, 260px); }
 }
+
+
+/* v2.19.2 — compact icon-only composer Tools */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.composer-more>summary{width:38px;height:38px;min-width:38px;padding:0}
+.composer-more>summary .material-symbols-rounded{font-size:20px}
+.composer-more-menu{display:flex;align-items:center;justify-content:center;gap:7px;width:max-content;min-width:0;max-width:calc(100vw - 24px);max-height:none;overflow:visible;padding:8px}
+.composer-more-menu .tool-button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:10px;font-size:0}
+.composer-more-menu .tool-button .material-symbols-rounded{font-size:21px;line-height:1}
+.composer-mode-row{display:contents}
+.composer-more-menu .agent-mode-chip{width:40px;flex:none}
+.composer-more-menu .agent-mode-chip.is-enabled{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)}
+.composer-more-menu .explain-toggle{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);cursor:pointer}
+.composer-more-menu .explain-toggle .material-symbols-rounded{font-size:21px;line-height:1}
+.composer-more-menu .explain-toggle:has(input:checked){border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent)}
+.composer-more-menu .explain-toggle:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.composer-more-menu .explain-toggle input{position:absolute;width:1px;height:1px;opacity:0}
+.composer-more-menu .explain-toggle input:focus-visible+ .material-symbols-rounded{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+@media(max-width:760px){
+  .composer-more>summary{width:42px;height:42px;min-width:42px}
+  .composer-more-menu{left:auto;right:0;max-width:calc(100vw - 20px);gap:6px;padding:7px}
+  .composer-more-menu .tool-button,.composer-more-menu .explain-toggle{width:40px;height:40px;min-width:40px}
+}
+@media(max-width:390px){
+  .composer-more-menu{gap:5px;padding:6px}
+  .composer-more-menu .tool-button,.composer-more-menu .explain-toggle{width:38px;height:38px;min-width:38px}
+}

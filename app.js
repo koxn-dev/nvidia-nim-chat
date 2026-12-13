@@ -776,6 +776,7 @@ function updateAgentModeControl(){
     :40;
   button.classList.toggle('is-enabled',enabled);
   button.setAttribute('aria-pressed',enabled?'true':'false');
+  button.setAttribute('aria-label',enabled?'継続実行をOFFにする':'継続実行をONにする');
   button.title=enabled
     ?'継続実行 ON：'+profile.label+'が完了まで処理します。停止ボタンで中断できます。'
     :'継続実行 OFF：通常の実行回数制限を使用します。';
