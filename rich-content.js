@@ -159,7 +159,8 @@
     const saveButton=document.getElementById('canvasSave'),previewTab=document.getElementById('canvasPreviewTab');
     const openFileButton=document.getElementById('canvasOpenFileButton'),openFileInput=document.getElementById('canvasOpenInput');
     const newCanvasButton=document.getElementById('canvasNewButton');
-    let autosaveTimer=null;
+    const createNewCanvasButton=document.getElementById('canvasCreateNewButton');
+    let autosaveTimer=null,persistInFlight=null;
     const codeTab=document.getElementById('canvasCodeTab'),expandButton=document.getElementById('canvasExpand'),copyButton=document.getElementById('canvasCopy');
     const footnote=document.querySelector('.canvas-panel-footnote');
     function setExpanded(expanded){
@@ -171,9 +172,9 @@
       codeTab.setAttribute('aria-selected',showPreview?'false':'true');previewView.hidden=!showPreview;editorView.hidden=showPreview;
       if(showPreview)renderPreview();
     }
-    function filename(){
-      let name=String(canvasState.title||'artifact').trim().replace(/[\\/:*?"<>|\\u0000-\\u001f]/g,'-').replace(/^\.+/,'').slice(0,100)||'artifact';
-      const ext=canvasState.type==='markdown'?'md':canvasState.type==='html'?'html':'txt';
+    function filename(title=canvasState.title,type=canvasState.type){
+      let name=String(title||'artifact').trim().replace(/[\\/:*?"<>|\\u0000-\\u001f]/g,'-').replace(/^\.+/,'').slice(0,100)||'artifact';
+      const ext=type==='markdown'?'md':type==='html'?'html':'txt';
       if(!/\.[a-z0-9]{1,10}$/i.test(name))name+='.'+ext;return name;
     }
     function renderPreview(){
@@ -194,22 +195,43 @@
       if(shell)shell.classList.add('canvas-open');panel.removeAttribute('inert');panel.classList.add('is-open');panel.setAttribute('aria-hidden','false');
     }
     async function persistDraft(){
+      if(persistInFlight)return persistInFlight;
       if(!root.NimFileLab||typeof root.NimFileLab.store!=='function')throw new Error('ローカル保存領域を利用できません');
-      const blob=new Blob([canvasState.source],{type:canvasState.type==='html'?'text/html;charset=utf-8':canvasState.type==='markdown'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8'});
-      const file=new File([blob],filename(),{type:blob.type,lastModified:Date.now()});
-      const previous=canvasState.savedBlobId,next=await root.NimFileLab.store(file);
-      canvasState.savedBlobId=next;
-      try{localStorage.setItem('nim-studio.v3.canvasDraft',JSON.stringify({blobId:next,title:canvasState.title,type:canvasState.type,updatedAt:Date.now()}));}catch(_){}
-      if(previous&&previous!==next)root.NimFileLab.remove(previous).catch(()=>{});
-      canvasState.dirty=false;
-      if(footnote)footnote.textContent='自動保存済み · '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-      return blob;
+      const snapshot={source:canvasState.source,title:canvasState.title,type:canvasState.type};
+      const blob=new Blob([snapshot.source],{type:snapshot.type==='html'?'text/html;charset=utf-8':snapshot.type==='markdown'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8'});
+      const file=new File([blob],filename(snapshot.title,snapshot.type),{type:blob.type,lastModified:Date.now()});
+      const previous=canvasState.savedBlobId;
+      const task=(async()=>{
+        const next=await root.NimFileLab.store(file);
+        canvasState.savedBlobId=next;
+        try{localStorage.setItem('nim-studio.v3.canvasDraft',JSON.stringify({blobId:next,title:snapshot.title,type:snapshot.type,updatedAt:Date.now()}));}catch(_){}
+        if(previous&&previous!==next)root.NimFileLab.remove(previous).catch(()=>{});
+        if(canvasState.source===snapshot.source&&canvasState.title===snapshot.title&&canvasState.type===snapshot.type){
+          canvasState.dirty=false;
+          if(footnote)footnote.textContent='下書き保存済み · '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+        }else{
+          canvasState.dirty=true;scheduleAutosave();
+        }
+        return blob;
+      })();
+      persistInFlight=task;
+      try{return await task;}finally{if(persistInFlight===task)persistInFlight=null;}
     }
     async function save(){
       try{
-        const blob=await persistDraft(),url=URL.createObjectURL(blob),link=document.createElement('a');
-        link.href=url;link.download=filename();link.hidden=true;document.body.append(link);link.click();link.remove();
+        const snapshot={source:canvasState.source,title:canvasState.title,type:canvasState.type};
+        const mime=snapshot.type==='html'?'text/html;charset=utf-8':snapshot.type==='markdown'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8';
+        const blob=new Blob([snapshot.source],{type:mime});
+        if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}
+        if(canvasState.dirty||!canvasState.savedBlobId)await persistDraft();
+        if(canvasState.dirty){
+          if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}
+          await persistDraft();
+        }
+        const url=URL.createObjectURL(blob),link=document.createElement('a');
+        link.href=url;link.download=filename(snapshot.title,snapshot.type);link.hidden=true;document.body.append(link);link.click();link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),1000);
+        if(footnote)footnote.textContent='ファイルをダウンロードしました · 下書き保存済み';
       }catch(error){if(footnote)footnote.textContent='保存できませんでした: '+String(error.message||error);}
     }
     function scheduleAutosave(){
@@ -220,28 +242,36 @@
       if(canvasState.dirty&&canvasState.key!==key&&!confirm('現在のCanvasには未保存の変更があります。切り替えてもよいですか？'))return false;
       if(autosaveTimer)clearTimeout(autosaveTimer);autosaveTimer=null;
       canvasState.key=key;canvasState.type=data.type||'code';canvasState.title=data.title||'Untitled';canvasState.source=String(data.content??'');canvasState.dirty=false;canvasState.savedBlobId=String(data.savedBlobId||'');
-      titleNode.textContent=canvasState.title;editor.value=canvasState.source;setTab('preview');showPanel();
+      titleNode.value=canvasState.title;editor.value=canvasState.source;setTab('preview');showPanel();
       if(footnote)footnote.textContent=canvasState.savedBlobId?'ローカル下書きを復元しました':'新しいCanvas · 編集内容は自動保存されます';
       return true;
     }
     function updateCanvas(data){
       if(!canvasState.key){loadCanvas(data,'canvas-agent-'+Date.now());return getCanvasSnapshot();}
       canvasState.type=data.type||canvasState.type;canvasState.title=data.title||canvasState.title;canvasState.source=String(data.content??'');canvasState.dirty=true;
-      titleNode.textContent=canvasState.title;editor.value=canvasState.source;setTab('preview');showPanel();
+      titleNode.value=canvasState.title;editor.value=canvasState.source;setTab('preview');showPanel();
       if(footnote)footnote.textContent='AIがCanvasを更新しました · 自動保存中';scheduleAutosave();
       return getCanvasSnapshot();
     }
     function getCanvasSnapshot(){return {open:canvasState.open,key:canvasState.key,type:canvasState.type,title:canvasState.title,content:canvasState.source,dirty:canvasState.dirty,savedBlobId:canvasState.savedBlobId};}
     function blankHtml(){return ['<!doctype html>','<html lang="ja">','<head>','  <meta charset="utf-8">','  <meta name="viewport" content="width=device-width, initial-scale=1">','  <title>新しいCanvas</title>','  <style>body{font-family:system-ui,sans-serif;padding:2rem;line-height:1.6}</style>','</head>','<body>','  <h1>Hello, Canvas!</h1>','  <p>ここから編集を始めましょう。</p>','</body>','</html>'].join('\n');}
-    async function newCanvas(){
-      if(canvasState.open){
-        loadCanvas({type:'html',title:'新しいCanvas.html',content:blankHtml()},'canvas-new-'+Date.now());return;
-      }
+    async function restoreDraft(){
       let draft=null;try{draft=JSON.parse(localStorage.getItem('nim-studio.v3.canvasDraft')||'null');}catch(_){}
-      if(draft&&draft.blobId&&root.NimFileLab){
-        try{const blob=await root.NimFileLab.get(draft.blobId);if(blob){const content=await blob.text();if(loadCanvas({type:draft.type||'html',title:draft.title||'Canvas',content,savedBlobId:draft.blobId},'canvas-draft-'+draft.blobId))return;}}catch(_){}
-      }
+      if(!draft||!draft.blobId||!root.NimFileLab)return false;
+      try{
+        const blob=await root.NimFileLab.get(draft.blobId);
+        if(!blob)return false;
+        const content=await blob.text();
+        return loadCanvas({type:draft.type||'html',title:draft.title||'Canvas',content,savedBlobId:draft.blobId},'canvas-draft-'+draft.blobId);
+      }catch(_){return false;}
+    }
+    function newCanvas(){
       loadCanvas({type:'html',title:'新しいCanvas.html',content:blankHtml()},'canvas-new-'+Date.now());
+    }
+    async function openWorkspace(){
+      if(canvasState.key){showPanel();return;}
+      if(await restoreDraft())return;
+      newCanvas();
     }
     async function openLocalFile(file){
       if(!file)return;
@@ -250,11 +280,10 @@
       if(!['html','htm','md','markdown','txt','js','mjs','ts','css','json','py','svg','xml','csv','yaml','yml'].includes(ext)){if(footnote)footnote.textContent='この形式はCanvasで直接編集できません';return;}
       const content=await file.text();loadCanvas({type,title:file.name,content},'canvas-file-'+Date.now());
     }
+    titleNode.addEventListener('input',()=>{canvasState.title=titleNode.value;canvasState.dirty=true;if(footnote)footnote.textContent='名前を変更 · 自動保存中';scheduleAutosave();});
+    titleNode.addEventListener('blur',()=>{if(!titleNode.value.trim()){titleNode.value='Untitled artifact';canvasState.title=titleNode.value;canvasState.dirty=true;scheduleAutosave();}});
     editor.addEventListener('input',()=>{canvasState.source=editor.value;canvasState.dirty=true;if(footnote)footnote.textContent='変更を検出 · 自動保存中';scheduleAutosave();});
     editor.addEventListener('keydown',event=>{
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
-        event.preventDefault();save();return;
-      }
       if(event.key==='Tab'){
         event.preventDefault();const start=editor.selectionStart,end=editor.selectionEnd;
         editor.setRangeText('  ',start,end,'end');editor.dispatchEvent(new Event('input',{bubbles:true}));
@@ -285,7 +314,16 @@
       if(shell){shell.classList.remove('canvas-open');shell.classList.remove('canvas-expanded');}setExpanded(false);
       panel.setAttribute('inert','');panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');
     });
+    function flushAutosave(){
+      if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}
+      if(canvasState.dirty)persistDraft().catch(error=>{if(footnote)footnote.textContent='自動保存エラー: '+String(error.message||error);});
+    }
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAutosave();});
+    root.addEventListener('pagehide',flushAutosave);
     document.addEventListener('keydown',event=>{
+      if(canvasState.open&&panel.contains(document.activeElement)&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
+        event.preventDefault();save();return;
+      }
       if(event.key==='Escape'&&canvasState.open&&!document.getElementById('artifactViewer')?.open){
         if(document.getElementById('appShell')?.classList.contains('canvas-expanded'))setExpanded(false);
         else closeButton.click();
@@ -293,7 +331,8 @@
     });
     saveButton.addEventListener('click',save);
     if(openFileButton&&openFileInput){openFileButton.addEventListener('click',()=>openFileInput.click());openFileInput.addEventListener('change',()=>{const file=openFileInput.files&&openFileInput.files[0];openLocalFile(file).catch(error=>{if(footnote)footnote.textContent='ファイルを開けませんでした: '+String(error.message||error);});openFileInput.value='';});}
-    if(newCanvasButton)newCanvasButton.addEventListener('click',()=>newCanvas());
+    if(newCanvasButton)newCanvasButton.addEventListener('click',()=>openWorkspace());
+    if(createNewCanvasButton)createNewCanvasButton.addEventListener('click',()=>newCanvas());
     panel._loadCanvas=loadCanvas;panel._showCanvas=showPanel;panel._renderPreview=renderPreview;panel._setCanvasTab=setTab;panel._updateCanvas=updateCanvas;panel._getCanvasSnapshot=getCanvasSnapshot;panel._newCanvas=newCanvas;
   }
   if(typeof document!=='undefined'){

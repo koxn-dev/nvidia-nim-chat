@@ -2090,3 +2090,27 @@ body{font-size:var(--ui-font-size);line-height:1.55}
 @media(prefers-reduced-motion:reduce){
   .welcome-prompt{transition:none}
 }
+
+
+/* v2.17.0 — Canvas workspace controls */
+.canvas-panel-title-wrap input{
+  display:block;width:min(32vw,420px);max-width:100%;min-width:0;margin:3px 0 0 -5px;
+  padding:3px 5px;border:1px solid transparent;border-radius:6px;background:transparent;
+  color:#e8ebef;font-family:inherit;font-size:16px;font-weight:650;line-height:1.35;outline:none;
+}
+.canvas-panel-title-wrap input:hover{border-color:#343e48}
+.canvas-panel-title-wrap input:focus{border-color:var(--accent-border);background:#171d24}
+.canvas-tabbar{display:flex;align-items:center;gap:5px;padding:10px 14px 0;border-bottom:1px solid #2b3037;flex:none}
+.canvas-tab-group{display:flex;align-items:center;gap:5px;min-width:0}
+.canvas-tab-create{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;margin-left:auto;
+  padding:6px 11px;border:1px solid #3a4651;border-radius:7px;background:#1a2026;color:#b7c1cb;font-size:11px;
+}
+.canvas-tab-create:hover{border-color:var(--accent-border);color:var(--accent)}
+.canvas-tab-create svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+@media(max-width:520px){
+  .canvas-panel-title-wrap input{width:min(28vw,180px);font-size:14px}
+  .canvas-panel-actions{gap:1px}
+  .canvas-icon-button{width:32px;height:32px}
+  .canvas-tab-create{padding-inline:8px}
+}

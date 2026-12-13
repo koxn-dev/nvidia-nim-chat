@@ -1,3 +1,11 @@
+## v2.17.0 — Canvas workspace usability
+
+- Separate opening the existing Canvas workspace from creating a blank new Canvas. The composer button reopens the in-memory workspace or restores the last locally saved draft after a reload.
+- Make the Canvas title editable and autosave title changes together with source changes.
+- Add an explicit New Canvas control beside the Preview / Code tabs and correct the tablist grouping semantics.
+- Clarify that the save action downloads a file while draft autosave is stored locally. Add a Canvas-wide Ctrl/Cmd+S shortcut and best-effort autosave flush when the page is hidden or unloaded.
+- Serialize overlapping draft saves and only mark the editor clean when the exact saved snapshot is still current.
+
 ## v2.16.0 — Easier workspace actions
 
 - Replace generic welcome prompts with direct actions for creating a Canvas, attaching a file for analysis, starting web research, and Python analysis.
