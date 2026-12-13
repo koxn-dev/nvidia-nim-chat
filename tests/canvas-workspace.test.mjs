@@ -8,6 +8,7 @@ const auto = readFileSync(new URL("../nemotron-auto.js", import.meta.url), "utf8
 const orchestrator = readFileSync(new URL("../orchestrator-tools.js", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
 
 test("Canvas can be created independently and opened from the composer", () => {
   assert.match(index, /id="canvasNewButton"/);
@@ -42,6 +43,13 @@ test("Canvas-oriented requests are routed to cross-tool workflow", () => {
 });
 
 test("Canvas workspace release metadata is aligned", () => {
-  assert.equal(pkg.version, "2.19.7");
+  assert.equal(pkg.version, "2.19.8");
   assert.match(index, /app\.js\?v=2\.19\.7/);
+});
+
+test("Canvas preview surfaces do not inherit the full-width source editor layout", () => {
+  assert.match(css, /\.canvas-preview>\.kotoha-sandbox-frame\{[^}]*max-width:760px/s);
+  assert.match(css, /\.canvas-preview>\.canvas-markdown-render\{[^}]*max-width:760px/s);
+  assert.match(css, /\.canvas-preview>\.canvas-code-preview\{[^}]*width:fit-content/s);
+  assert.match(css, /\.canvas-editor-view #canvasEditor\{[^}]*width:100%/s);
 });
