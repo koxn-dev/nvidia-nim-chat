@@ -45,7 +45,7 @@ test('starts Pyodide in a module Worker and receives a completed execution resul
  globalThis.document={baseURI:'https://studio.example/'};
  const result=await runner.execute({code:'print(6 * 7)'});
  assert.equal(created.length,1);
- assert.match(created[0].url,/python-worker\.js\?v=2\.19\.3$/);
+ assert.match(created[0].url,/python-worker\.js\?v=2\.19\.4$/);
  assert.equal(created[0].options.type,'module');
  assert.equal(result.stdout,'42\\n');
  assert.deepEqual(result.files,[]);
