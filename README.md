@@ -1,3 +1,11 @@
+## v2.22.0 — Full Canvas workspace
+
+- Add side-by-side live preview and source editing, plus a format selector for HTML, Markdown, and code.
+- Keep multiple local Canvas drafts in IndexedDB with a recent-drafts switcher; persist the current draft before changing documents or closing the workspace.
+- Make exports consistent with the latest editor contents and continue to offer downloads when local draft storage is unavailable.
+- Add automatic preview refresh for split mode, smarter indentation shortcuts, and clearer save-state feedback.
+- Refresh an AI-generated Canvas as streaming content arrives without overwriting local unsaved edits.
+
 ## v2.21.0 — Agent reliability and recovery
 
 - Add a shared verified-tool execution boundary with elapsed-time measurement and explicit failure categories.

@@ -45,8 +45,8 @@ test("Canvas-oriented requests are routed to cross-tool workflow", () => {
 });
 
 test("Canvas workspace release metadata is aligned", () => {
-  assert.equal(pkg.version, "2.21.0");
-  assert.match(index, /app\.js\?v=2\.21\.0/);
+  assert.equal(pkg.version, "2.22.0");
+  assert.match(index, /app\.js\?v=2\.22\.0/);
 });
 
 test("Canvas preview surfaces do not inherit the full-width source editor layout", () => {
@@ -54,4 +54,29 @@ test("Canvas preview surfaces do not inherit the full-width source editor layout
   assert.match(css, /\.canvas-preview>\.canvas-markdown-render\{[^}]*max-width:760px/s);
   assert.match(css, /\.canvas-preview>\.canvas-code-preview\{[^}]*width:fit-content/s);
   assert.match(css, /\.canvas-editor-view #canvasEditor\{[^}]*width:100%/s);
+});
+
+
+test("Canvas supports split editing, recent drafts and a type selector", () => {
+  assert.match(index, /id="canvasSplitTab"/);
+  assert.match(index, /id="canvasDraftSelect"/);
+  assert.match(index, /id="canvasTypeSelect"/);
+  assert.match(css, /\.app-shell\.canvas-split \.canvas-panel\s*\{/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\);/);
+  assert.match(rich, /DRAFT_INDEX_KEY='nim-studio\.v4\.canvasDrafts'/);
+});
+
+test("Canvas can update streaming content while preserving a user's dirty version", () => {
+  assert.match(rich, /reusedNode&&canvasState\.key===key&&!canvasState\.dirty/);
+  assert.match(rich, /手元で編集中の内容を保護しました/);
+});
+
+test("Canvas switches and closes only after the dirty draft has been persisted", () => {
+  const start=rich.indexOf("async function loadCanvas(data,key)");
+  const end=rich.indexOf("function markEdited",start);
+  const load=rich.slice(start,end);
+  assert.ok(load.indexOf("await persistDraft()")<load.indexOf("canvasState.key=nextKey"));
+  assert.match(rich, /panel\.removeAttribute\('inert'\)/);
+  assert.match(rich, /未保存の変更をローカル下書きに保存してCanvasを閉じますか/);
 });
