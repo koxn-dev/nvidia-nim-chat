@@ -1,3 +1,9 @@
+## v2.19.5 — Centered welcome greeting
+
+- Center the welcome title, assistant message, fallback status, and date/time as one compact intro block while leaving quick-start cards aligned to the workspace column.
+- Tune spacing and text sizing for mobile without changing the message feed or composer layout.
+- Synchronize application and Python Worker cache versions with the package release and add welcome-layout regression coverage.
+
 ## v2.19.4 — Sidebar collapsed by default
 
 - Start with the navigation sidebar closed on desktop and mobile; keep the initial button state and accessible label synchronized.

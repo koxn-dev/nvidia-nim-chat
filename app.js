@@ -810,11 +810,13 @@ function renderComposerControls(chat=activeChat()) {
   el.explainSummary.checked=chat&&typeof chat.explainSummary==='boolean'?chat.explainSummary:state.ui.defaultExplainSummary!==false;
 }
 function welcomeMarkup(){return `<div class="welcome">
-        <span class="welcome-eyebrow">KOTOHA WORKSPACE</span>
-        <h1 id="welcomeGreeting">こんにちは。</h1>
-        <p class="welcome-copy" id="welcomeMessage">調べものも、数式も、プログラミングも。やりたいことをそのまま入力できます。</p>
-        <p class="welcome-status" id="welcomeStatus" role="status">準備完了</p>
-        <p class="welcome-context" id="welcomeContext" aria-live="polite"></p>
+        <div class="welcome-intro">
+          <span class="welcome-eyebrow">KOTOHA WORKSPACE</span>
+          <h1 id="welcomeGreeting">こんにちは。</h1>
+          <p class="welcome-copy" id="welcomeMessage">調べものも、数式も、プログラミングも。やりたいことをそのまま入力できます。</p>
+          <p class="welcome-status" id="welcomeStatus" role="status">準備完了</p>
+          <p class="welcome-context" id="welcomeContext" aria-live="polite"></p>
+        </div>
         <div class="welcome-section-head"><span>よく使う作業</span><span class="welcome-section-meta">QUICK START</span></div>
         <div class="welcome-suggestions" aria-label="作業を始める">
           <button type="button" class="welcome-prompt" data-action="canvas-new" aria-label="Canvasを作成">

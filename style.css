@@ -2625,7 +2625,7 @@ html,body{
 }
 
 
-/* v2.19.4 — keep Canvas usable while the default sidebar is collapsed */
+/* v2.19.5 — keep Canvas usable while the default sidebar is collapsed */
 @media (min-width:761px){
   .app-shell.sidebar-collapsed.canvas-open{
     grid-template-columns:0 minmax(0,1fr) minmax(340px,min(44vw,680px))!important;
@@ -2635,4 +2635,51 @@ html,body{
   .app-shell.sidebar-collapsed.canvas-open{
     grid-template-columns:0 minmax(300px,1fr) minmax(320px,40vw)!important;
   }
+}
+
+
+/* v2.19.5 — center and tighten the welcome greeting block */
+.welcome-intro{
+  width:100%;
+  max-width:700px;
+  margin:0 auto;
+  text-align:center;
+}
+.welcome-intro .welcome-eyebrow{
+  display:flex;
+  justify-content:center;
+  width:fit-content;
+  max-width:100%;
+  margin:0 auto 11px;
+}
+.welcome-intro h1{
+  margin:0 0 12px;
+  text-align:center;
+}
+.welcome-intro .welcome-copy{
+  max-width:580px;
+  margin:0 auto;
+  text-align:center;
+}
+.welcome-intro .welcome-status{
+  width:fit-content;
+  max-width:100%;
+  margin:15px auto 0;
+  text-align:center;
+}
+.welcome-intro .welcome-context{
+  margin:8px auto 0;
+  text-align:center;
+  line-height:1.6;
+  font-variant-numeric:tabular-nums;
+}
+.welcome-intro .welcome-context a{white-space:nowrap}
+.welcome-intro + .welcome-section-head{margin-top:28px}
+@media(max-width:760px){
+  .welcome-intro .welcome-eyebrow{margin-bottom:9px;font-size:9px}
+  .welcome-intro h1{margin-bottom:10px}
+  .welcome-intro .welcome-copy{max-width:34rem;font-size:12px;line-height:1.65}
+  .welcome-intro .welcome-status{margin-top:13px;font-size:10px}
+  .welcome-intro .welcome-context{margin-top:7px;font-size:10px;overflow-wrap:anywhere}
+  .welcome-intro + .welcome-section-head{margin-top:22px}
 }
