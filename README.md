@@ -1,3 +1,9 @@
+## v2.19.6 — Welcome screen fits without scrolling
+
+- Mark the empty welcome state separately so it can use a fixed, non-scrollable viewport while normal chat responses retain their own scroll area.
+- Adapt welcome typography, spacing, and quick-start cards to available height and width, including short screens and mobile keyboard viewport changes.
+- Track VisualViewport resize events and keep the application shell within the visible viewport.
+
 ## v2.19.5 — Centered welcome greeting
 
 - Center the welcome title, assistant message, fallback status, and date/time as one compact intro block while leaving quick-start cards aligned to the workspace column.
