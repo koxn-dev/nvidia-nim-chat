@@ -2498,10 +2498,12 @@ function wire() {
   $('#clearKey').addEventListener('click',()=>{
     state.config.key='';
     state.config.keys=[];
+    state.config.jinaKey='';
     state.ui.apiKeyCursor=0;
     localStorage.removeItem(OLD+'.config');
     $('#key').value='';
     $('#keyPool').value='';
+    $('#jinaKey').value='';
     el.model.disabled=true;
     el.model.replaceChildren(new Option('APIキーを設定してください',''));
     state.models=[];

@@ -6,6 +6,7 @@
   const MAX_QUERY_LENGTH = 400;
   const MAX_RESULTS = 8;
   const MAX_TEXT_LENGTH = 24000;
+  const MAX_RESPONSE_BYTES = 1024 * 1024;
   const JAPANESE_PATTERN = /[ぁ-んァ-ヶ一-龠]/;
 
   function makeError(message, status, retryable) {
@@ -69,8 +70,41 @@
     return url;
   }
 
+  async function readLimitedResponseText(response, label) {
+    const declaredLength = Number(response.headers && response.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
+      if (response.body) await response.body.cancel().catch(() => {});
+      throw makeError(label + "の応答がサイズ上限（1 MiB）を超えています。", 413, false);
+    }
+    if (!response.body) return response.text();
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > MAX_RESPONSE_BYTES) {
+          await reader.cancel("Jina response exceeded 1 MiB.").catch(() => {});
+          throw makeError(label + "の応答がサイズ上限（1 MiB）を超えています。", 413, false);
+        }
+        chunks.push(part.value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
   async function readJsonResponse(response, label) {
-    const raw = await response.text();
+    const raw = await readLimitedResponseText(response, label);
     let data = null;
     try { data = raw ? JSON.parse(raw) : null; } catch (_) {}
     if (!response.ok) {
@@ -171,7 +205,8 @@
       headers: {
         "Accept": "application/json",
         "Authorization": "Bearer " + key,
-        "X-Respond-With": "markdown"
+        "X-Respond-With": "markdown",
+        "X-Token-Budget": "8000"
       },
       signal
     });
