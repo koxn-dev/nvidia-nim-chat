@@ -33,3 +33,14 @@ test("delete-all-keys action clears NVIDIA and Jina keys from state, inputs and 
   assert.match(handler, /persist\(\)/);
   assert.match(html, /id="clearKey">すべてのAPIキーを削除/);
 });
+
+test("Jina settings explain that all search families require Jina and have no silent fallback", () => {
+  assert.match(html, /Web・ニュース・画像・論文・Wikipedia検索/);
+  assert.match(html, /別エンジンやWorkerへ自動切替しません/);
+});
+
+test("Jina search router is loaded after both provider clients and before the app", () => {
+  assert.ok(html.indexOf("jina-search.js") < html.indexOf("jina-search-router.js"));
+  assert.ok(html.indexOf("research-search.js") < html.indexOf("jina-search-router.js"));
+  assert.ok(html.indexOf("jina-search-router.js") < html.indexOf("app.js"));
+});

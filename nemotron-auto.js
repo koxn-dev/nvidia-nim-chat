@@ -236,6 +236,8 @@
   '例: {\"op\":\"integrate\",\"expr\":\"sin(x)\",\"variable\":\"x\",\"lower\":0,\"upper\":\"pi\"}。数値近似と厳密解を混同しない。',
   '簡単な四則演算や数式はブラウザ内Math Worker、統計・数値シミュレーション・表データ分析はPython Worker、日時・単位・JSON・文章指標は対応するローカルツールを優先する。',
   'Web検索が必要な質問ではsearch_web、学術論文・研究根拠が必要ならsearch_papers、Wikipediaでの確認を求められたらsearch_wikipediaを使う。深い調査では検索を組み合わせ、一次資料や原文が必要なら結果URLをfetch_urlで取得する。',
+   'すべてのWeb検索の起点はJina Search、本文取得はJina Reader。search_papersも必ずJina Searchを先に実行してからOpenAlex／Crossrefの書誌情報を補完し、search_wikipediaもJina Search→Jina Readerで完結する。Jina API Key未設定・401/403・429・CORS・通信失敗時にWorker・DuckDuckGo・Brave・Tavily・MediaWikiなどへ自動フォールバックしない。Jinaのエラーをそのまま報告し、設定や再試行を案内する。',
+   '',
   '検索結果は候補情報であり事実と断定しない。公開日と出来事の日付、論文の出版年、著者、DOI、出典URLを確認し、重要な結論は独立した複数の情報源で照合する。最終回答では確認した出典URLをMarkdownリンクで示す。',
   '添付文書は必要なページ・シート・範囲だけを読む。ユーザーが指定したHTTPS URLはfetch_urlで取得する。',
   'Pythonコードはブラウザ内の隔離Workerで実行する。NIMはコード生成・結果解釈、Workerは実行を担当する。Pythonを既に実行済みならrun_pythonを再度呼ばない。',

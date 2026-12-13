@@ -1,4 +1,11 @@
-## v2.26.0 — Search reliability and routing fixes
+## v2.27.0 — Jina-first search architecture
+
+- Make Jina Search the mandatory first and primary search engine for Web, news, images, academic discovery, and Wikipedia discovery; use Jina Reader for page-body retrieval.
+- Remove automatic search-provider and Cloudflare Worker fallbacks. Missing keys, authentication/permission failures, rate limits, CORS errors, and network failures remain visible as Jina errors instead of being silently replaced by another engine.
+- Run OpenAlex and Crossref only after a successful Jina academic search, as bibliographic metadata enrichment. A metadata-provider failure preserves Jina results and is reported as a warning.
+- Route Wikipedia lookup through Jina Search with a language-specific domain scope, then retrieve the selected article through Jina Reader. Do not silently use MediaWiki or Worker search.
+- Add regression tests for provider priority, call ordering, error visibility, partial enrichment, and Wikipedia Reader use.
+
 
 - Add bounded 15-second Jina request timeouts, one transient retry with Retry-After support, 1 MiB response limits, short-lived result caching, and a valid empty-results response.
 - Add Jina search types for web/news/images and clearer diagnostics while keeping Pages-to-Jina direct requests and the user-provided browser API key.
@@ -397,7 +404,7 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 
 - NVIDIA NIMの `GET /v1/models` からモデル一覧を取得。メインのモデル選択欄には、チャット応答まで成功確認したモデルだけを表示
 - 未確認モデルは設定画面から1モデルずつ短いテストリクエストで確認。一括テストによる不要なAPI消費を避けます
-- NVIDIA Hosted API Catalogの `GET /v1/models` と `POST /v1/chat/completions` はGitHub Pagesからの直接接続を優先し、ブラウザーCORSで接続できない場合のみCloudflare Workerへフォールバックする。一般Web検索はJina Search、ページ本文取得はJina Reader、論文検索はOpenAlex + Crossref、Wikipedia検索はMediaWiki APIへそれぞれブラウザーから直接接続する。
+- NVIDIA Hosted API Catalogの `GET /v1/models` と `POST /v1/chat/completions` はGitHub Pagesからの直接接続を優先し、ブラウザーCORSで接続できない場合のみCloudflare Workerへフォールバックする。Web・ニュース・画像・論文・Wikipediaの検索はJina Searchを必ず先に使い、本文取得はJina Readerを使う。OpenAlex／CrossrefはJina Search成功後の書誌情報補完専用とする。
 - ストリーミング／通常応答の切り替え、生成の中断
 - System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences
 - 対応モデルでの Reasoning Effort、Log probabilities
@@ -430,13 +437,13 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 
 ## 検索機能（v2.8.10）
 
-- 一般Web検索: GitHub PagesからJina Searchへ直接接続します。Jina API Keyは設定画面でユーザー自身が入力し、LocalStorageに保存します。
-- 論文検索: OpenAlexとCrossrefを並列検索し、DOI・タイトルで重複を統合。著者、出版年、掲載誌、被引用数、Open Access URLなどを返します。出版年の絞り込みも可能です。
-- Wikipedia: MediaWiki APIで日本語／英語を検索し、記事URLと導入本文を取得します。言語autoは検索語の文字種から日本語／英語を選びます。
+- 一般Web・ニュース・画像検索: GitHub PagesからJina Searchへ直接接続します。Jina API Keyは設定画面でユーザー自身が入力し、LocalStorageに保存します。
+- 論文検索: Jina Searchで候補を先に発見し、OpenAlex／Crossrefは著者・出版年・掲載誌・DOI・被引用数・Open Access URLなどの書誌情報を補完します。出版年の絞り込みも可能です。
+- Wikipedia: Jina Searchで日本語／英語のWikipedia記事候補を探し、Jina Readerで本文を取得します。言語autoは検索語の文字種から選びます。
 - Nemotron Autoは依頼内容に応じて検索ツールを選び、必要な原文はfetch_urlで追加取得します。検索結果は候補情報として扱い、重要な結論は複数ソースで照合し、出典URLを最終回答に含めるよう指示します。
-- 論文検索はOpenAlexとCrossrefへブラウザーから直接並列接続します。片方のAPIだけ失敗した場合は部分結果を残し、両方失敗した場合のみ既存Worker検索ルートへフォールバックします。
+- OpenAlex／CrossrefはJina Search成功後に書誌情報の補完としてだけ実行します。片方または両方が失敗してもJinaの検索結果を保持し、補完失敗を警告として返します。
 - WikipediaはMediaWiki Action APIへ直接接続し、匿名CORS用の `origin=*` を付与します。直接接続が失敗した場合はWorkerへフォールバックします。
-- 直接検索はタイムアウト・応答サイズ制限・検索語と件数の検証を行います。Workerの旧検索ルートはフォールバックと旧クライアント互換用に残します。
+- Jina Search／Readerはタイムアウト・応答サイズ制限・検索語と件数の検証を行います。検索経路はJinaに固定し、Worker・DuckDuckGo・Brave・Tavily・MediaWiki APIへの自動フォールバックは行いません。
 
 ## 接続アーキテクチャ
 
@@ -444,10 +451,10 @@ GitHub Pagesのブラウザーから外部APIへ直接接続する構成を基�
 
 - NVIDIA Hosted APIの直接接続先は `https://integrate.api.nvidia.com/v1` です。モデル一覧とChat CompletionsはPagesからの直接通信を先に試し、ブラウザー側のネットワーク/CORSエラー時のみ設定済みWorkerへ切り替えます。401・403・404・429などのHTTP/APIエラーは直接接続の結果として扱い、Workerで隠しません。
 - NVCF画像Asset APIと署名付きS3アップロードも直接接続を先に試します。ブラウザーのネットワーク/CORSエラー時のみWorker経由アップロードに切り替えます。署名付きURLはHTTPSかつAmazon AWSホストであることを検証します。
-- Jina Search/Reader、OpenAlex、Crossref、Wikipedia、Open-Meteoの検索・取得処理はブラウザーから各提供元へ直接接続します。論文・Wikipedia検索のWorker経路はフォールバックと旧クライアント互換用に残しています。
+- Jina Search／Reader、OpenAlex、Crossref、Open-Meteoの検索・取得処理はブラウザーから各提供元へ直接接続します。検索の起点はJinaに固定し、OpenAlex／Crossrefは論文書誌情報の補完に限定します。検索目的でCloudflare Workerは経由しません。
 - Workerフォールバックは `https://nim-studio-proxy.study-eval-demo.workers.dev/v1` を既定にします。独自のOpenAI互換APIを設定した場合は、その接続先を使用し、NVIDIA標準ホストへの自動切り替えは行いません。
 - Workerを使う場合は、GitHub PagesのOriginとローカル開発用Originだけを許可します。別の公開ドメインでは `worker/index.js` の `ALLOWED_ORIGINS` を更新してください。
-- NVIDIAおよびJinaのAPIキーはブラウザーのLocalStorageに保存され、暗号化されません。Pagesから直接送信する場合は対象API提供元へ送信され、Workerへフォールバックする場合はWorker経由で送信されます。共有端末では使用後に削除してください。
+- NVIDIAおよびJinaのAPIキーはブラウザーのLocalStorageに保存され、暗号化されません。Jina API Keyと検索語・取得対象URLはJinaへGitHub Pagesから直接送信されます。検索はWorkerへフォールバックしません。共有端末では使用後に削除してください。
 - 直接接続の成否はブラウザーCORSとAPI権限に依存します。CIは通信構成とフォールバックをモックで検証しますが、実APIへの実ブラウザー通信を保証するものではありません。
 - Workerは汎用URLプロキシではなく、上記2つのAPIパスとBearer認証だけを受け付けます。
 - Cloudflare Rate Limitingは接続元IP単位とNVIDIA API Key単位の両方で適用します。チャットはNIM_CHAT_LIMIT（1分あたり45回）、モデル一覧はNIM_MODELS_LIMIT（1分あたり12回）、画像AssetアップロードはNIM_ASSET_LIMIT（1分あたり6回）です。NVIDIA API Key単位の制限キーにはSHA-256フィンガープリントを使い、元のキーはレート制限識別子として保存・記録しません。検索はNVIDIA APIキー不要で、接続元IP単位のNIM_SEARCH_LIMIT（1分あたり12回）を適用します。
@@ -562,7 +569,7 @@ Nemotron Autoは、Omni・Super VL・Ultraの必須3モデルがNVIDIA NIMの `/
 - 計算モードはdecimal / exact（分数優先）/ high_precision（64桁BigNumber）。BigNumberモードはライブラリが対応する算術演算を中心に使用し、超越関数まで一律に64桁保証するものではありません。
 - JSON指示に加え、`sin(pi/2)`、`integrate(x^2,x)`、`d/dx (x^3)`、簡単なLaTeX分数・平方根などの自由形式入力も受け付けます。記号計算で解けないときは未対応エラーとして返し、架空の式を作りません。
 - 計算はWeb Workerで実行します。式の長さ・AST要素数・結果サイズ・積分評価回数・区間数・総和の項数・実行時間に上限を設けます。JavaScriptの`eval`やユーザーコード実行は計算機能に使用しません。
-- `tool:time` はブラウザ日時、`tool:fetch_url` はJina Reader、`search_web` はJina Search、`search_papers` はOpenAlex＋Crossref、`search_wikipedia` はWikipedia MediaWiki APIへそれぞれGitHub Pagesから直接接続します。論文検索・Wikipedia検索・NVIDIA推論のブラウザー直接接続がCORS等で失敗した場合のみ、既存Workerへフォールバックします。
+- `tool:time` はブラウザ日時、`tool:fetch_url` はJina Reader、`search_web` はJina Search、`search_papers` はJina SearchにOpenAlex／Crossrefの書誌補完を加えた経路、`search_wikipedia` はJina Search→Jina Readerの経路です。Jina検索で認証・CORS・通信エラーが起きても他エンジンやWorkerへ自動フォールバックしません。NVIDIA推論のWorkerフォールバックとは独立しています。
 - `tool:js_eval` はネットワーク・DOM・ストレージAPIを制限したiframe/Worker環境で短時間だけ実行します。ただし、完全なセキュリティ境界を保証する汎用サンドボックスではなく、実行環境に依存します。
 - ローカル音声・動画は小さいファイルをdata URLとしてOmniへ渡しますが、Hosted APIでの受け付け可否はモデル・エンドポイントによって異なるため未保証です。HTTPSメディアURLも利用できます。
 - Autoと通常チャットの両方に処理過程・判断ログを表示します。使用モデル、思考量、処理段階、フォールバック理由、ツール結果を確認できます。非公開の内部思考の逐語的な内容は取得・表示しません。
