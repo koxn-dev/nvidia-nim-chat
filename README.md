@@ -1,4 +1,10 @@
-## v2.15.0 — Canvas Workspace
+## v2.16.0 — Easier workspace actions
+
+- Replace generic welcome prompts with direct actions for creating a Canvas, attaching a file for analysis, starting web research, and Python analysis.
+- Move continuous execution and secondary composer settings into a clearly labeled Tools menu, keeping the main composer focused on Canvas, files, and send.
+- Add an AI handoff action inside Canvas. It closes the workspace, prepares a cross-tool instruction in chat, and focuses the prompt so the user can add the desired change.
+- Add Ctrl/Cmd+S to save the active Canvas and synchronize the visible version label with the package and cache versions.
+
 
 - チャット入力欄から新しいCanvasを作成し、HTML / Markdown / ソースコードを編集・プレビューできます。
 - ローカルのHTML・Markdown・テキスト・主要なソースファイルをCanvasへ読み込み、編集後にダウンロードできます（最大2 MiB）。
