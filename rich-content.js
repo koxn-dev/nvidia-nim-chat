@@ -265,7 +265,7 @@
       const prompt=document.getElementById('prompt');if(!prompt)return;
       const instruction='現在のCanvasを読み取り、次の指示に沿って対応してください。必要に応じて検索・計算・Python・添付ファイル分析を組み合わせ、変更が必要ならCanvasへ直接反映してください。';
       const current=prompt.value.trim();
-      prompt.value=(current?current+'\\n\\n':'')+instruction+'\\n';
+      prompt.value=(current?current+'\n\n':'')+instruction+'\n';
       prompt.dispatchEvent(new Event('input',{bubbles:true}));
       if(closeButton)closeButton.click();
       prompt.focus();prompt.setSelectionRange(prompt.value.length,prompt.value.length);
