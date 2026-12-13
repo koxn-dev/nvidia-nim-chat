@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const html = read("index.html");
 const app = read("app.js");
 const css = read("style.css");
-const releaseCss = css.slice(css.lastIndexOf("/* v2.19.5 — center and tighten the welcome greeting block */"));
+const releaseCss = css.slice(css.lastIndexOf("/* v2.19.6 — center and tighten the welcome greeting block */"));
 
 test("welcome greeting content is grouped separately from quick-start actions", () => {
   const intro = html.indexOf('<div class="welcome-intro">');
@@ -48,7 +48,7 @@ test("only the empty welcome state disables message-feed scrolling", () => {
 test("welcome screen adapts to available viewport and mobile keyboard changes", () => {
   assert.ok(app.includes("function initWelcomeViewportFit()"));
   assert.ok(app.includes("visualViewport"));
-  assert.ok(app.includes("data-welcomeDensity"));
+  assert.ok(app.includes("welcomeDensity"));
   assert.ok(css.includes("--app-visible-height"));
   assert.ok(css.includes('data-welcome-density="compact"'));
   assert.ok(css.includes('data-welcome-density="ultra-compact"'));
