@@ -54,6 +54,7 @@ const WELCOME_REFRESH_INTERVAL_MS=3*60*60*1000;
 let welcomeRefreshPromise=null;
 let welcomeRefreshRequested=false;
 let welcomeGenerationKey='';
+let welcomeGenerationFailure='';
 let welcomeAbortController=null;
 let welcomeRefreshTimer=null;
 let welcomeRefreshDueAt=0;
@@ -61,12 +62,12 @@ function welcomeCacheKey(context){return ['v3',context.date,context.period,state
 function welcomeFallback(context){return globalThis.NimWelcomeIntelligence.buildFallback(context);}
 function updateWelcomeSettingsCTA(){const banner=$('#welcomeSetupBanner');if(banner)banner.hidden=hasApiKey();}
 function updateModelRoleBadge(){const badge=$('#modelRoleBadge');if(!badge)return;const modelId=activeChat()?.model||el.model.value||'';const profile=KOTOHA_PROFILES.get(modelId);badge.hidden=!profile;badge.textContent=profile?'自動運転':'';badge.title=profile?'依頼内容に応じてモデルと専門処理を自動選択します。':'';}
-function setWelcomeView(context,view,status){
+function setWelcomeView(context,view,status,diagnostic){
   if(state.active!==null||state.temporaryActive)return;
   const title=$('#welcomeGreeting'),copy=$('#welcomeMessage'),meta=$('#welcomeContext'),statusNode=$('#welcomeStatus');
   if(title)title.textContent=view.greeting||'こんにちは。';
   if(copy)copy.textContent=view.message||welcomeFallback(context).message;
-  if(statusNode)statusNode.textContent=String(status||'');
+  if(statusNode){statusNode.textContent=String(status||'');statusNode.title=String(diagnostic||'').slice(0,320);statusNode.dataset.state=diagnostic?'fallback':'ready';}
   if(meta){
     meta.replaceChildren();
     const detail=[context.date+'（'+context.weekday+'）',context.time];
@@ -108,41 +109,62 @@ function runScheduledWelcomeRefresh(){
   refreshWelcomeIntelligence();
 }
 async function generateWelcomeWithLightModel(context,key){
-  if(!hasApiKey()||!state.models.length||state.active!==null||state.temporaryActive||state.busy||state.ui.welcomeIntelligence===false)return false;
+  welcomeGenerationFailure='';
+  if(!hasApiKey()||!state.models.length||state.active!==null||state.temporaryActive||state.busy||state.ui.welcomeIntelligence===false){
+    welcomeGenerationFailure='APIキー、モデル一覧、または空のチャット状態を確認してください。';
+    return false;
+  }
   const cached=readWelcomeCache(key);
   if(cached){setWelcomeView(context,cached,'AI生成済み · 3時間ごとに更新');return true;}
   if(welcomeGenerationKey===key)return false;
   welcomeGenerationKey=key;
   try{
-    const ids=[NEMOTRON_IDS.bolt,NEMOTRON_IDS.lightning];
-    const candidates=ids.filter((id,index)=>id&&state.models.some(model=>model.id===id)&&modelCheck(id)!=='unavailable'&&ids.indexOf(id)===index);
-    for(const modelId of candidates){
-      const body={model:modelId,stream:false,max_tokens:140,temperature:0.8,messages:[
+    const candidates=[
+      {id:NEMOTRON_IDS.bolt,engine:'bolt',label:'Kotoha Spark'},
+      {id:NEMOTRON_IDS.lightning,engine:'lightning',label:'Kotoha Pulsar'}
+    ].filter((item,index,all)=>item.id&&state.models.some(model=>model.id===item.id)&&modelCheck(item.id)!=='unavailable'&&all.findIndex(candidate=>candidate.id===item.id)===index);
+    if(!candidates.length){
+      welcomeGenerationFailure='Kotoha Spark / Kotoha Pulsar がモデル一覧にないか、利用不可と判定されています。モデル一覧と接続設定を確認してください。';
+      return false;
+    }
+    let lastError='';
+    for(const candidate of candidates){
+      const body={model:candidate.id,stream:false,max_tokens:256,temperature:0.35,messages:[
         {role:'system',content:'あなたはKotohaのチャット開始画面に表示する、短く自然な日本語の挨拶を作る専用ライターです。JSONだけを返してください。greetingは必ず文字列「こんにちは」で始め、その後に気分や話題のきっかけになる自然な短い一言を添えます。必ず「こんにちは」を含めてください。例:「こんにちは。今日はどんなことを探究しましょうか？」のように、毎回少し表現を変えてください。日付・曜日・時刻はgreetingに含めません。messageは挨拶の続きとして、利用者が気軽に質問・調査・プログラミングなどを始められる短い一言にします。与えられた天気情報以外の事実は推測せず、天気を無理に話題にしません。前回と同じ定型文を避けます。宣伝・絵文字・長文は禁止。形式: {"greeting":"こんにちはで始まる挨拶","message":"短い案内"}。greetingは20文字以内、messageは70文字以内。'},
         {role:'user',content:JSON.stringify({date:context.date,weekday:context.weekday,time:context.time,period:context.period,season:context.season,weather:context.weather?{location:context.weather.location,condition:context.weather.condition,temperatureC:context.weather.temperatureC,feelsLikeC:context.weather.feelsLikeC,windKmh:context.weather.windKmh}:null})}
       ]};
+      /* Short greetings should not spend the output budget on hidden reasoning. */
+      autoApplyEffort(body,candidate.engine,'off');
       const controller=new AbortController();
       welcomeAbortController=controller;
       const timer=setTimeout(()=>controller.abort(),12000);
       try{
         const response=await requestCompletion(body,controller.signal);
         const json=await response.json();
-        const raw=textOf(json.choices&&json.choices[0]&&json.choices[0].message&&json.choices[0].message.content);
+        const choice=json.choices&&json.choices[0];
+        const raw=textOf(choice&&choice.message&&choice.message.content);
         const view=globalThis.NimWelcomeIntelligence.parseGreetingResponse(raw);
-        if(!view||!view.greeting.startsWith('こんにちは'))continue;
+        if(!view||!view.greeting.startsWith('こんにちは')){
+          lastError=choice&&choice.finish_reason==='length'
+            ?candidate.label+' が出力上限に達しました。'
+            :candidate.label+' から挨拶として読み取れる応答が返りませんでした。';
+          continue;
+        }
         if(state.active!==null||state.temporaryActive)return false;
         setWelcomeView(context,view,'AI生成 · 3時間ごとに更新');
         writeWelcomeCache(key,view);
         return true;
       }catch(error){
-        if(error.name==='AbortError')break;
-        if(error.modelUnavailable||[400,404,422].includes(error.status))continue;
-        break;
+        if(state.active!==null||state.temporaryActive)return false;
+        lastError=candidate.label+': '+String(error&&error.message||error).slice(0,220);
+        if(error&&error.name==='AbortError')lastError=candidate.label+' の応答が12秒以内に完了しませんでした。';
+        /* A failure for Spark should not prevent trying the configured Pulsar fallback. */
       }finally{
         clearTimeout(timer);
         if(welcomeAbortController===controller)welcomeAbortController=null;
       }
     }
+    welcomeGenerationFailure=lastError||'候補モデルから有効な挨拶を取得できませんでした。';
     return false;
   }finally{welcomeGenerationKey='';}
 }
@@ -175,7 +197,9 @@ async function refreshWelcomeIntelligence(){
     }
     setWelcomeView(context,{greeting:'こんにちは。',message:welcomeFallback(context).message},'挨拶を更新中');
     const generated=await generateWelcomeWithLightModel(context,key);
-    if(!generated&&state.active===null&&!state.temporaryActive)setWelcomeView(context,welcomeFallback(context),'AI生成に失敗したため標準の挨拶を表示中');
+    if(!generated&&state.active===null&&!state.temporaryActive){
+      setWelcomeView(context,welcomeFallback(context),'標準の挨拶を表示中',welcomeGenerationFailure||'AI挨拶を生成できませんでした。');
+    }
   })().finally(()=>{
     welcomeRefreshPromise=null;
     if(state.active===null&&!state.temporaryActive)scheduleWelcomeRefresh();
