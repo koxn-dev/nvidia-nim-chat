@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const html = read("index.html");
 const app = read("app.js");
 const css = read("style.css");
-const releaseCss = css.slice(css.lastIndexOf("/* v2.19.7 — center and tighten the welcome greeting block */"));
+const releaseCss = css.slice(css.lastIndexOf("/* v2.19.6 — center and tighten the welcome greeting block */"));
 
 test("welcome greeting content is grouped separately from quick-start actions", () => {
   const intro = html.indexOf('<div class="welcome-intro">');
