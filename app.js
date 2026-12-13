@@ -2326,8 +2326,8 @@ function initWelcomeViewportFit(){
     const height=Math.max(240,Math.round(viewport?.height||window.innerHeight));
     root.style.setProperty('--app-visible-width',width+'px');
     root.style.setProperty('--app-visible-height',height+'px');
-    root.dataset.welcomeDensity=height<380?'ultra-compact':(height<560?'compact':'normal');
-    root.dataset.welcomeWidth=width<360?'narrow':'normal';
+    root.dataset.welcomeDensity=height<430?'ultra-compact':(height<680?'compact':'normal');
+    root.dataset.welcomeWidth=width<420?'narrow':'normal';
   };
   const schedule=()=>{
     if(frame)return;
