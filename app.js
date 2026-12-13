@@ -2455,27 +2455,28 @@ function wire() {
     setSidebarState(opened);
   });
   $('#sidebarBackdrop').addEventListener('click',()=>setSidebarState(false));
+  let sidebarWasMobile=window.matchMedia('(max-width: 760px)').matches;
   window.addEventListener('resize',()=>{
-    if(window.matchMedia('(min-width: 761px)').matches){
-      el.shell.classList.remove('sidebar-open');
-      $('#mobileMenu').setAttribute('aria-expanded',String(!el.shell.classList.contains('sidebar-collapsed')));
-    }else{
-      el.shell.classList.remove('sidebar-collapsed');
-      $('#mobileMenu').setAttribute('aria-expanded',String(el.shell.classList.contains('sidebar-open')));
-    }
+    const mobile=window.matchMedia('(max-width: 760px)').matches;
+    if(mobile===sidebarWasMobile)return;
+    sidebarWasMobile=mobile;
+    el.shell.classList.remove('sidebar-open');
+    el.shell.classList.toggle('sidebar-collapsed',!mobile);
+    sidebarToggle.setAttribute('aria-expanded','false');
+    sidebarToggle.setAttribute('aria-label','サイドバーを開く');
+    sidebarToggle.title='サイドバーを開く';
   });
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='visible'&&welcomeRefreshDueAt&&Date.now()>=welcomeRefreshDueAt)runScheduledWelcomeRefresh();
   });
   document.addEventListener('keydown',(event)=>{
     if(event.key==='Escape'){
-      el.shell.classList.remove('sidebar-open');
-      $('#mobileMenu').setAttribute('aria-expanded',String(!el.shell.classList.contains('sidebar-collapsed')));
+      setSidebarState(false);
       if(!el.modal.classList.contains('hidden'))el.modal.classList.add('hidden');
     }
   });
   document.addEventListener('click',(event)=>{
-    if(innerWidth<=760&&el.shell.classList.contains('sidebar-open')&&!event.target.closest('.sidebar')&&!event.target.closest('#mobileMenu'))el.shell.classList.remove('sidebar-open');
+    if(innerWidth<=760&&el.shell.classList.contains('sidebar-open')&&!event.target.closest('.sidebar')&&!event.target.closest('#mobileMenu'))setSidebarState(false);
   });
 }
 let migratedProfiles=false;
