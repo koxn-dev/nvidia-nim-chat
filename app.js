@@ -27,15 +27,11 @@ function normalizeConfig(config) {
   return value;
 }
 const defaults = {
-  systemPrompt:'',temperature:0.7,topP:1,maxTokens:2048,n:1,frequencyPenalty:0,presencePenalty:0,
-  seed:'',reasoningEffort:'',stop:'',stream:true,includeUsage:true,logprobs:false,topLogprobs:3,
-  responseFormat:'text',
-  jsonSchema:'{"name":"structured_answer","strict":true,"schema":{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}}',
-  tools:'[]',toolChoice:'auto',parallelTools:true,extraJson:'{}',agentContinuousMode:false,agentRequestsPerMinute:40
+  agentContinuousMode:false,agentRequestsPerMinute:40
 };
 const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
-  prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
+  prefs:Object.assign({},defaults,(()=>{const saved=readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}));return {agentContinuousMode:saved.agentContinuousMode===true,agentRequestsPerMinute:saved.agentRequestsPerMinute||40};})()),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
   models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市',defaultRoutingMode:'balanced'},readJSON(STORE+'.ui',{})),active:null,temporaryActive:false,temporaryChat:null,busy:false,testingModel:false,controller:null,nvidiaTransport:'unknown',agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
 };
@@ -935,19 +931,19 @@ function updateMessage(message) {
   }
 }
 function openSettings() {
-  $('#base').value=state.config.base;$('#key').value=state.config.key;$('#keyPool').value=(state.config.keys||[]).join('\n');$('#jinaKey').value=state.config.jinaKey||'';renderModelTestOptions();$('#systemPrompt').value=state.prefs.systemPrompt;
-  $('#themeColor').value=state.ui.theme;$('#autoTune').checked=state.ui.autoTune!==false;$('#welcomeIntelligence').checked=state.ui.welcomeIntelligence!==false;$('#weatherLocation').value=state.ui.weatherLocation||'飛騨市';
-  $('#temperature').value=state.prefs.temperature;$('#topP').value=state.prefs.topP;$('#maxTokens').value=state.prefs.maxTokens;
-  $('#n').value=state.prefs.n;$('#frequencyPenalty').value=state.prefs.frequencyPenalty;$('#presencePenalty').value=state.prefs.presencePenalty;
-  $('#seed').value=state.prefs.seed;$('#reasoningEffort').value=state.prefs.reasoningEffort;$('#stop').value=state.prefs.stop;
-  $('#stream').checked=state.prefs.stream;$('#includeUsage').checked=state.prefs.includeUsage;$('#logprobs').checked=state.prefs.logprobs;
-  $('#topLogprobs').value=state.prefs.topLogprobs;$('#responseFormat').value=state.prefs.responseFormat;
-  $('#jsonSchema').value=state.prefs.jsonSchema;$('#tools').value=state.prefs.tools;$('#toolChoice').value=state.prefs.toolChoice;
-  $('#parallelTools').checked=state.prefs.parallelTools;$('#extraJson').value=state.prefs.extraJson;
-  $('#agentContinuousMode').checked=state.prefs.agentContinuousMode===true;$('#agentRequestsPerMinute').value=state.prefs.agentRequestsPerMinute||40;
-  updateSchemaVisibility();el.modal.classList.remove('hidden');
+  $('#base').value=state.config.base;
+  $('#key').value=state.config.key;
+  $('#keyPool').value=(state.config.keys||[]).join('\n');
+  $('#jinaKey').value=state.config.jinaKey||'';
+  renderModelTestOptions();
+  $('#themeColor').value=state.ui.theme;
+  $('#autoTune').checked=state.ui.autoTune!==false;
+  $('#welcomeIntelligence').checked=state.ui.welcomeIntelligence!==false;
+  $('#weatherLocation').value=state.ui.weatherLocation||'飛騨市';
+  $('#agentContinuousMode').checked=state.prefs.agentContinuousMode===true;
+  $('#agentRequestsPerMinute').value=state.prefs.agentRequestsPerMinute||40;
+  el.modal.classList.remove('hidden');
 }
-function updateSchemaVisibility(){ $('#schemaWrap').classList.toggle('hidden',$('#responseFormat').value!=='json_schema'); }
 function readSettings() {
   const primaryKey=$('#key').value.trim();
   const extraKeys=$('#keyPool').value.split(/\r?\n/).map(key=>key.trim()).filter(Boolean);
@@ -958,22 +954,10 @@ function readSettings() {
   state.config=nextConfig;
   state.ui.welcomeIntelligence=$('#welcomeIntelligence').checked;
   state.ui.weatherLocation=String($('#weatherLocation').value||'飛騨市').trim().slice(0,80)||'飛騨市';
-  state.prefs={
-    systemPrompt:$('#systemPrompt').value,temperature:Number($('#temperature').value),topP:Number($('#topP').value),
-    maxTokens:Number($('#maxTokens').value),n:Number($('#n').value),frequencyPenalty:Number($('#frequencyPenalty').value),
-    presencePenalty:Number($('#presencePenalty').value),seed:$('#seed').value.trim(),reasoningEffort:$('#reasoningEffort').value,
-    stop:$('#stop').value,stream:$('#stream').checked,includeUsage:$('#includeUsage').checked,logprobs:$('#logprobs').checked,
-    topLogprobs:Number($('#topLogprobs').value),responseFormat:$('#responseFormat').value,jsonSchema:$('#jsonSchema').value,
-    tools:$('#tools').value,toolChoice:$('#toolChoice').value,parallelTools:$('#parallelTools').checked,extraJson:$('#extraJson').value.trim()||'{}',
-    agentContinuousMode:$('#agentContinuousMode').checked,agentRequestsPerMinute:Number($('#agentRequestsPerMinute').value)
-  };
-  const ranges=[['temperature',0,2],['topP',0,1],['maxTokens',1,131072],['n',1,8],['frequencyPenalty',-2,2],['presencePenalty',-2,2],['topLogprobs',0,20],['agentRequestsPerMinute',1,40]];
-  ranges.forEach(([key,min,max])=>{const x=Number(state.prefs[key]);if(!Number.isFinite(x)||x<min||x>max)throw new Error(key+'の値が範囲外です');});
-  if(state.prefs.seed!==''&&!Number.isFinite(Number(state.prefs.seed)))throw new Error('Seedは数値で入力してください');
-  const tools=JSON.parse(state.prefs.tools||'[]');if(!Array.isArray(tools))throw new Error('ToolsはJSON配列にしてください');
-  tools.forEach((tool)=>{if(!tool||tool.type!=='function'||!tool.function||typeof tool.function.name!=='string')throw new Error('ToolsはOpenAI形式のfunction配列にしてください');});
-  const extra=JSON.parse(state.prefs.extraJson||'{}');if(!extra||Array.isArray(extra)||typeof extra!=='object')throw new Error('追加JSONはオブジェクトにしてください');
-  if(state.prefs.responseFormat==='json_schema'){const schema=JSON.parse(state.prefs.jsonSchema||'{}');if(!schema||typeof schema!=='object'||Array.isArray(schema))throw new Error('JSON Schemaはオブジェクトにしてください');}
+  state.prefs.agentContinuousMode=$('#agentContinuousMode').checked;
+  state.prefs.agentRequestsPerMinute=Number($('#agentRequestsPerMinute').value);
+  const rpm=state.prefs.agentRequestsPerMinute;
+  if(!Number.isFinite(rpm)||rpm<1||rpm>40)throw new Error('agentRequestsPerMinuteの値が範囲外です');
   if(!/^https?:\/\//i.test(state.config.base))throw new Error('API Base URLを確認してください');
   if(!state.config.key)throw new Error('メインNVIDIA API Keyを入力してください');
 }
@@ -1008,7 +992,7 @@ function buildMessages(chat) {
     'widget内およびHTML Canvas内のスクリプトはサンドボックスで実行されます。ネットワーク接続や権限昇格を試みず、不要な外部リソースを参照しないでください。'
   ].join('\n');
   const fileOutputInstruction='ユーザーがファイル作成を依頼した場合、HTMLアプリ・単一の編集可能なソース・長文レポートは適切ならCanvasで完全な成果物として出力してください。複数の通常ファイルやOffice/PDF等を作る場合は、内容を言語指定付きコードブロックで出力し、開始行に filename=ファイル名.拡張子 を付けてください。小さなバイナリ成果物は base64 コードブロック（例: base64 filename=archive.zip）で出力できますが、巨大なbase64を無理に生成せず、直接バイナリ添付ができない制約を明確にしてください。';
-  const systemPrompt=[state.prefs.systemPrompt.trim(),summaryInstruction,fileOutputInstruction,richOutputInstruction].filter(Boolean).join('\n\n');
+  const systemPrompt=[summaryInstruction,fileOutputInstruction,richOutputInstruction].filter(Boolean).join('\n\n');
   if(systemPrompt)messages.push({role:'system',content:systemPrompt});
   const selection=globalThis.NimChatContext
     ?globalThis.NimChatContext.selectRecentMessages(chat.messages.slice(0,-1))
@@ -1028,31 +1012,17 @@ function buildMessages(chat) {
 }
 const CAP_FIELDS={
   temperature:['temperature'],top_p:['top_p'],max_tokens:['max_tokens','max_completion_tokens'],
-  frequency_penalty:['frequency_penalty'],presence_penalty:['presence_penalty'],seed:['seed'],stop:['stop'],
-  n:['n'],logprobs:['logprobs'],top_logprobs:['top_logprobs'],reasoning_effort:['reasoning_effort']
+  reasoning_effort:['reasoning_effort']
 };
 function buildBody(chat) {
-  const body={model:chat.model||el.model.value,messages:buildMessages(chat),stream:!!state.prefs.stream};
-  if(state.prefs.temperature!==null)body.temperature=state.prefs.temperature;
-  if(state.prefs.topP!==null)body.top_p=state.prefs.topP;
-  if(state.prefs.maxTokens)body.max_tokens=state.prefs.maxTokens;
-  if(state.prefs.n>1)body.n=state.prefs.n;
-  if(state.prefs.frequencyPenalty)body.frequency_penalty=state.prefs.frequencyPenalty;
-  if(state.prefs.presencePenalty)body.presence_penalty=state.prefs.presencePenalty;
-  if(state.prefs.seed!=='')body.seed=Number(state.prefs.seed);
-  const stop=state.prefs.stop.split(/\r?\n/).map((v)=>v.trim()).filter(Boolean);
-  if(stop.length===1)body.stop=stop[0];if(stop.length>1)body.stop=stop;
-  if(state.prefs.logprobs){body.logprobs=true;body.top_logprobs=state.prefs.topLogprobs;}
-  if(state.prefs.stream&&state.prefs.includeUsage)body.stream_options={include_usage:true};
-  const tools=JSON.parse(state.prefs.tools||'[]');
-  if(tools.length&&state.prefs.toolChoice!=='none'){body.tools=tools;body.tool_choice=state.prefs.toolChoice;body.parallel_tool_calls=!!state.prefs.parallelTools;}
-  if(state.prefs.responseFormat==='json_object')body.response_format={type:'json_object'};
-  if(state.prefs.responseFormat==='json_schema'){
-    const s=JSON.parse(state.prefs.jsonSchema||'{}');
-    body.response_format={type:'json_schema',json_schema:{name:s.name||'structured_output',strict:s.strict!==false,schema:s.schema||s}};
-  }
-  const extra=JSON.parse(state.prefs.extraJson||'{}');
-  Object.keys(extra).forEach((key)=>{if(Object.prototype.hasOwnProperty.call(body,key))throw new Error('追加JSONで標準キー '+key+' を上書きできません');body[key]=extra[key];});
+  const body={
+    model:chat.model||el.model.value,
+    messages:buildMessages(chat),
+    stream:true,
+    temperature:0.7,
+    top_p:1,
+    max_tokens:2048
+  };
   const effortValue=Object.prototype.hasOwnProperty.call(chat,'reasoningEffort')?chat.reasoningEffort:(state.ui.defaultReasoningEffort||'default');
   NimReasoning.apply(body,body.model,effortValue);
   state.warnings=[];
@@ -1061,7 +1031,7 @@ function buildBody(chat) {
     Object.keys(CAP_FIELDS).forEach((key)=>{
       if(!Object.prototype.hasOwnProperty.call(body,key))return;
       if(key==='reasoning_effort'&&reasoningProfile.mode==='effort')return;
-       if(!CAP_FIELDS[key].some((alias)=>caps.has(alias))){delete body[key];state.warnings.push(key+' (モデルメタデータに未対応)');}
+      if(!CAP_FIELDS[key].some((alias)=>caps.has(alias))){delete body[key];state.warnings.push(key+' (モデルメタデータに未対応)');}
     });
     if(body.max_tokens&&caps.has('max_completion_tokens')&&!caps.has('max_tokens')){
       body.max_completion_tokens=body.max_tokens;delete body.max_tokens;
@@ -2395,14 +2365,9 @@ function initSettingsTabs() {
   const host=$('.settings-scroll');
   if(!host||host.dataset.settingsTabsReady==='true')return;
   const groups=[
-    {id:'appearance',label:'表示',selector:'.appearance-section'},
+    {id:'appearance',label:'表示・モデル',selector:'.appearance-section'},
     {id:'connection',label:'接続',selector:'.connection-section'},
     {id:'runtime',label:'継続実行',selector:'.agent-runtime-section'},
-    {id:'system',label:'指示',selector:'.system-prompt-section'},
-    {id:'generation',label:'生成',selector:'.generation-section'},
-    {id:'output',label:'出力',selector:'.structured-output-section'},
-    {id:'tools',label:'ツール',selector:'.function-tools-section'},
-    {id:'model',label:'モデル固有',selector:'.model-options-section'},
     {id:'history',label:'会話データ',selector:'.conversation-data-section'}
   ];
   const sections=groups.map(group=>Array.from(host.children).find(node=>node.matches(group.selector)));
@@ -2601,7 +2566,6 @@ function wire() {
     event.preventDefault();
     try{readSettings();persist();await loadModels();}catch(error){setStatus(error.message);}
   });
-  $('#responseFormat').addEventListener('change',updateSchemaVisibility);
   $('#composer').addEventListener('submit',(event)=>{event.preventDefault();send();});
   $('#agentContinuousToggle').addEventListener('click',()=>{
     if(state.busy){setStatus('実行中のモード変更はできません。停止してから切り替えてください。');return;}

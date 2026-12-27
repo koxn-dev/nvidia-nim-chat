@@ -17,7 +17,7 @@ test("search types remain available for web, news, and image discovery",()=>{
  assert.match(app,/enum:\['web','news','images'\]/);assert.match(router,/normalizeSearchType/);
 });
 test("Pages app no longer calls the legacy Worker search endpoint",()=>{
- assert.doesNotMatch(app,/postWorkerJson\(['"]search['"]/);assert.match(html,/jina-search-router\.js\?v=2\.29\.0/);
+ assert.doesNotMatch(app,/postWorkerJson\(['"]search['"]/);assert.match(html,/jina-search-router\.js\?v=2\.30\.0/);
 });
 
 test("the secondary research client is bibliographic metadata only, not another web or Wikipedia engine", () => {
