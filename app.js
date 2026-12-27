@@ -27,7 +27,6 @@ function normalizeConfig(config) {
   return value;
 }
 const defaults = {
-  temperature:0.7,topP:1,maxTokens:2048,stream:true,includeUsage:true,
   agentContinuousMode:false,agentRequestsPerMinute:40
 };
 const state = {
