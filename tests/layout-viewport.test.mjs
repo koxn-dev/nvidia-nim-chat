@@ -40,8 +40,8 @@ test("settings expose only essential categories and keep navigation accessible",
   assert.match(app, /initSettingsTabs\(\);/);
   assert.match(app, /ArrowRight.*ArrowDown/);
   assert.match(app, /ArrowLeft.*ArrowUp/);
-  assert.match(layout, /\.settings-scroll\\s*\\{[^}]*overflow:hidden/s);
-  assert.match(layout, /\.settings-tab-panel\\s*\\{[^}]*overflow:hidden/s);
+  assert.match(css, /\.settings-scroll\s*\\{[^}]*overflow:hidden/s);
+  assert.match(css, /\.settings-tab-panel\s*\\{[^}]*overflow:hidden/s);
   assert.match(layout, /\.settings-tab-panel\\[hidden\\]\\s*\\{[^}]*display:none!important/s);
 });
 
