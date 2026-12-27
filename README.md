@@ -1,3 +1,9 @@
+## v2.30.0 — Lean settings
+
+- Remove advanced manual API controls for system prompts, generation parameters, structured output, manual Function Calling, and arbitrary JSON injection.
+- Keep model-aware reasoning, automatic routing, compatibility tuning, and agent runtime controls managed internally.
+- Simplify the settings panel and ignore obsolete saved advanced preferences.
+
 ## v2.29.0 — Kotoha routing controls
 
 - Add per-conversation Auto routing policies: Balanced (existing Orbit routing), Fast (simple text requests only), and Precise (prefer stronger reasoning models).
