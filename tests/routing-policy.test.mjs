@@ -31,6 +31,13 @@ test("fast sends only simple text requests directly to Lightning",()=>{
 test("fast does not override specialist, complex, media, or document tasks",()=>{
   for(const [item,options] of [
     [profile({kind:"math"}),{}],
+    [profile({kotohaProfile:"axiom"}),{}],
+    [profile({kotohaProfile:"forge"}),{}],
+    [profile({requiresToolLoop:true}),{}],
+    [profile({allowedTools:["search_web"]}),{}],
+    [profile({execution:"server-web-search"}),{}],
+    [profile({contextualPromptUsed:true}),{}],
+    [profile({complexityScore:null}),{}],
     [profile({level:"hard",complexityScore:9}),{}],
     [profile({complexityScore:undefined}),{}],
     [profile(),{hasMedia:true}],
