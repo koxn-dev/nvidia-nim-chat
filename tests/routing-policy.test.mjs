@@ -32,6 +32,7 @@ test("fast does not override specialist, complex, media, or document tasks",()=>
   for(const [item,options] of [
     [profile({kind:"math"}),{}],
     [profile({level:"hard",complexityScore:9}),{}],
+    [profile({complexityScore:undefined}),{}],
     [profile(),{hasMedia:true}],
     [profile(),{hasDocuments:true}]
   ]){
