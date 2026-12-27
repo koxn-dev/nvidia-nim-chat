@@ -2366,14 +2366,9 @@ function initSettingsTabs() {
   const host=$('.settings-scroll');
   if(!host||host.dataset.settingsTabsReady==='true')return;
   const groups=[
-    {id:'appearance',label:'表示',selector:'.appearance-section'},
+    {id:'appearance',label:'表示・モデル',selector:'.appearance-section'},
     {id:'connection',label:'接続',selector:'.connection-section'},
     {id:'runtime',label:'継続実行',selector:'.agent-runtime-section'},
-    {id:'system',label:'指示',selector:'.system-prompt-section'},
-    {id:'generation',label:'生成',selector:'.generation-section'},
-    {id:'output',label:'出力',selector:'.structured-output-section'},
-    {id:'tools',label:'ツール',selector:'.function-tools-section'},
-    {id:'model',label:'モデル固有',selector:'.model-options-section'},
     {id:'history',label:'会話データ',selector:'.conversation-data-section'}
   ];
   const sections=groups.map(group=>Array.from(host.children).find(node=>node.matches(group.selector)));
