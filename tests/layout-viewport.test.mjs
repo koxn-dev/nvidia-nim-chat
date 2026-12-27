@@ -36,8 +36,8 @@ test("settings expose only essential categories and keep navigation accessible",
   ];
   for (const [, selector] of categories) assert.ok(html.includes(selector.slice(1)), `missing settings section ${selector}`);
   for (const [id] of categories) assert.ok(app.includes(`id:'${id}'`), `missing settings tab ${id}`);
-  assert.match(app, /function initSettingsTabs\\(\\)/);
-  assert.match(app, /initSettingsTabs\\(\\);/);
+  assert.match(app, /function initSettingsTabs\(\)/);
+  assert.match(app, /initSettingsTabs\(\);/);
   assert.match(app, /ArrowRight.*ArrowDown/);
   assert.match(app, /ArrowLeft.*ArrowUp/);
   assert.match(layout, /\\.settings-scroll\\s*\\{[^}]*overflow:hidden/s);
@@ -46,18 +46,18 @@ test("settings expose only essential categories and keep navigation accessible",
 });
 
 test("removed advanced API controls stay absent while essential connection and history controls remain", () => {
-  const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(ids).size, ids.length, "HTML IDs must remain unique");
   for (const id of ["base", "key", "keyPool", "modelTestSelect", "exportAll", "importHistoryButton", "deleteAllHistory", "clearKey", "settingsStatus"])
     assert.ok(ids.includes(id), `missing essential settings control #${id}`);
   for (const id of ["systemPrompt", "temperature", "topP", "maxTokens", "responseFormat", "jsonSchema", "tools", "toolChoice", "extraJson"])
     assert.ok(!ids.includes(id), `advanced setting #${id} must be removed`);
-  assert.doesNotMatch(app, /state\\.prefs\\.(?:systemPrompt|responseFormat|jsonSchema|tools|toolChoice|extraJson)/);
-  assert.match(app, /function buildBody\\(chat\\)/);
-  assert.match(app, /temperature:0\\.7/);
+  assert.doesNotMatch(app, /state\.prefs\.(?:systemPrompt|responseFormat|jsonSchema|tools|toolChoice|extraJson)/);
+  assert.match(app, /function buildBody\(chat\)/);
+  assert.match(app, /temperature:0\.7/);
   assert.match(app, /top_p:1/);
   assert.match(app, /max_tokens:2048/);
-  assert.match(app, /NimReasoning\\.apply/);
+  assert.match(app, /NimReasoning\.apply/);
 });
 
 test("sidebar and Canvas remain bounded to the viewport", () => {
