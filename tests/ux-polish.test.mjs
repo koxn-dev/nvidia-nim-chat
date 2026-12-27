@@ -10,8 +10,8 @@ const rich = read("rich-content.js");
 const css = read("style.css");
 
 test("visible release version and every local asset cache key stay aligned", () => {
-  assert.equal(pkg.version, "2.28.0");
-  assert.match(html, /id="appVersion"[^>]*>v2\.28\.0</);
+  assert.equal(pkg.version, "2.29.0");
+  assert.match(html, /id="appVersion"[^>]*>v2\.29\.0</);
   const refs = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))[?]v=([^"]+)"/g)];
   assert.ok(refs.length > 0);
   assert.ok(refs.every(([, , version]) => version === pkg.version));
@@ -68,9 +68,11 @@ test("empty conversation history explains how to get started", () => {
   assert.match(app, /会話はまだありません/);
 });
 
-test("automatic Orbit mode hides a disabled reasoning selector", () => {
+test("automatic Orbit mode shows routing policy and hides manual reasoning", () => {
   assert.match(app, /classList\.toggle\('auto-reasoning',automatic\)/);
-  assert.match(css, /\.composer\.auto-reasoning \.chat-controls\{display:none\}/);
+  assert.match(html, /id="chatRoutingMode"/);
+  assert.match(css, /\.composer\.auto-reasoning \.reasoning-control\{display:none\}/);
+  assert.match(css, /\.composer\.auto-reasoning \.routing-control\{display:flex\}/);
 });
 
 test("mobile settings controls and quick-start cards retain usable touch sizes", () => {
