@@ -5,6 +5,7 @@ const NEMOTRON_AUTO_ID=globalThis.NimNemotronAuto.AUTO_ID;
 const NEMOTRON_IDS=globalThis.NimNemotronAuto.IDS;
 const FALLBACK_MODEL_ID=NEMOTRON_IDS.vl;
 const KOTOHA_PROFILES=globalThis.KotohaProfiles;
+const KOTOHA_ROUTING_POLICY=globalThis.KotohaRoutingPolicy;
 const isKotohaMode=(id)=>KOTOHA_PROFILES.isProfileId(id);
 const STORE = 'nim-studio.v3';
 const OLD = 'nim-studio.v2';
@@ -36,7 +37,7 @@ const state = {
   config:normalizeConfig(readJSON(STORE+'.config',null)||oldConfig||{base:DEFAULT_API_BASE,key:''}),
   prefs:Object.assign({},defaults,readJSON(STORE+'.prefs',readJSON(OLD+'.prefs',{}))),
   history:readJSON(STORE+'.history',readJSON(OLD+'.history',[])),
-  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市'},readJSON(STORE+'.ui',{})),active:null,temporaryActive:false,temporaryChat:null,busy:false,testingModel:false,controller:null,nvidiaTransport:'unknown',agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
+  models:[],modelChecks:readJSON(STORE+'.modelChecks',{}),modelProfiles:readJSON(STORE+'.modelProfiles',{}),ui:Object.assign({theme:'sage',hideUnknownModels:false,autoTune:true,defaultExplainSummary:true,welcomeIntelligence:true,weatherLocation:'飛騨市',defaultRoutingMode:'balanced'},readJSON(STORE+'.ui',{})),active:null,temporaryActive:false,temporaryChat:null,busy:false,testingModel:false,controller:null,nvidiaTransport:'unknown',agentRateLimiter:null,activeAutoMetrics:null,draftAttachments:[],warnings:[]
 };
 const el = {
   shell:$('#appShell'),model:$('#model'),messages:$('#messages'),prompt:$('#prompt'),send:$('#send'),
@@ -283,6 +284,7 @@ function createChatRecord(title){
     model:el.model.value,
     messages:[],
     reasoningEffort:state.ui.defaultReasoningEffort||state.prefs.reasoningEffort||'default',
+    routingMode:KOTOHA_ROUTING_POLICY.normalizeMode(state.ui.defaultRoutingMode),
     explainSummary:state.ui.defaultExplainSummary!==false
   };
 }
@@ -839,6 +841,8 @@ function renderComposerControls(chat=activeChat()) {
   const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
   const automatic=isKotohaMode(modelId);
   $('#composer').classList.toggle('auto-reasoning',automatic);
+  $('#routingControl').hidden=!automatic;
+  $('#chatRoutingMode').value=KOTOHA_ROUTING_POLICY.normalizeMode(chat?.routingMode||state.ui.defaultRoutingMode);
   updateModelRoleBadge();
   if(automatic){
     const mode=KOTOHA_PROFILES.get(modelId);
@@ -1808,8 +1812,16 @@ async function runNemotronAuto(chat,message){
     }
     profile=NimNemotronAuto.normalizeTaskProfile(NimNemotronAuto.classifyTask(classificationPrompt,[],{documentCount:documentSources.length,previousUserPrompt}),state.models);
     taskProfile=KOTOHA_PROFILES.resolveSpecialist(profile,classificationPrompt);
-    profile=KOTOHA_PROFILES.specializeTaskProfile(taskProfile.id,profile,classificationPrompt,{documentCount:documentSources.length,availableModelKeys:Object.keys(NEMOTRON_IDS).filter(key=>state.models.some(item=>item.id===NEMOTRON_IDS[key]))});
-    if(profile.kind==='general'&&state.models.some(item=>item.id===NEMOTRON_IDS.vl)){
+     const availableModelKeys=Object.keys(NEMOTRON_IDS).filter(key=>state.models.some(item=>item.id===NEMOTRON_IDS[key]));
+    profile=KOTOHA_PROFILES.specializeTaskProfile(taskProfile.id,profile,classificationPrompt,{documentCount:documentSources.length,availableModelKeys});
+     const routingMode=KOTOHA_ROUTING_POLICY.normalizeMode(chat.routingMode||state.ui.defaultRoutingMode);
+     let fastRoutingApplied=false;
+     if(routingMode==='fast'){
+       const fastPolicy=KOTOHA_ROUTING_POLICY.apply('fast',profile,{availableModelKeys,hasMedia:mediaKinds.length>0,hasDocuments:documentSources.length>0});
+       if(fastPolicy.applied){profile=fastPolicy.profile;fastRoutingApplied=true;log('Kotoha Orbit · Fast','off',fastPolicy.reason);}
+       else log('Kotoha Orbit · Fast','',fastPolicy.reason+' 標準ルーティングへ引き継ぎます。');
+     }
+    if(!fastRoutingApplied&&profile.kind==='general'&&state.models.some(item=>item.id===NEMOTRON_IDS.vl)){
       log(autoModelLabel('vl'),'off','ルールベース分類だけでは担当モデルを確定できないため、初期モデルを1回だけ確認します。');
       try{
         const routingInput={
@@ -1843,11 +1855,18 @@ async function runNemotronAuto(chat,message){
         if(error.name==='AbortError')throw error;
         log(autoModelLabel('vl'),'off','初期振り分けに失敗したため、ルールベースの安全な候補を使用します: '+error.message);
       }
-    }else if(profile.kind!=='general'){
+    }else if(fastRoutingApplied){
+       /* Fast mode selected the lightweight route without a router round-trip. */
+     }else if(profile.kind!=='general'){
       log('Kotoha Orbit · Router',profile.effort,'タスク分類で実行経路と担当モデルを確定したため、追加の初期ルーター呼び出しを省略します。');
     }else{
       log(autoModelLabel('vl'),'off','120Bモデルが利用できないため、ルールベースのモデル振り分けを使用します。');
     }
+     if(routingMode==='precise'){
+       const precisePolicy=KOTOHA_ROUTING_POLICY.apply('precise',profile,{availableModelKeys,hasMedia:mediaKinds.length>0,hasDocuments:documentSources.length>0});
+       profile=precisePolicy.profile;
+       log('Kotoha Orbit · Precise',profile.effort,precisePolicy.reason);
+     }
     log('Kotoha Orbit · Planner',profile.effort,'分類: '+profile.kind+' / 複雑度: '+profile.complexityScore+'/10 / 実行経路: '+profile.execution+' / 回答モデル: '+autoModelLabel(profile.model)+'。'+profile.reason+(profile.contextualPromptUsed?'（直前の依頼文脈を引き継ぎ）':''));
     let plan={route:profile.model==='ultra'?'ultra':'super_vl',reasoning_effort:profile.effort==='high'?'high':(profile.effort==='medium'?'medium':'low'),calc_tasks:[],reason:profile.reason};
     const calcIntent=profile.kind==='math'||(['document','artifact'].includes(profile.kind)&&NimNemotronAuto.fallbackCalcTasks(classificationPrompt).length>0);
@@ -2594,6 +2613,14 @@ function wire() {
        :'Kotohaの継続実行をOFFにしました。通常の実行回数制限を使用します。',true);
   });
   el.reasoning.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.reasoningEffort=el.reasoning.value;}else{state.ui.defaultReasoningEffort=el.reasoning.value;}persist();});
+   $('#chatRoutingMode').addEventListener('change',()=>{
+     if(state.busy){renderComposerControls(activeChat());setStatus('実行中は処理方針を変更できません。停止してから切り替えてください。');return;}
+     const mode=KOTOHA_ROUTING_POLICY.normalizeMode($('#chatRoutingMode').value);
+     const chat=activeChat();
+     if(chat)chat.routingMode=mode;else state.ui.defaultRoutingMode=mode;
+     persist();
+     setStatus('Kotohaの処理方針: '+({balanced:'バランス',fast:'高速',precise:'高精度'}[mode])+'。次のメッセージから適用します。',true);
+   });
   el.explainSummary.addEventListener('change',()=>{const chat=activeChat();if(chat){chat.explainSummary=el.explainSummary.checked;}else{state.ui.defaultExplainSummary=el.explainSummary.checked;}persist();});
   el.prompt.addEventListener('keydown',(event)=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send();}

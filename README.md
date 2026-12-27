@@ -1,3 +1,9 @@
+## v2.29.0 — Kotoha routing controls
+
+- Add per-conversation Auto routing policies: Balanced (existing Orbit routing), Fast (simple text requests only), and Precise (prefer stronger reasoning models).
+- Keep specialist routing, file/media processing, and their required tools intact; Fast never bypasses specialist or attachment workflows.
+- Persist the selected policy with each conversation and expose it only while Kotoha Auto is selected.
+
 ## v2.28.0 — Search audit and reliability hardening
 
 - Fix Jina Search site-scoped Wikipedia discovery, image-result URL normalization, and key-scoped cache isolation for Search and Reader.

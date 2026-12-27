@@ -2350,7 +2350,18 @@ body{font-size:var(--ui-font-size);line-height:1.55}
   border-color:color-mix(in srgb,var(--accent) 54%,#3a4a3d);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 8%,transparent),0 14px 42px rgba(0,0,0,.3);
 }
-.composer.auto-reasoning .chat-controls{display:none}
+.composer.auto-reasoning .reasoning-control{display:none}
+.routing-control{display:none;align-items:center;gap:9px}
+.routing-control[hidden]{display:none!important}
+.composer.auto-reasoning .routing-control{display:flex}
+.reasoning-control{display:flex;align-items:center;gap:9px;min-width:0}
+.routing-control label,.reasoning-control label{font-weight:650;color:#e3e3e3;white-space:nowrap}
+.routing-control select{min-width:112px;max-width:150px}
+@media(max-width:760px){
+  .chat-controls{gap:7px 12px}
+  .routing-control,.reasoning-control{gap:7px}
+  .routing-control select{min-width:105px;max-width:135px}
+}
 .chat-controls{
   display:flex;
   align-items:center;
