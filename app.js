@@ -2094,7 +2094,7 @@ async function send() {
      else{state.history.unshift(createChatRecord('新しいチャット'));state.active=0;chat=activeChat();}
    }
   chat.model=el.model.value;
-  if(isKotohaMode(chat.model))chat.workspaceMode=state.ui.workspaceMode||'auto';
+  if(isKotohaMode(chat.model))chat.workspaceMode=chat.workspaceMode||state.ui.workspaceMode||'auto';
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
   const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0,type:item.type||'',blobId:item.blobId||'',analysis:item.analysis||'stored-only',extractionMode:item.extractionMode||'inline',detail:item.detail||''}));
