@@ -19,13 +19,16 @@
     const available=new Set(Array.isArray(options.availableModelKeys)?options.availableModelKeys:[]);
     const hasMedia=options.hasMedia===true;
     const hasDocuments=options.hasDocuments===true;
-    const complexity=Number(next.complexityScore);
+    const complexity=typeof next.complexityScore==='number'?next.complexityScore:NaN;
     const hard=next.level==='hard'||(Number.isFinite(complexity)&&complexity>=7);
     if(normalized==='fast'){
       const lightweight=['general','conversation'].includes(String(next.kind||'general'));
       const simple=!hard&&Number.isFinite(complexity)&&complexity<=4;
-      if(!lightweight||!simple||hasMedia||hasDocuments||!available.has('lightning')){
-        return {mode:normalized,profile:next,applied:false,label:'高速',reason:'専門タスク・高難度・添付ファイルは標準ルーティングを維持します。'};
+      const orbitOnly=!next.kotohaProfile||next.kotohaProfile==='orbit';
+      const directExecution=!next.execution||['nim-only','nim-direct'].includes(next.execution);
+      const needsTools=next.requiresToolLoop===true||next.allowedTools.length>0;
+      if(!lightweight||!simple||!orbitOnly||!directExecution||needsTools||next.contextualPromptUsed===true||hasMedia||hasDocuments||!available.has('lightning')){
+        return {mode:normalized,profile:next,applied:false,label:'高速',reason:'専門タスク・継続文脈・ツール処理・添付ファイル・高難度の依頼は標準ルーティングを維持します。'};
       }
       next.model='lightning';
       next.effort='off';
