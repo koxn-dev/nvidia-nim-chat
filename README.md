@@ -418,11 +418,10 @@ Nemotron Autoは依頼の文脈・複雑さ・添付メディアの解析結果�
 - NVIDIA NIMの `GET /v1/models` からモデル一覧を取得。メインのモデル選択欄には、チャット応答まで成功確認したモデルだけを表示
 - 未確認モデルは設定画面から1モデルずつ短いテストリクエストで確認。一括テストによる不要なAPI消費を避けます
 - NVIDIA Hosted API Catalogの `GET /v1/models` と `POST /v1/chat/completions` はGitHub Pagesからの直接接続を優先し、ブラウザーCORSで接続できない場合のみCloudflare Workerへフォールバックする。Web・ニュース・画像・論文・Wikipediaの検索はJina Searchを必ず先に使い、本文取得はJina Readerを使う。OpenAlex／CrossrefはJina Search成功後の書誌情報補完専用とする。
-- ストリーミング／通常応答の切り替え、生成の中断
-- System Prompt、Temperature、Top P、最大トークン、候補数、Penalty、Seed、Stop sequences
-- 対応モデルでの Reasoning Effort、Log probabilities
-- JSON Object／JSON Schemaによる構造化出力
-- Function Calling。ツール定義をJSONで渡し、モデルからの呼び出し要求と引数を表示。実行結果は利用者が入力して返す（コードの自動実行はしない）
+- ストリーミング応答と生成の中断
+- Kotoha Autoの処理方針（バランス／高速／高精度）と、会話ごとの思考量設定
+- Temperature・Top P・最大出力トークンなどの基本パラメータは内部で自動管理し、モデルの対応情報に合わせて調整
+- モデルごとの互換性情報・失敗履歴を使ったパラメータ調整と再試行
 - Nemotron Autoはローカル優先の計算経路を採用。簡単な数式・微分積分・方程式などはローカルで式を抽出してMath Workerへ渡し、解釈が難しい依頼だけNIMに式の構造化を依頼します。Math Workerの計算自体はブラウザ内で行います
 - Pythonコードはブラウザ内のPyodide Workerで実行。明示されたPythonコードブロックはAIツール選択より先にローカル実行し、自然言語からコードを作る必要がある場合だけNIMがコードを構成します
 - Nemotron AutoはMath Worker / Python Worker / AIツールの実行引数と実際の返却値を根拠データとして最終NIMモデルへ引き継ぎます。
