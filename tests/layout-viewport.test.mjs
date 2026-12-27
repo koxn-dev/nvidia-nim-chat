@@ -42,7 +42,7 @@ test("settings expose only essential categories and keep navigation accessible",
   assert.match(app, /ArrowLeft.*ArrowUp/);
   assert.match(css, /\.settings-scroll\s*\{[^}]*overflow:hidden/s);
   assert.match(css, /\.settings-tab-panel\s*\{[^}]*overflow:hidden/s);
-  assert.match(css, /\.settings-tab-panel\[hidden\]\\s*\{[^}]*display:none!important/s);
+  assert.match(css, /\.settings-tab-panel\[hidden\]\s*\{[^}]*display:none!important/s);
 });
 
 test("removed advanced API controls stay absent while essential connection and history controls remain", () => {
