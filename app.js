@@ -825,8 +825,16 @@ function updateAgentModeControl(){
   rate.classList.toggle('is-active',enabled);
   rate.title='継続実行の有効中、NVIDIA NIMへの毎分リクエストを最大'+rpm+'回に制限します。設定から変更できます。';
 }
+const WORKSPACE_MODES=[['auto','自動'],['think','深く考える'],['code','コード'],['research','調査']];
 function renderComposerControls(chat=activeChat()) {
   updateAgentModeControl();
+  const modeSelect=$('#workspaceMode');
+  if(modeSelect){
+    const automatic=isKotohaMode(chat?.model||el.model.value||'');
+    modeSelect.hidden=!automatic;
+    modeSelect.value=WORKSPACE_MODES.some(([key])=>key===(chat?.workspaceMode||state.ui.workspaceMode))?(chat?.workspaceMode||state.ui.workspaceMode):'auto';
+    modeSelect.disabled=state.busy;
+  }
   const modelId=chat?.model||el.model.value||'';
   const profile=globalThis.NimReasoning.get(modelId),select=el.reasoning;
   const automatic=isKotohaMode(modelId);
@@ -1712,7 +1720,8 @@ async function runAutoToolLoop(invokeAuto,model,effort,prompt,context,log,docume
  return {executed,artifacts};
 }
 async function runNemotronAuto(chat,message){
-  const selectedProfile=KOTOHA_PROFILES.get(chat.model)||KOTOHA_PROFILES.get(NEMOTRON_AUTO_ID);
+  const explicitProfile={think:'kotoha-axiom',code:'kotoha-forge',research:'kotoha-atlas'}[chat.workspaceMode||state.ui.workspaceMode];
+  const selectedProfile=KOTOHA_PROFILES.get(explicitProfile)||KOTOHA_PROFILES.get(chat.model)||KOTOHA_PROFILES.get(NEMOTRON_AUTO_ID);
   const availability=nemotronAutoAvailability();
   if(!availability.available){message.done=true;message.error='Kotohaで利用できる回答モデルがありません。モデル一覧を更新して、利用可能なモデルを確認してください。';updateMessage(message);return;}
   const started=performance.now();state.busy=true;state.controller=new AbortController();
@@ -2085,6 +2094,7 @@ async function send() {
      else{state.history.unshift(createChatRecord('新しいチャット'));state.active=0;chat=activeChat();}
    }
   chat.model=el.model.value;
+  if(isKotohaMode(chat.model))chat.workspaceMode=state.ui.workspaceMode||'auto';
   const parts=[];if(text)parts.push({type:'text',text});
   state.draftAttachments.forEach((attachment)=>parts.push(attachment.part));
   const attachmentInfo=state.draftAttachments.map((item)=>({kind:item.kind,name:item.name,size:item.size||0,type:item.type||'',blobId:item.blobId||'',analysis:item.analysis||'stored-only',extractionMode:item.extractionMode||'inline',detail:item.detail||''}));
@@ -2527,6 +2537,17 @@ function wire() {
     persist();loadModels();
   });
   $('#model').addEventListener('change',()=>{if(activeChat()){activeChat().model=el.model.value;persist();}renderComposerControls(activeChat());updateCaps();});
+  const workspaceMode=document.createElement('select');
+  workspaceMode.id='workspaceMode';
+  workspaceMode.setAttribute('aria-label','Kotohaの処理モード');
+  WORKSPACE_MODES.forEach(([key,label])=>workspaceMode.add(new Option(label,key)));
+  el.reasoning.insertAdjacentElement('afterend',workspaceMode);
+  workspaceMode.addEventListener('change',()=>{
+    if(state.busy)return;
+    state.ui.workspaceMode=workspaceMode.value;
+    const chat=activeChat();if(chat)chat.workspaceMode=workspaceMode.value;
+    persist();renderComposerControls(chat);
+  });
   $('#autoTune').addEventListener('change',()=>{
     state.ui.autoTune=$('#autoTune').checked;persist();updateCaps();
   });
