@@ -1803,8 +1803,8 @@ async function runNemotronAuto(chat,message){
     }
     profile=NimNemotronAuto.normalizeTaskProfile(NimNemotronAuto.classifyTask(classificationPrompt,[],{documentCount:documentSources.length,previousUserPrompt}),state.models);
     taskProfile=KOTOHA_PROFILES.resolveSpecialist(profile,classificationPrompt);
-    profile=KOTOHA_PROFILES.specializeTaskProfile(taskProfile.id,profile,classificationPrompt,{documentCount:documentSources.length,availableModelKeys});
      const availableModelKeys=Object.keys(NEMOTRON_IDS).filter(key=>state.models.some(item=>item.id===NEMOTRON_IDS[key]));
+    profile=KOTOHA_PROFILES.specializeTaskProfile(taskProfile.id,profile,classificationPrompt,{documentCount:documentSources.length,availableModelKeys});
      const routingMode=KOTOHA_ROUTING_POLICY.normalizeMode(chat.routingMode||state.ui.defaultRoutingMode);
      let fastRoutingApplied=false;
      if(routingMode==='fast'){
